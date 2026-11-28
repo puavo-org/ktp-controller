@@ -9,7 +9,7 @@ All fields are always present.
 
 | Field            | Type                            | Description | Example                          | Notes      |
 | ---------------- | ------------------------------- | ----------- | -------------------------------- | ---------- |
-| `v`              | `integer`                       |             |                                  | const: `3` |
+| `v`              | `integer`                       |             |                                  | const: `4` |
 | `created_at`     | `datetime`                      |             | `"2026-05-03T16:29:20.495+0000"` |            |
 | `abitti2`        | [Abitti2](#abitti2)             |             |                                  |            |
 | `ktp_controller` | [KTPController](#ktpcontroller) |             |                                  |            |
@@ -107,6 +107,7 @@ All fields are always present.
 | `version`                 | `string`                                            |                                                                                               |                                  | const: `0.11.0rc1` |
 | `started_at`              | `datetime`                                          | When the program has started.                                                                 | `"2026-05-03T16:28:51.975+0000"` |                    |
 | `is_auto_control_enabled` | `boolean`                                           |                                                                                               | `true`                           |                    |
+| `is_idle`                 | `boolean`                                           |                                                                                               | `true`, `false`                  |                    |
 | `cached_files`            | [CachedFiles](#cachedfiles)                         |                                                                                               |                                  |                    |
 | `current_exam_package`    | [ExamPackage](#exampackage) or `null`               |                                                                                               |                                  |                    |
 | `next_exam_packages`      | (`array` of [ExamPackage](#exampackage)) or `null`  |                                                                                               |                                  |                    |
