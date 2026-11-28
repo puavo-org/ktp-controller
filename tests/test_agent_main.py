@@ -1,0 +1,71 @@
+import datetime
+
+import ktp_controller.agent.main as agent_main
+
+_T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+_SAMPLE_REPORT: dict = {"v": 4}
+
+
+def _is_idle(**overrides):
+    kwargs = {
+        "utcnow": _T0,
+        "last_status_report": _SAMPLE_REPORT,
+        "is_auto_control_enabled": True,
+        "has_locked_exam_packages": False,
+        "has_unarchived_answers": False,
+        "next_exam_package_scheduled_lock_time": _T0 + datetime.timedelta(hours=9),
+    }
+    kwargs.update(overrides)
+    return agent_main._compute_is_idle(**kwargs)
+
+
+def test_idle_when_all_conditions_are_met():
+    assert _is_idle() is True
+
+
+def test_not_idle_without_last_status_report():
+    assert _is_idle(last_status_report=None) is False
+
+
+def test_not_idle_when_auto_control_is_disabled():
+    assert _is_idle(is_auto_control_enabled=False) is False
+
+
+def test_not_idle_with_locked_exam_packages():
+    assert _is_idle(has_locked_exam_packages=True) is False
+
+
+def test_not_idle_with_unarchived_answers():
+    assert _is_idle(has_unarchived_answers=True) is False
+
+
+def test_idle_when_there_is_no_next_exam_package():
+    assert _is_idle(next_exam_package_scheduled_lock_time=None) is True
+
+
+def test_not_idle_when_next_lock_time_is_within_8h():
+    assert (
+        _is_idle(
+            next_exam_package_scheduled_lock_time=_T0 + datetime.timedelta(hours=1)
+        )
+        is False
+    )
+
+
+def test_not_idle_when_next_lock_time_is_exactly_8h_away():
+    assert (
+        _is_idle(
+            next_exam_package_scheduled_lock_time=_T0 + datetime.timedelta(hours=8)
+        )
+        is False
+    )
+
+
+def test_idle_when_next_lock_time_is_more_than_8h_away():
+    assert (
+        _is_idle(
+            next_exam_package_scheduled_lock_time=_T0
+            + datetime.timedelta(hours=8, seconds=1)
+        )
+        is True
+    )
