@@ -9,6 +9,7 @@ _SAMPLE_REPORT: dict = {"v": 4}
 def _is_idle(**overrides):
     kwargs = {
         "utcnow": _T0,
+        "started_at": _T0 - datetime.timedelta(hours=1),
         "last_status_report": _SAMPLE_REPORT,
         "is_auto_control_enabled": True,
         "has_locked_exam_packages": False,
@@ -21,6 +22,20 @@ def _is_idle(**overrides):
 
 def test_idle_when_all_conditions_are_met():
     assert _is_idle() is True
+
+
+def test_not_idle_without_started_at():
+    assert _is_idle(started_at=None) is False
+
+
+def test_not_idle_when_started_less_than_30min_ago():
+    assert (
+        _is_idle(started_at=_T0 - datetime.timedelta(minutes=29, seconds=59)) is False
+    )
+
+
+def test_idle_when_started_at_least_30min_ago():
+    assert _is_idle(started_at=_T0 - datetime.timedelta(minutes=30)) is True
 
 
 def test_not_idle_without_last_status_report():

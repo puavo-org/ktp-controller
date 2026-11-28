@@ -97,12 +97,17 @@ def _simplify_exam_package(
 def _compute_is_idle(
     *,
     utcnow: datetime.datetime,
+    started_at: datetime.datetime | None,
     last_status_report: dict[str, typing.Any] | None,
     is_auto_control_enabled: bool,
     has_locked_exam_packages: bool,
     has_unarchived_answers: bool,
     next_exam_package_scheduled_lock_time: datetime.datetime | None,
 ) -> bool:
+    if started_at is None:
+        return False
+    if (utcnow - started_at) < datetime.timedelta(minutes=30):
+        return False
     if last_status_report is None:
         return False
     if not is_auto_control_enabled:
@@ -1682,6 +1687,7 @@ class Agent:
 
         return _compute_is_idle(
             utcnow=ktp_controller.utils.utcnow(),
+            started_at=self.__started_at,
             last_status_report=self.__status_report_task.get_last_report(),
             is_auto_control_enabled=self.__is_auto_control_enabled,
             has_locked_exam_packages=len(locked_exam_packages) > 0,
