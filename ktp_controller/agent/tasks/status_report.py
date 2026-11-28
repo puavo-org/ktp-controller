@@ -48,6 +48,7 @@ class StatusReportInputs:
     settings: dict[str, typing.Any]
     started_at: datetime.datetime | None
     is_auto_control_enabled: bool
+    is_idle: bool
     os_stats: dict[str, typing.Any]
     os_release: str
     puavo_os_image_name: str | None
@@ -77,6 +78,7 @@ def build_status_report(inputs: StatusReportInputs) -> dict[str, typing.Any]:
             "settings": inputs.settings,
             "started_at": inputs.started_at,
             "is_auto_control_enabled": inputs.is_auto_control_enabled,
+            "is_idle": inputs.is_idle,
             "cached_files": inputs.cached_files,
             "current_exam_package": inputs.current_exam_package,
             "next_exam_packages": inputs.next_exam_packages,

@@ -31,6 +31,7 @@ def _inputs(*, utcnow: datetime.datetime = _T0) -> status_report.StatusReportInp
         settings={},
         started_at=None,
         is_auto_control_enabled=False,
+        is_idle=False,
         os_stats={},
         os_release="release",
         puavo_os_image_name=None,
@@ -115,6 +116,7 @@ def test_build_status_report_shape():
     assert report["abitti2"]["answer_count"] == 3
     assert report["abitti2"]["version"] == "1.2.3"
     assert report["ktp_controller"]["is_auto_control_enabled"] is False
+    assert report["ktp_controller"]["is_idle"] is False
     assert report["os"]["release"] == "release"
     assert "reported_at" not in report
 
