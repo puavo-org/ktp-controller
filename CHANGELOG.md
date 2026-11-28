@@ -6,6 +6,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [UNRELEASED]
+
+
+## [0.10.4] - 2026-11-28
+
+### Fixed
+
+- Fixed datetime normalization issue which has caused non-UTC exam
+  schedule timestamps to be interpreted as UTC timestamps.
+
+  Related to https://github.com/opinsys/koejakaja/issues/85
+
+
+## [0.10.3] - 2026-11-26
+
+### Fixed
+
+- Resolved an issue which has caused:
+
+  1. `~/ktp-jako` to contain broken symlinks
+
+  2. exam files, exam packages and answers files to get stored into
+     `~/.puavo/puavo-ers/ktp-controller`
+
+  The issue was a regression introduced in `v0.8.0`.
+
+  Before `v0.8.0`, and again from this release on, exam files, exam
+  packages and answers files are located at
+  `~/.local/share/ktp-controller`.
+
+
+## [0.10.2] - 2026-11-25
+
+### Fixed
+
+- Resolved an issue where downloading large answers files (several
+  GiB) from Abitti2 caused vicious cycle of exhausting the task
+  handling -> causing KTP Controller to restart -> retry the download.
+
+- Avoid polluting the log with spurious **false** cleanup failures.
+
+
+## [0.10.1] - 2026-11-24
+
+### Fixed
+
+- Web UI:
+
+    - Session cookie name now includes the controller instance's host
+      id, so a browser can hold simultaneous sessions open to
+      *different* KTP Controller instances at once.
+
+    - Student list items are now sorted case-insensitively, instead of
+      uppercase letters sorting before lowercase ones.
+
+    - Stopped crashing when an Abitti2 student's `lastAccessedMedia`
+      value isn't an integer.
+
+- Networking: stopped setting up firewalling (and crashing) when
+  `ipset` is not available on the host.
+
+
 ## [0.10.0] - 2026-11-22
 
 ### Added
@@ -127,13 +189,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       the last time the browser received any data from the backend.
 
     - Allow requests originating from Exam-O-Matic via HTTPS.
-    
+
     - Maximum inactive session time increased from 30min to 4h.
 
     - Invigilator view: the student access code now renders masked by
       default, with a toggle button to reveal/hide it. The choice is
       preserved across the view's periodic live updates.
-      
+
     - Display current exam package information on the landing page.
 
 - CLI: add `shutdown-wait` subcommand to the command line
