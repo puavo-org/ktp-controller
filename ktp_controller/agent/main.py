@@ -94,6 +94,30 @@ def _simplify_exam_package(
     }
 
 
+def _compute_is_idle(
+    *,
+    utcnow: datetime.datetime,
+    last_status_report: dict[str, typing.Any] | None,
+    is_auto_control_enabled: bool,
+    has_locked_exam_packages: bool,
+    has_unarchived_answers: bool,
+    next_exam_package_scheduled_lock_time: datetime.datetime | None,
+) -> bool:
+    if last_status_report is None:
+        return False
+    if not is_auto_control_enabled:
+        return False
+    if has_locked_exam_packages:
+        return False
+    if has_unarchived_answers:
+        return False
+    if next_exam_package_scheduled_lock_time is None:
+        return True
+    return (next_exam_package_scheduled_lock_time - utcnow) > datetime.timedelta(
+        hours=8
+    )
+
+
 class Agent:
     def __init__(
         self,
@@ -1623,6 +1647,40 @@ class Agent:
 
     def get_state(self) -> ktp_controller.agent.state.AgentState:
         return self.__state.model_copy()
+
+    async def is_idle(self) -> bool:
+        try:
+            locked_exam_packages = (
+                await ktp_controller.api.client.get_locked_exam_packages()
+            )
+        except Exception:
+            _LOGGER.exception("failed to get locked exam packages for is_idle()")
+            return False
+
+        try:
+            upcoming_exam_packages = (
+                await ktp_controller.api.client.get_upcoming_exam_packages()
+            )
+        except Exception:
+            _LOGGER.exception("failed to get upcoming exam packages for is_idle()")
+            return False
+
+        next_exam_package_scheduled_lock_time = (
+            upcoming_exam_packages[0]["lock_time"]
+            if len(upcoming_exam_packages) > 0
+            else None
+        )
+
+        cached_files = ktp_controller.files.get_cached_files()
+
+        return _compute_is_idle(
+            utcnow=ktp_controller.utils.utcnow(),
+            last_status_report=self.__status_report_task.get_last_report(),
+            is_auto_control_enabled=self.__is_auto_control_enabled,
+            has_locked_exam_packages=len(locked_exam_packages) > 0,
+            has_unarchived_answers=len(cached_files["answers"]) > 0,
+            next_exam_package_scheduled_lock_time=next_exam_package_scheduled_lock_time,
+        )
 
 
 def _run(args: argparse.Namespace) -> int:
