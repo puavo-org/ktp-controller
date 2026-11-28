@@ -42,7 +42,7 @@ from .utils import assert_response
 #         }
 
 
-def test_save_status_report__invalid_input(client, testdb, make_v3_status_report):
+def test_save_status_report__invalid_input(client, testdb, make_v4_status_report):
     assert testdb.query(models.StatusReport).all() == []
 
     response = client.post("/api/v1/system/save_status_report", data={})
@@ -51,7 +51,7 @@ def test_save_status_report__invalid_input(client, testdb, make_v3_status_report
     response = client.post("/api/v1/system/save_status_report", json={})
     assert_response(response, expected_status_code=422)
 
-    status_report_with_extra_field = make_v3_status_report(is_auto_control_enabled=True)
+    status_report_with_extra_field = make_v4_status_report(is_auto_control_enabled=True)
     status_report_with_extra_field["something_extra"] = True
 
     response = client.post(
@@ -60,7 +60,7 @@ def test_save_status_report__invalid_input(client, testdb, make_v3_status_report
     )
     assert_response(response, expected_status_code=422)
 
-    status_report_with_invalid_exams = make_v3_status_report(
+    status_report_with_invalid_exams = make_v4_status_report(
         is_auto_control_enabled=True, exams=[1]
     )
 
@@ -75,11 +75,11 @@ def test_save_status_report__invalid_input(client, testdb, make_v3_status_report
 
 
 def test_save_status_report__valid_minimal_input(
-    client, testdb, utcnow, make_v3_status_report
+    client, testdb, utcnow, make_v4_status_report
 ):
     assert testdb.query(models.StatusReport).all() == []
 
-    status_report = make_v3_status_report(
+    status_report = make_v4_status_report(
         domain=None, is_auto_control_enabled=True, next_exam_packages=None
     )
 
@@ -98,11 +98,11 @@ def test_save_status_report__valid_minimal_input(
 
 
 def test_save_status_report__same_valid_minimal_input_twice(
-    client, testdb, utcnow, make_v3_status_report
+    client, testdb, utcnow, make_v4_status_report
 ):
     assert testdb.query(models.StatusReport).all() == []
 
-    status_report = make_v3_status_report(domain=None, is_auto_control_enabled=True)
+    status_report = make_v4_status_report(domain=None, is_auto_control_enabled=True)
 
     response = client.post("/api/v1/system/save_status_report", json=status_report)
     assert_response(response, expected_status_code=200)
@@ -122,11 +122,11 @@ def test_save_status_report__same_valid_minimal_input_twice(
 
 
 def test_save_status_report__valid_but_highly_unlikely_status(
-    client, testdb, utcnow, make_v3_status_report
+    client, testdb, utcnow, make_v4_status_report
 ):
     assert testdb.query(models.StatusReport).all() == []
 
-    status_report = make_v3_status_report(
+    status_report = make_v4_status_report(
         exams=[
             {
                 "uuid": "c7390604-e359-473c-a751-9bd265ad798f",
@@ -146,11 +146,11 @@ def test_save_status_report__valid_but_highly_unlikely_status(
 
 
 def test_save_status_report__two_different_reports(
-    client, testdb, utcnow, make_v3_status_report
+    client, testdb, utcnow, make_v4_status_report
 ):
     assert testdb.query(models.StatusReport).all() == []
 
-    status_report1 = make_v3_status_report(
+    status_report1 = make_v4_status_report(
         created_at="2025-01-01T10:00:00.000+0000",
         reported_at="2025-01-01T10:00:05.000+0000",
         supervisor_passphrase="first report",
@@ -160,7 +160,7 @@ def test_save_status_report__two_different_reports(
     response = client.post("/api/v1/system/save_status_report", json=status_report1)
     assert_response(response, expected_status_code=200)
 
-    status_report2 = make_v3_status_report(
+    status_report2 = make_v4_status_report(
         # For the sake of testing, agent's clock goes backward between reports.
         created_at="2024-01-01T10:00:00.000+0000",
         reported_at="2024-01-01T10:00:05.000+0000",
@@ -199,9 +199,9 @@ def test_save_status_report__two_different_reports(
     assert response.json() == status_report2
 
 
-def _build_status_reports(make_v3_status_report, utcnow, count, *, cached_files=None):
+def _build_status_reports(make_v4_status_report, utcnow, count, *, cached_files=None):
     return [
-        make_v3_status_report(
+        make_v4_status_report(
             created_at=utcnow + datetime.timedelta(seconds=i * 5),
             reported_at=utcnow + datetime.timedelta(seconds=i * 5 + 2),
             supervisor_passphrase="pass",
@@ -233,7 +233,7 @@ def test_save_status_report__multiple_reports(
     testdb,
     utcnow,
     mocker,
-    make_v3_status_report,
+    make_v4_status_report,
     send_count,
     expected_kept_count,
     cached_files,
@@ -251,7 +251,7 @@ def test_save_status_report__multiple_reports(
     )
 
     status_reports = _build_status_reports(
-        make_v3_status_report, utcnow, send_count, cached_files=cached_files
+        make_v4_status_report, utcnow, send_count, cached_files=cached_files
     )
     for status_report in status_reports:
         response = client.post("/api/v1/system/save_status_report", json=status_report)

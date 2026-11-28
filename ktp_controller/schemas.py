@@ -218,6 +218,7 @@ class _KTPController(ktp_controller.pydantic.BaseModel):
         examples=["2026-05-03T16:28:51.975+0000"],
     )
     is_auto_control_enabled: pydantic.StrictBool = Field(examples=[True])
+    is_idle: pydantic.StrictBool = Field(examples=[True, False])
     cached_files: CachedFiles
     current_exam_package: _ExamPackage | None
     next_exam_packages: list[_ExamPackage] | None
@@ -281,7 +282,7 @@ class _OS(ktp_controller.pydantic.BaseModel):
 
 
 class StatusReport(ktp_controller.pydantic.BaseModel):
-    v: Literal[3] = 3
+    v: Literal[4] = 4
     created_at: ktp_controller.pydantic.DateTime = Field(
         examples=["2026-05-03T16:29:20.495+0000"]
     )

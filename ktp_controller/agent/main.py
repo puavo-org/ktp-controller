@@ -1363,6 +1363,12 @@ class Agent:
 
         cached_files = ktp_controller.files.get_cached_files()
 
+        try:
+            is_idle = await self.is_idle()
+        except Exception:
+            _LOGGER.exception("failed to determine is_idle")
+            is_idle = False
+
         return ktp_controller.agent.tasks.status_report.StatusReportInputs(
             utcnow=utcnow,
             supervisor_passphrase=supervisor_passphrase,
@@ -1384,6 +1390,7 @@ class Agent:
             settings=SETTINGS.model_dump(),
             started_at=self.__started_at,
             is_auto_control_enabled=self.__is_auto_control_enabled,
+            is_idle=is_idle,
             os_stats=ktp_controller.os.get_stats(),
             os_release=self.__os_release,
             puavo_os_image_name=self.__puavo_os_image_name,
