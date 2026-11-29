@@ -150,31 +150,40 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
 
     command_result_data = None
 
-    async with websockets.connect(
-        ktp_controller.api.client.get_ui_websock_url()
-    ) as ui_websock:
-        command_uuid: str | None = await _COMMANDS[args.COMMAND](args)
-        if command_uuid is not None:
-            async for data in ui_websock:
-                try:
-                    message_dict = ktp_controller.utils.json_loads_dict(data)
-                except ValueError:
-                    # Most probably a programming error, API should not
-                    # send invalid JSON to agents.
-                    print(f"API sent invalid JSON data: {data!r}", file=sys.stderr)
-                    continue
-                if message_dict["kind"] != "command_result":
-                    continue
-                command_result_message = (
-                    ktp_controller.messages.CommandResultMessage.model_validate(
-                        message_dict
-                    )
-                )
-                command_result_data = command_result_message.data
-                if str(command_result_data.command_uuid) != command_uuid:
-                    continue
-                break
+    ui_websock_url = ktp_controller.api.client.get_ui_websock_url()
 
+    try:
+        async with websockets.connect(ui_websock_url) as ui_websock:
+            command_uuid: str | None = await _COMMANDS[args.COMMAND](args)
+            if command_uuid is not None:
+                async for data in ui_websock:
+                    try:
+                        message_dict = ktp_controller.utils.json_loads_dict(data)
+                    except ValueError:
+                        # Most probably a programming error, API should not
+                        # send invalid JSON to agents.
+                        print(
+                            f"ERROR: API sent invalid JSON data: {data!r}",
+                            file=sys.stderr,
+                        )
+                        continue
+                    if message_dict["kind"] != "command_result":
+                        continue
+                    command_result_message = (
+                        ktp_controller.messages.CommandResultMessage.model_validate(
+                            message_dict
+                        )
+                    )
+                    command_result_data = command_result_message.data
+                    if str(command_result_data.command_uuid) != command_uuid:
+                        continue
+                    break
+    except ConnectionRefusedError:
+        print(
+            f"ERROR: {args.COMMAND} failed: failed to connect to the API at {ui_websock_url!r}: connection refused",
+            file=sys.stderr,
+        )
+        return 1
     if command_result_data is not None and not command_result_data.command_status.is_ok:
         print(
             f"ERROR: {args.COMMAND} failed: {command_result_data.error_message}",
