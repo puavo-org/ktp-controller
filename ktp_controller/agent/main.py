@@ -1313,25 +1313,29 @@ class Agent:
                 ktp_controller.abitti2.naksu2.read_supervisor_passphrase()
             )
         except Exception:
-            _LOGGER.exception("failed to read supervisor passphrase")
+            warnings.append("failed to read supervisor passphrase")
+            _LOGGER.exception(warnings[-1])
             supervisor_passphrase = None
 
         try:
             domain = ktp_controller.abitti2.naksu2.read_domain()
         except Exception:
-            _LOGGER.exception("failed to read domain")
+            warnings.append("failed to read domain")
+            _LOGGER.exception(warnings[-1])
             domain = None
 
         try:
             abitti2_version = await self.__get_abitti2_version()
         except Exception:
-            _LOGGER.exception("failed to get current Abitti2 version")
+            warnings.append("failed to get current Abitti2 version")
+            _LOGGER.exception(warnings[-1])
             abitti2_version = None
 
         try:
             cert = ktp_controller.abitti2.naksu2.read_cert()
         except Exception:
-            _LOGGER.exception("failed to read Abitti2 cert")
+            warnings.append("failed to read Abitti2 cert")
+            _LOGGER.exception(warnings[-1])
             cert = None
 
         try:
@@ -1339,7 +1343,8 @@ class Agent:
                 await ktp_controller.api.client.get_locked_exam_packages()
             )
         except Exception:
-            _LOGGER.exception("failed to get locked exam packages")
+            errors.append("failed to get locked exam packages")
+            _LOGGER.exception(errors[-1])
             current_exam_package = None
             next_exam_packages = None
         else:
@@ -1353,21 +1358,31 @@ class Agent:
         if current_exam_package is not None:
             # Internal representation of the exam package is more
             # complex, here it's simplified for the status report.
-            current_exam_package = _simplify_exam_package(current_exam_package)
-            next_exam_packages = [_simplify_exam_package(p) for p in next_exam_packages]
+            try:
+                current_exam_package = _simplify_exam_package(current_exam_package)
+                next_exam_packages = [
+                    _simplify_exam_package(p) for p in next_exam_packages
+                ]
+            except Exception:
+                errors.append("failed to simplify internal status report")
+                _LOGGER.exception(errors[-1])
+                current_exam_package = None
+                next_exam_packages = []
 
         utcnow = ktp_controller.utils.utcnow()
 
         try:
             exam_stats = self.__get_exam_stats()
         except Exception:
-            _LOGGER.exception("Failed to get exam stats")
+            errors.append("failed to get exam stats")
+            _LOGGER.exception(errors[-1])
             exam_stats = None
 
         try:
             ktp_controller_stats = self.__get_stats()
         except Exception:
-            _LOGGER.exception("Failed to get KTP Controller stats")
+            errors.append("failed to get KTP Controller stats")
+            _LOGGER.exception(errors[-1])
             ktp_controller_stats = None
 
         cached_files = ktp_controller.files.get_cached_files()
@@ -1375,7 +1390,8 @@ class Agent:
         try:
             is_idle = await self.is_idle()
         except Exception:
-            _LOGGER.exception("failed to determine is_idle")
+            errors.append("failed to determine idleness")
+            _LOGGER.exception(errors[-1])
             is_idle = False
 
         return ktp_controller.agent.tasks.status_report.StatusReportInputs(
