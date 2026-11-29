@@ -241,6 +241,8 @@ def make_v4_status_report(utcnow):
         current_exam_package: dict | None = None,
         next_exam_packages: list | None = (),
         cached_files: dict | None = None,
+        errors: list | None = None,
+        warnings: list | None = None,
     ):
         if created_at is None:
             created_at = utcnow
@@ -257,6 +259,8 @@ def make_v4_status_report(utcnow):
             "v": 4,
             "created_at": _format(created_at),
             "reported_at": _format(reported_at),
+            "errors": [] if errors is None else list(errors),
+            "warnings": [] if warnings is None else list(warnings),
             "abitti2": {
                 "stats": {"exams": None},
                 "answer_count": 0,

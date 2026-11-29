@@ -1306,6 +1306,8 @@ class Agent:
     async def __build_status_report_inputs(
         self,
     ) -> ktp_controller.agent.tasks.status_report.StatusReportInputs:
+        warnings: list[str] = []
+        errors: list[str] = []
         try:
             supervisor_passphrase = (
                 ktp_controller.abitti2.naksu2.read_supervisor_passphrase()
@@ -1402,6 +1404,8 @@ class Agent:
             os_release=self.__os_release,
             puavo_os_image_name=self.__puavo_os_image_name,
             puavo_os_image_release=self.__puavo_os_image_release,
+            errors=errors,
+            warnings=warnings,
         )
 
     async def __handle_abitti2_exams_message(

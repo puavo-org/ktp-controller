@@ -11,9 +11,16 @@ import ktp_controller.agent.tasks.status_report as status_report
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 
 
-def _inputs(*, utcnow: datetime.datetime = _T0) -> status_report.StatusReportInputs:
+def _inputs(
+    *,
+    utcnow: datetime.datetime = _T0,
+    errors: list[str] | None = None,
+    warnings: list[str] | None = None,
+) -> status_report.StatusReportInputs:
     return status_report.StatusReportInputs(
         utcnow=utcnow,
+        errors=[] if errors is None else errors,
+        warnings=[] if warnings is None else warnings,
         supervisor_passphrase="passphrase",
         domain="example.invalid",
         abitti2_version="1.2.3",

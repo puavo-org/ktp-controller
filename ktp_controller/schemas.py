@@ -286,6 +286,8 @@ class StatusReport(ktp_controller.pydantic.BaseModel):
     created_at: ktp_controller.pydantic.DateTime = Field(
         examples=["2026-05-03T16:29:20.495+0000"]
     )
+    errors: list[pydantic.StrictStr]
+    warnings: list[pydantic.StrictStr]
     abitti2: _Abitti2
     ktp_controller: _KTPController
     os: _OS
