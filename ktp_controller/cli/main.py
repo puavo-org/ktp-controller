@@ -113,13 +113,13 @@ def _agofy(last_status_report: dict[str, typing.Any]) -> None:
 async def _command_status(args: argparse.Namespace, ui_websock: typing.Any) -> None:
     import ktp_controller.api.client
 
+    last_status_report = await _wait_for_fresh_status_report(ui_websock, args.timeout)
+
     if args.format == "json":
-        last_status_report = await ktp_controller.api.client.get_last_status_report()
         print(json.dumps(last_status_report, indent=2))
         return
 
     current_exam_package = await ktp_controller.api.client.get_current_exam_package()
-    last_status_report = await ktp_controller.api.client.get_last_status_report()
 
     if current_exam_package is None:
         print("# Current exam package: -")
@@ -178,6 +178,17 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
                 "help": "output format",
                 "choices": ("pretty", "json"),
                 "default": "pretty",
+            },
+        ),
+        (
+            ("--timeout",),
+            {
+                "help": (
+                    "seconds to wait for a fresh status report pushed over "
+                    "the websocket before giving up"
+                ),
+                "type": float,
+                "default": 30.0,
             },
         ),
     ],
