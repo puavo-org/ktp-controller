@@ -1,6 +1,7 @@
 # Standard library imports
 import argparse
 import asyncio
+import json
 import typing
 
 # Third-party imports
@@ -68,6 +69,11 @@ def _agofy(last_status_report: dict[str, typing.Any]) -> None:
 async def _command_status(args: argparse.Namespace) -> None:
     import ktp_controller.api.client
 
+    if args.format == "json":
+        last_status_report = await ktp_controller.api.client.get_last_status_report()
+        print(json.dumps(last_status_report, indent=2))
+        return
+
     current_exam_package = await ktp_controller.api.client.get_current_exam_package()
     last_status_report = await ktp_controller.api.client.get_last_status_report()
 
@@ -115,11 +121,21 @@ _COMMANDS: dict[
     "change_student_access_code": _command_api_async_command,
 }
 
-_COMMAND_ARGUMENTS: dict[str, tuple[tuple[str, ...], dict[str, typing.Any]]] = {
-    "status": (
-        ("--show-cached-files",),
-        {"help": "show cached files", "action": "store_true", "default": False},
-    ),
+_COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
+    "status": [
+        (
+            ("--show-cached-files",),
+            {"help": "show cached files", "action": "store_true", "default": False},
+        ),
+        (
+            ("--format",),
+            {
+                "help": "output format",
+                "choices": ("pretty", "json"),
+                "default": "pretty",
+            },
+        ),
+    ],
 }
 
 
@@ -177,11 +193,7 @@ def run() -> int:
     subparsers = parser.add_subparsers(title="Commands", dest="COMMAND", required=True)
     for command in _COMMANDS:
         subparser = subparsers.add_parser(command)
-        try:
-            cmd_args, cmd_kwargs = _COMMAND_ARGUMENTS[command]
-        except KeyError:
-            pass
-        else:
+        for cmd_args, cmd_kwargs in _COMMAND_ARGUMENTS.get(command, []):
             subparser.add_argument(*cmd_args, **cmd_kwargs)
 
     args = parser.parse_args()
