@@ -179,18 +179,7 @@ case "$COMMAND" in
 
         if [ "$WHEN_RELIABLY_IDLE" -eq 1 ]; then
             if ! KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${RUN_CMD} ktp-controller-cli status --format=json --timeout "$TIMEOUT" \
-                | ${RUN_CMD} python3 -c '
-import json, sys
-
-report = json.load(sys.stdin)
-sys.exit(
-    0
-    if report is not None
-    and not report["errors"]
-    and report["ktp_controller"]["is_idle"]
-    else 2
-)
-'
+                | jq -e '. != null and (.errors == []) and (.ktp_controller.is_idle == true)' >/dev/null
             then
                 echo "ERROR: not reliably idle, refusing to shut down" >&2
                 exit 2
