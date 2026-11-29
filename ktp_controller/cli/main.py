@@ -12,7 +12,9 @@ import yaml
 from ktp_controller import VERSION
 
 
-async def _command_api_async_command(args: argparse.Namespace) -> str:
+async def _command_api_async_command(
+    args: argparse.Namespace, ui_websock: typing.Any
+) -> str:
     import ktp_controller.api.client
 
     return await ktp_controller.api.client.async_command(args.COMMAND)
@@ -108,7 +110,7 @@ def _agofy(last_status_report: dict[str, typing.Any]) -> None:
         )
 
 
-async def _command_status(args: argparse.Namespace) -> None:
+async def _command_status(args: argparse.Namespace, ui_websock: typing.Any) -> None:
     import ktp_controller.api.client
 
     if args.format == "json":
@@ -150,7 +152,8 @@ async def _command_status(args: argparse.Namespace) -> None:
 
 
 _COMMANDS: dict[
-    str, typing.Callable[[argparse.Namespace], typing.Awaitable[str | None]]
+    str,
+    typing.Callable[[argparse.Namespace, typing.Any], typing.Awaitable[str | None]],
 ] = {
     "enable_auto_control": _command_api_async_command,
     "disable_auto_control": _command_api_async_command,
@@ -195,7 +198,7 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
 
     try:
         async with websockets.connect(ui_websock_url) as ui_websock:
-            command_uuid: str | None = await _COMMANDS[args.COMMAND](args)
+            command_uuid: str | None = await _COMMANDS[args.COMMAND](args, ui_websock)
             if command_uuid is not None:
                 async for data in ui_websock:
                     try:
