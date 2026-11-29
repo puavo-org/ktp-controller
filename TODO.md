@@ -19,17 +19,3 @@ landing page's controller info card.
   read it from the status report dict (`ktp_controller_report["is_idle"]`).
 - `ktp_controller/wui/landing/templates/landing_index.html.j2`: display
   it next to the existing auto-control-mode indicator.
-
-
-## TODO63
-
-Add an `--if-reliably-idle` option to the `shutdown-wait` command in `aux/launcher`.
-
-- Before shutting down, wait for a status report from a websocket.
-
-- If the status report contains no errors and the KTP Controller is
-  idle (`errors == [] and ktp_controller.is_idle`), exit with code 0.
-
-- Otherwise exit with code 2.
-
-- Wait for the status report at most 30secs (configurable with `--timeout` option).
