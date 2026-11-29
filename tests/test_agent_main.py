@@ -3,7 +3,7 @@ import datetime
 import ktp_controller.agent.main as agent_main
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
-_SAMPLE_REPORT: dict = {"v": 4}
+_SAMPLE_REPORT: dict = {"v": 4, "created_at": _T0}
 
 
 def _is_idle(**overrides):
@@ -40,6 +40,42 @@ def test_idle_when_started_at_least_30min_ago():
 
 def test_not_idle_without_last_status_report():
     assert _is_idle(last_status_report=None) is False
+
+
+def test_idle_when_last_status_report_is_just_under_30secs_old():
+    assert (
+        _is_idle(
+            last_status_report={
+                **_SAMPLE_REPORT,
+                "created_at": _T0 - datetime.timedelta(seconds=29, milliseconds=999),
+            }
+        )
+        is True
+    )
+
+
+def test_not_idle_when_last_status_report_is_exactly_30secs_old():
+    assert (
+        _is_idle(
+            last_status_report={
+                **_SAMPLE_REPORT,
+                "created_at": _T0 - datetime.timedelta(seconds=30),
+            }
+        )
+        is False
+    )
+
+
+def test_not_idle_when_last_status_report_is_more_than_30secs_old():
+    assert (
+        _is_idle(
+            last_status_report={
+                **_SAMPLE_REPORT,
+                "created_at": _T0 - datetime.timedelta(seconds=31),
+            }
+        )
+        is False
+    )
 
 
 def test_not_idle_when_auto_control_is_disabled():
