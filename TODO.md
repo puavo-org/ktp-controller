@@ -5,7 +5,7 @@ TODO2 and so on. When an item is done, remove it from this document.
 
 When adding new items, always update the following line to define the
 ID of the next TODO item.
-Next ID: TODO64
+Next ID: TODO65
 
 
 ## TODO62
@@ -33,3 +33,11 @@ Add an `--if-reliably-idle` option to the `shutdown-wait` command in `aux/launch
 - Otherwise exit with code 2.
 
 - Wait for the status report at most 30secs (configurable with `--timeout` option).
+
+
+## TODO64
+
+Add `--format=json` option to CLI command `status`. The current format
+is `pretty` and shall be kept as the default. With `--format=json`, the
+status report shall dumped to stdout as indented JSON without any
+modifications (no agofying timestamps).
