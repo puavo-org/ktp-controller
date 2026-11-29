@@ -8,6 +8,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
+### Added
+
+- [Status report v4](docs/status_report.md):
+
+    - Add `ktp_controller.is_idle`, telling whether KTP Controller is
+      currently idle: the agent has been running for at least 30min,
+      the report itself is fresh (<30s old) and built without errors,
+      auto control is enabled, there are no locked exam packages or
+      unarchived answers files, and no exam package is scheduled to
+      lock within the next 8 hours.
+
+    - Add `errors`/`warnings` fields, surfacing agent-side failures
+      while building the report (e.g. failing to read the supervisor
+      passphrase/domain/Abitti2 version/certificate, or to determine
+      locked exam packages, stats or idleness) instead of silently
+      omitting the affected data.
+
+- Web UI: show "Idle" (Yes/No) next to "Auto control" in the landing
+  page's Controller info card.
+
+- CLI:
+
+    - Add `--format=json` option to the `status` command, printing the
+      raw status report as JSON instead of the pretty-printed summary.
+
+    - Add a `--timeout` option (default 30s) to the `status` command.
+
+- Launcher (`aux/launcher`): add a `--when-reliably-idle` option to
+  `shutdown-wait`. Before shutting down, it waits (`--timeout`,
+  default 30s) for a fresh status report and refuses to shut down
+  (exit code 2) unless it arrived with no errors and
+  `ktp_controller.is_idle` is true.
+
+### Changed
+
+- CLI:
+
+    - `status` now always waits for a fresh status report pushed over
+      the websocket, instead of possibly showing a stale cached one.
+
+    - Print error/processing messages to stderr instead of stdout.
+
+    - Improve the error message shown when connecting to the API is
+      refused.
+
+- Updated dependencies.
+
 
 ## [0.10.4] - 2026-11-28
 
