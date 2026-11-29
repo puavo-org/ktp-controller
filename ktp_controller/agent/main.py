@@ -110,6 +110,8 @@ def _compute_is_idle(
         return False
     if last_status_report is None:
         return False
+    if (utcnow - last_status_report["created_at"]) >= datetime.timedelta(seconds=30):
+        return False
     if not is_auto_control_enabled:
         return False
     if has_locked_exam_packages:
