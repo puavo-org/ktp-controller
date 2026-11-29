@@ -73,6 +73,10 @@
                                {{ "" if can_toggle_auto_control else "disabled" }}>
                     </td>
                 </tr>
+                <tr>
+                    <td>{{ _("Idle") }}</td>
+                    <td id="controller-is-idle">{{ _("Yes") if controller_info.is_idle else _("No") }}</td>
+                </tr>
             </table>
             </div>
             {% else %}
