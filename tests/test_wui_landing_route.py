@@ -72,6 +72,7 @@ def test_landing_view_allowed_with_permission(
     assert (
         'id="controller-info-header-icon" class="severity-icon" hidden' in response.text
     )
+    assert 'id="controller-is-idle"' in response.text
     assert 'id="controller-started-at-cell"' in response.text
     assert (
         'id="controller-started-at-icon" class="severity-icon" hidden' in response.text
@@ -112,6 +113,49 @@ def test_landing_view_allowed_with_permission(
     assert 'data-days-one="{n} day ago"' in response.text
     assert 'data-days-other="{n} days ago"' in response.text
     assert "static/host_uptime.js" in response.text
+
+
+@pytest.mark.parametrize(
+    ("is_idle", "expected_idle_text"),
+    [
+        pytest.param(True, ">Yes<", id="idle"),
+        pytest.param(False, ">No<", id="not-idle"),
+    ],
+)
+def test_landing_view_shows_controller_is_idle(
+    wui_client,
+    override_session,
+    mocker,
+    make_status_report,
+    is_idle,
+    expected_idle_text,
+):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=make_status_report(is_idle=is_idle),
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_upcoming_exam_packages",
+        return_value=[],
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_raw_abitti2_stats_messages",
+        return_value=[],
+    )
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.landing.view"}),
+            locale="en",
+        )
+    )
+
+    response = wui_client.get("/")
+
+    assert response.status_code == 200
+    idle_cell = _tag_by_id(response.text, "td", "controller-is-idle")
+    assert expected_idle_text in idle_cell
 
 
 def test_landing_view_shows_footer_domains(
