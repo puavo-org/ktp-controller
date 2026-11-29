@@ -1,6 +1,7 @@
 # Standard library imports
 import asyncio
 import datetime
+import json
 import logging
 import subprocess
 import time
@@ -107,8 +108,8 @@ def test_odotusaulakoe_is_running_before_examomatic_shutdown():
 
 
 def test_examomatic_is_shutdown_for_2mins_and_agent_restarts(utcnow):
-    last_status_report_seen_by_api = asyncio.run(
-        ktp_controller.api.client.get_last_status_report()
+    last_status_report_seen_by_api = json.loads(
+        subprocess.check_output(["ktp-controller-cli", "status", "--format=json"])
     )
 
     ktp_controller_started_at_before_shutdown = datetime.datetime.fromisoformat(
@@ -135,8 +136,8 @@ def test_examomatic_is_shutdown_for_2mins_and_agent_restarts(utcnow):
         ]
     )
 
-    last_status_report_seen_by_api = asyncio.run(
-        ktp_controller.api.client.get_last_status_report()
+    last_status_report_seen_by_api = json.loads(
+        subprocess.check_output(["ktp-controller-cli", "status", "--format=json"])
     )
     ktp_controller_started_at_after_shutdown = datetime.datetime.fromisoformat(
         last_status_report_seen_by_api["ktp_controller"]["started_at"]
