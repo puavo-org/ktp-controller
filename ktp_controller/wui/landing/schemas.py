@@ -32,6 +32,7 @@ class ControllerInfo(ktp_controller.pydantic.BaseModel):
     version: pydantic.StrictStr
     started_at: ktp_controller.pydantic.DateTime
     is_auto_control_enabled: pydantic.StrictBool
+    is_idle: pydantic.StrictBool
 
     @property
     def severity(self) -> ktp_controller.wui.schemas.Severity | None:
