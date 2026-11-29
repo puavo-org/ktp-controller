@@ -30,13 +30,15 @@ def _agofy(last_status_report: dict[str, typing.Any]) -> None:
     import ktp_controller.utils
 
     if last_status_report["reported_at"] is not None:
-        reported_at_ago = ktp_controller.utils.ago(last_status_report["reported_at"])
+        reported_at_ago = ktp_controller.utils.relatimestr(
+            last_status_report["reported_at"]
+        )
         last_status_report["reported_at"] += f" ({reported_at_ago})"
 
-    created_at_ago = ktp_controller.utils.ago(last_status_report["created_at"])
+    created_at_ago = ktp_controller.utils.relatimestr(last_status_report["created_at"])
     last_status_report["created_at"] += f" ({created_at_ago})"
 
-    ktp_controller_started_at_ago = ktp_controller.utils.ago(
+    ktp_controller_started_at_ago = ktp_controller.utils.relatimestr(
         last_status_report["ktp_controller"]["started_at"]
     )
     last_status_report["ktp_controller"]["started_at"] += (
@@ -47,15 +49,15 @@ def _agofy(last_status_report: dict[str, typing.Any]) -> None:
     if ep is not None:
         for f in ("state_changed_at", "started_at", "archived_at"):
             if ep[f] is not None:
-                ep[f] += f" ({ktp_controller.utils.ago(ep[f])})"
+                ep[f] += f" ({ktp_controller.utils.relatimestr(ep[f])})"
 
     for ex in last_status_report["abitti2"]["exams"] or []:
         for f in ("started_at",):
             if ex[f] is not None:
-                ex[f] += f" ({ktp_controller.utils.ago(ex[f])})"
+                ex[f] += f" ({ktp_controller.utils.relatimestr(ex[f])})"
 
     if last_status_report["abitti2"]["last_message_received_at"] is not None:
-        abitti2_last_message_received_at_ago = ktp_controller.utils.ago(
+        abitti2_last_message_received_at_ago = ktp_controller.utils.relatimestr(
             last_status_report["abitti2"]["last_message_received_at"]
         )
         last_status_report["abitti2"]["last_message_received_at"] += (
