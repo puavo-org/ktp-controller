@@ -120,3 +120,23 @@ def test_idle_when_next_lock_time_is_more_than_8h_away():
         )
         is True
     )
+
+
+# _compute_report_is_idle
+
+
+def test_report_is_idle_when_idle_and_no_errors():
+    assert agent_main._compute_report_is_idle(is_idle=True, errors=[]) is True
+
+
+def test_report_not_idle_when_not_idle_and_no_errors():
+    assert agent_main._compute_report_is_idle(is_idle=False, errors=[]) is False
+
+
+def test_report_not_idle_when_idle_but_errors_present():
+    assert (
+        agent_main._compute_report_is_idle(
+            is_idle=True, errors=["failed to get locked exam packages"]
+        )
+        is False
+    )

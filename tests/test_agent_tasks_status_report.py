@@ -120,12 +120,27 @@ def test_build_status_report_shape():
     )
 
     assert report["created_at"] == _T0
+    assert report["errors"] == []
+    assert report["warnings"] == []
     assert report["abitti2"]["answer_count"] == 3
     assert report["abitti2"]["version"] == "1.2.3"
     assert report["ktp_controller"]["is_auto_control_enabled"] is False
     assert report["ktp_controller"]["is_idle"] is False
     assert report["os"]["release"] == "release"
     assert "reported_at" not in report
+
+
+def test_build_status_report_includes_errors_and_warnings():
+    report = status_report.build_status_report(
+        dataclasses.replace(
+            _inputs(),
+            errors=["failed to get exam stats"],
+            warnings=["failed to read domain"],
+        )
+    )
+
+    assert report["errors"] == ["failed to get exam stats"]
+    assert report["warnings"] == ["failed to read domain"]
 
 
 # StatusReportTask
