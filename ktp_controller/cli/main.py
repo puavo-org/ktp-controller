@@ -18,6 +18,47 @@ async def _command_api_async_command(args: argparse.Namespace) -> str:
     return await ktp_controller.api.client.async_command(args.COMMAND)
 
 
+async def _wait_for_fresh_status_report(
+    ui_websock: typing.Any, timeout: float
+) -> dict[str, typing.Any] | None:
+    """Waits for the next status_report message pushed over ui_websock.
+
+    Connecting to ui_websocket already makes the API ask the agent for
+    a fresh report (see api/system/routes.py:_handle_websocket), so the
+    first status_report message received here reflects current state,
+    unlike the cached report get_last_status_report() returns.
+    """
+    import ktp_controller.messages
+    import ktp_controller.utils
+
+    try:
+        async with asyncio.timeout(timeout):
+            async for data in ui_websock:
+                try:
+                    message_dict = ktp_controller.utils.json_loads_dict(data)
+                except ValueError:
+                    continue
+                if (
+                    message_dict["kind"]
+                    != ktp_controller.messages.MessageKind.STATUS_REPORT
+                ):
+                    continue
+                status_report_message = (
+                    ktp_controller.messages.StatusReportMessage.model_validate(
+                        message_dict
+                    )
+                )
+                status_report_dict = (
+                    status_report_message.data.status_report.model_dump(mode="json")
+                )
+                status_report_dict.setdefault("reported_at", None)
+                return status_report_dict
+    except TimeoutError:
+        pass
+
+    return None
+
+
 def _print_as_yaml(obj: typing.Any) -> None:
     print(
         yaml.dump(
