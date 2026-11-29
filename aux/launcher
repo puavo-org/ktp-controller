@@ -79,6 +79,7 @@ case "${RUN_MODE}" in
         RUNCONF="$HERE/puavo_os-prod-run.conf"
         WORKDIR="$HOME/.puavo/puavo-ers/ktp-controller"
         EXEC_CMD='exec'
+        RUN_CMD=''
         export PATH="$HERE/bin:$PATH"
         export _KTPC_PROD_MODE=1
         ;;
@@ -86,11 +87,13 @@ case "${RUN_MODE}" in
         RUNCONF=$(readlink -e "supervisor/puavo_os-${RUN_MODE}-run.conf")
         WORKDIR="workdirs/${RUN_MODE}/"
         EXEC_CMD="exec uv run"
+        RUN_CMD='uv run'
         ;;
     'unit-test')
         RUNCONF=$(readlink -e "supervisor/puavo_os-${RUN_MODE}-run.conf")
         WORKDIR="workdirs/${RUN_MODE}/"
         EXEC_CMD="exec uv run"
+        RUN_CMD='uv run'
         LOCK_FILE="/tmp/ktp-controller-unit-test.pid"
         ;;
     'integration-test')
@@ -115,6 +118,7 @@ case "${RUN_MODE}" in
         RUNCONF=$(readlink -e "supervisor/puavo_os-${RUN_MODE}-run.conf")
         WORKDIR="workdirs/${RUN_MODE}/${case}/"
         EXEC_CMD="exec uv run"
+        RUN_CMD='uv run'
         ;;
     *)
         echo "ERROR: unsupported run mode '${RUN_MODE}'" >&2
@@ -149,6 +153,50 @@ case "$COMMAND" in
         ${EXEC_CMD} supervisorctl -c "$RUNCONF" shutdown
         ;;
     shutdown-wait)
+        WHEN_RELIABLY_IDLE=0
+        TIMEOUT=30
+
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --when-reliably-idle)
+                    WHEN_RELIABLY_IDLE=1
+                    shift
+                    ;;
+                --timeout)
+                    if [ $# -lt 2 ]; then
+                        echo "ERROR: --timeout requires an argument" >&2
+                        exit 1
+                    fi
+                    TIMEOUT="$2"
+                    shift 2
+                    ;;
+                *)
+                    echo "ERROR: unknown option '$1' for shutdown-wait" >&2
+                    exit 1
+                    ;;
+            esac
+        done
+
+        if [ "$WHEN_RELIABLY_IDLE" -eq 1 ]; then
+            if ! KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${RUN_CMD} ktp-controller-cli status --format=json --timeout "$TIMEOUT" \
+                | ${RUN_CMD} python3 -c '
+import json, sys
+
+report = json.load(sys.stdin)
+sys.exit(
+    0
+    if report is not None
+    and not report["errors"]
+    and report["ktp_controller"]["is_idle"]
+    else 2
+)
+'
+            then
+                echo "ERROR: not reliably idle, refusing to shut down" >&2
+                exit 2
+            fi
+        fi
+
         ${EXEC_CMD} bash -c "supervisorctl -c '$RUNCONF' maintail -f >/dev/null & supervisorctl -c '$RUNCONF' shutdown && wait -f"
         ;;
     supervisorctl)
