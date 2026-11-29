@@ -53,12 +53,16 @@ class StatusReportInputs:
     os_release: str
     puavo_os_image_name: str | None
     puavo_os_image_release: str | None
+    errors: list[str]
+    warnings: list[str]
 
 
 def build_status_report(inputs: StatusReportInputs) -> dict[str, typing.Any]:
     """Pure function, independently unit-testable: no I/O, no Agent state."""
     return {
         "created_at": inputs.utcnow,
+        "errors": inputs.errors,
+        "warnings": inputs.warnings,
         "abitti2": {
             "stats": {
                 "exams": inputs.exam_stats,
