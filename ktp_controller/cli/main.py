@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import sys
 import typing
 
 # Third-party imports
@@ -160,7 +161,7 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
                 except ValueError:
                     # Most probably a programming error, API should not
                     # send invalid JSON to agents.
-                    print(f"API sent invalid JSON data: {data!r}")
+                    print(f"API sent invalid JSON data: {data!r}", file=sys.stderr)
                     continue
                 if message_dict["kind"] != "command_result":
                     continue
@@ -175,7 +176,10 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
                 break
 
     if command_result_data is not None and not command_result_data.command_status.is_ok:
-        print(f"ERROR: {args.COMMAND} failed: {command_result_data.error_message}")
+        print(
+            f"ERROR: {args.COMMAND} failed: {command_result_data.error_message}",
+            file=sys.stderr,
+        )
         return 1
 
     return 0
