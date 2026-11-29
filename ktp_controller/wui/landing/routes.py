@@ -93,6 +93,7 @@ def _get_controller_info(
         version=ktp_controller_report["version"],
         started_at=ktp_controller_report["started_at"],
         is_auto_control_enabled=ktp_controller_report["is_auto_control_enabled"],
+        is_idle=ktp_controller_report["is_idle"],
     )
 
 
