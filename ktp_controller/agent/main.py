@@ -125,6 +125,12 @@ def _compute_is_idle(
     )
 
 
+def _compute_report_is_idle(*, is_idle: bool, errors: list[str]) -> bool:
+    # Severe problems composing a valid status report mean KTP
+    # Controller cannot be idle when it's struggling.
+    return is_idle and len(errors) == 0
+
+
 class Agent:
     def __init__(
         self,
@@ -1415,7 +1421,7 @@ class Agent:
             settings=SETTINGS.model_dump(),
             started_at=self.__started_at,
             is_auto_control_enabled=self.__is_auto_control_enabled,
-            is_idle=is_idle,
+            is_idle=_compute_report_is_idle(is_idle=is_idle, errors=errors),
             os_stats=ktp_controller.os.get_stats(),
             os_release=self.__os_release,
             puavo_os_image_name=self.__puavo_os_image_name,
