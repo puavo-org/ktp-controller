@@ -16,7 +16,6 @@ import sys
 import typing
 import urllib.parse
 import uuid
-import warnings
 
 __all__ = [
     # Utils:
@@ -415,15 +414,6 @@ def relatimestr(
     return f"{preposition}{days}d {hours}h {mins}m {secs}s{postposition}"
 
 
-def ago(dt: str | datetime.datetime, *, now: datetime.datetime | None = None) -> str:
-    warnings.warn(
-        "ktp_controller.utils.ago() is deprecated, please use ktp_controller.utils.relatimestr() instead. ktp_controller.utils.ago() will be removed in near future.",
-        category=FutureWarning,
-        stacklevel=2,
-    )
-    return relatimestr(dt, now=now)
-
-
 def is_puavo_os() -> bool:
     return os.path.exists("/etc/puavo")
 
@@ -475,18 +465,6 @@ def traverse_dict(
             yield from traverse_dict(value)
         else:
             yield (d, key, value)
-
-
-def agofy_dict(
-    report: dict[str, typing.Any],
-    ago_func: typing.Callable[[str], str] = ago,
-) -> None:
-    for d, key, value in traverse_dict(report):
-        if key.endswith("_at"):
-            try:
-                d[key] += f" ({ago_func(value)})"
-            except ValueError:
-                continue
 
 
 def parse_ddmmyy(ddmmyy: str, /) -> datetime.date:
