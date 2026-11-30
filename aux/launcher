@@ -186,7 +186,7 @@ case "$COMMAND" in
             fi
         fi
 
-        ${EXEC_CMD} bash -c "supervisorctl -c '$RUNCONF' maintail -f >/dev/null & supervisorctl -c '$RUNCONF' shutdown && wait -f"
+        ${EXEC_CMD} bash -c 'supervisorctl -c "$1" shutdown && exec flock -x "$2" true' '' "$RUNCONF" "$LOCK_FILE"
         ;;
     supervisorctl)
         ${EXEC_CMD} supervisorctl -c "$RUNCONF" "$@"
