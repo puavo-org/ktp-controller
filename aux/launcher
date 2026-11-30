@@ -154,7 +154,8 @@ case "$COMMAND" in
         ;;
     shutdown-wait)
         WHEN_RELIABLY_IDLE=0
-        TIMEOUT=30
+        STATUS_TIMEOUT=30
+        WAIT_TIMEOUT=
 
         while [ $# -gt 0 ]; do
             case "$1" in
@@ -162,12 +163,20 @@ case "$COMMAND" in
                     WHEN_RELIABLY_IDLE=1
                     shift
                     ;;
-                --timeout)
+                --status-timeout)
                     if [ $# -lt 2 ]; then
-                        echo "ERROR: --timeout requires an argument" >&2
+                        echo "ERROR: --shutdown-timeout requires an argument" >&2
                         exit 1
                     fi
-                    TIMEOUT="$2"
+                    STATUS_TIMEOUT="$2"
+                    shift 2
+                    ;;
+                --wait-timeout)
+                    if [ $# -lt 2 ]; then
+                        echo "ERROR: --wait-timeout requires an argument" >&2
+                        exit 1
+                    fi
+                    WAIT_TIMEOUT="$2"
                     shift 2
                     ;;
                 *)
@@ -178,7 +187,7 @@ case "$COMMAND" in
         done
 
         if [ "$WHEN_RELIABLY_IDLE" -eq 1 ]; then
-            if ! KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${RUN_CMD} ktp-controller-cli status --format=json --timeout "$TIMEOUT" \
+            if ! KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${RUN_CMD} ktp-controller-cli status --format=json --timeout "$STATUS_TIMEOUT" \
                 | jq -e '. != null and (.errors == []) and (.ktp_controller.is_idle == true)' >/dev/null
             then
                 echo "ERROR: not reliably idle, refusing to shut down" >&2
@@ -186,7 +195,7 @@ case "$COMMAND" in
             fi
         fi
 
-        ${EXEC_CMD} bash -c 'supervisorctl -c "$1" shutdown && exec flock -x "$2" true' '' "$RUNCONF" "$LOCK_FILE"
+        ${EXEC_CMD} sh -c 'supervisorctl -c "$1" shutdown && exec flock -E 3 ${3:+--timeout "$3"} -x "$2" true' '' "$RUNCONF" "$LOCK_FILE" "$WAIT_TIMEOUT"
         ;;
     supervisorctl)
         ${EXEC_CMD} supervisorctl -c "$RUNCONF" "$@"
