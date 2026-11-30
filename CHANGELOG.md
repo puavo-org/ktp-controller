@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [0.11.0rc1] - 2026-11-29
+## [0.11.0rc2] - 2026-11-30
 
 ### Added
 
@@ -36,10 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Add a `--timeout` option (default 30s) to the `status` command.
 
 - Launcher (`aux/launcher`): add a `--when-reliably-idle` option to
-  `shutdown-wait`. Before shutting down, it waits (`--timeout`,
+  `shutdown-wait`. Before shutting down, it waits (`--status-timeout`,
   default 30s) for a fresh status report and refuses to shut down
   (exit code 2) unless it arrived with no errors and
-  `ktp_controller.is_idle` is true.
+  `ktp_controller.is_idle` is true. If `--wait-timeout` is given, it
+  waits the given amount of seconds for supervisord to stop, instead
+  of forever. If timeout is reached, exits with code 3.
 
 ### Changed
 

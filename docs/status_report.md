@@ -11,6 +11,8 @@ All fields are always present.
 | ---------------- | ------------------------------- | ----------- | -------------------------------- | ---------- |
 | `v`              | `integer`                       |             |                                  | const: `4` |
 | `created_at`     | `datetime`                      |             | `"2026-05-03T16:29:20.495+0000"` |            |
+| `errors`         | `array` of `string`             |             |                                  |            |
+| `warnings`       | `array` of `string`             |             |                                  |            |
 | `abitti2`        | [Abitti2](#abitti2)             |             |                                  |            |
 | `ktp_controller` | [KTPController](#ktpcontroller) |             |                                  |            |
 | `os`             | [OS](#os)                       |             |                                  |            |
@@ -104,7 +106,7 @@ All fields are always present.
 
 | Field                     | Type                                                | Description                                                                                   | Example                          | Notes              |
 | ------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------- | ------------------ |
-| `version`                 | `string`                                            |                                                                                               |                                  | const: `0.11.0rc1` |
+| `version`                 | `string`                                            |                                                                                               |                                  | const: `0.11.0rc2` |
 | `started_at`              | `datetime`                                          | When the program has started.                                                                 | `"2026-05-03T16:28:51.975+0000"` |                    |
 | `is_auto_control_enabled` | `boolean`                                           |                                                                                               | `true`                           |                    |
 | `is_idle`                 | `boolean`                                           |                                                                                               | `true`, `false`                  |                    |
