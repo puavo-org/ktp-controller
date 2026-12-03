@@ -182,3 +182,91 @@ def test_find_archived_dirs_ignores_sentinel_removed_after_glob(testdir, monkeyp
     # deletion and it's not recorded as a failure.
     assert archived_dirs == []
     assert exceptions == []
+
+
+def test_delete_exam_files_removes_fresh_and_archived_files_alike(testdir):
+    basedir = os.path.join(
+        testdir,
+        f"test_delete_exam_files_removes_fresh_and_archived_files_alike_{ktp_controller.utils.utcnow_str()}.d",
+    )
+
+    # Monkey-patch for testing purposes.
+    ktp_controller.files._EXAM_FILE_DIR = os.path.join(basedir, "exam-files")
+
+    fresh_exam_file_path = ktp_controller.files.get_local_filepath(
+        ktp_controller.files.LocalFilepathType.EXAM_FILE,
+        _EXAM_PACKAGE_EXTERNAL_IDS[0],
+        "fresh",
+    )
+    pathlib.Path(fresh_exam_file_path).write_bytes(b"fresh")
+
+    archived_exam_file_path = ktp_controller.files.get_local_filepath(
+        ktp_controller.files.LocalFilepathType.EXAM_FILE,
+        _EXAM_PACKAGE_EXTERNAL_IDS[1],
+        "archived",
+    )
+    pathlib.Path(archived_exam_file_path).write_bytes(b"archived")
+    archived_sentinel_filepath = pathlib.Path(f"{archived_exam_file_path}.archived")
+    archived_sentinel_filepath.write_text(
+        ktp_controller.utils.strfdt(ktp_controller.utils.utcnow()) + "\n",
+        encoding="utf-8",
+    )
+
+    assert len(_find_all_filepaths(basedir)) == 3  # fresh + archived + sentinel
+
+    deleted_paths = set()
+    delete_count = ktp_controller.files.delete_exam_files(deleted_paths=deleted_paths)
+
+    assert delete_count == 3
+    assert {os.path.basename(p) for p in deleted_paths} == {
+        os.path.basename(fresh_exam_file_path),
+        os.path.basename(archived_exam_file_path),
+        archived_sentinel_filepath.name,
+    }
+    assert _find_all_filepaths(basedir) == []
+
+
+def test_delete_exam_package_files_removes_fresh_and_archived_files_alike(testdir):
+    basedir = os.path.join(
+        testdir,
+        f"test_delete_exam_package_files_removes_fresh_and_archived_files_alike_{ktp_controller.utils.utcnow_str()}.d",
+    )
+
+    # Monkey-patch for testing purposes.
+    ktp_controller.files._EXAM_PACKAGE_DIR = os.path.join(basedir, "exam-packages")
+
+    fresh_exam_package_path = ktp_controller.files.get_local_filepath(
+        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+        _EXAM_PACKAGE_EXTERNAL_IDS[0],
+        "fresh",
+    )
+    pathlib.Path(fresh_exam_package_path).write_bytes(b"fresh")
+
+    archived_exam_package_path = ktp_controller.files.get_local_filepath(
+        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+        _EXAM_PACKAGE_EXTERNAL_IDS[1],
+        "archived",
+    )
+    pathlib.Path(archived_exam_package_path).write_bytes(b"archived")
+    archived_dir_sentinel_filepath = pathlib.Path(
+        os.path.dirname(archived_exam_package_path), ".archived"
+    )
+    archived_dir_sentinel_filepath.write_text(
+        ktp_controller.utils.strfdt(ktp_controller.utils.utcnow()) + "\n",
+        encoding="utf-8",
+    )
+
+    assert len(_find_all_filepaths(basedir)) == 3  # fresh + archived + dir sentinel
+
+    deleted_paths = set()
+    delete_count = ktp_controller.files.delete_exam_package_files(
+        deleted_paths=deleted_paths
+    )
+
+    assert delete_count == 3
+    assert {os.path.basename(p) for p in deleted_paths} == {
+        os.path.basename(fresh_exam_package_path),
+        os.path.basename(archived_exam_package_path),
+        ".archived",
+    }
+    assert _find_all_filepaths(basedir) == []
