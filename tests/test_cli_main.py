@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import uuid
 
@@ -94,3 +95,19 @@ async def test_wait_for_fresh_status_report_returns_none_on_timeout():
     )
 
     assert result is None
+
+
+@pytest.mark.anyio
+async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
+    import websockets
+
+    connect_mock = mocker.patch.object(websockets, "connect")
+    run_mock = mocker.patch("ktp_controller.cli.rescue.run", return_value=None)
+
+    result = await ktp_controller.cli.main._dispatch_command(
+        argparse.Namespace(COMMAND="rescue")
+    )
+
+    assert result == 0
+    connect_mock.assert_not_called()
+    run_mock.assert_awaited_once()
