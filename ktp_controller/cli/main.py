@@ -152,7 +152,10 @@ async def _command_status(args: argparse.Namespace, ui_websock: typing.Any) -> N
 
 
 async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> None:
-    return None
+    import ktp_controller.cli.rescue
+
+    await ktp_controller.cli.rescue.run()
+    return
 
 
 _COMMANDS: dict[
@@ -207,6 +210,13 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
     import ktp_controller.api.client
     import ktp_controller.messages
     import ktp_controller.utils
+
+    if args.COMMAND == "rescue":
+        # rescue stops the API mid-flight itself, so it must never
+        # depend on, or risk crashing on close of, a websocket
+        # connection to it.
+        await _COMMANDS[args.COMMAND](args, None)
+        return 0
 
     command_result_data = None
 
