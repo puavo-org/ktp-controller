@@ -5,7 +5,9 @@ import uuid
 import pytest
 
 import ktp_controller.api.client
+import ktp_controller.api.exam.routes
 import ktp_controller.api.exam.schemas
+import ktp_controller.utils
 
 # Internal imports
 from ktp_controller.api import models
@@ -1076,3 +1078,56 @@ def test_get_upcoming_exam_packages__ordered_by_start_time(client, testdb, utcno
         sooner_api_exam_info["scheduled_exam_packages"][0],
         later_api_exam_info["scheduled_exam_packages"][0],
     ]
+
+
+def test_abort_current_exam_package__sets_state_aborted_at_and_clears_current(
+    client, testdb, utcnow
+):
+    eom_exam_info = get_synthetic_exam_info(
+        start_time=utcnow + datetime.timedelta(minutes=14),
+        utcnow=utcnow,
+    )
+    api_exam_info = ktp_controller.api.client.eom_exam_info_to_api_exam_info(
+        eom_exam_info
+    )
+    external_id = api_exam_info["scheduled_exam_packages"][0]["external_id"]
+
+    response = client.post("/api/v1/exam/save_exam_info", json=api_exam_info)
+    assert_response(response, expected_status_code=200)
+
+    # Marks the exam package "current" (a side-effect of looking it
+    # up), a precondition for set_current_exam_package_state below.
+    response = client.post("/api/v1/exam/get_current_exam_package")
+    assert_response(response, expected_status_code=200)
+
+    for next_state in ("ready", "running"):
+        response = client.post(
+            "/api/v1/exam/set_current_exam_package_state",
+            json={"external_id": external_id, "state": next_state},
+        )
+        assert_response(response, expected_status_code=200)
+
+    db_exam_package = (
+        testdb.query(models.ScheduledExamPackage)
+        .filter_by(external_id=external_id)
+        .one()
+    )
+    assert db_exam_package.state == "running"
+    assert db_exam_package.current is True
+    assert db_exam_package.aborted_at is None
+
+    utcnow_before_abort = ktp_controller.utils.utcnow()
+
+    ktp_controller.api.exam.routes.abort_current_exam_package(testdb, db_exam_package)
+
+    testdb.refresh(db_exam_package)
+    assert db_exam_package.state == "aborted"
+    assert db_exam_package.current is False
+    assert db_exam_package.aborted_at.replace(tzinfo=datetime.UTC) > utcnow_before_abort
+    assert db_exam_package.aborted_at == db_exam_package.state_changed_at
+
+    get_current_exam_package_response = client.post(
+        "/api/v1/exam/get_current_exam_package"
+    )
+    assert_response(get_current_exam_package_response, expected_status_code=200)
+    assert get_current_exam_package_response.json() is None
