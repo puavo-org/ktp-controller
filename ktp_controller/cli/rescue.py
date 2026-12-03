@@ -1,5 +1,4 @@
 # Standard library imports
-import getpass
 import logging
 import os
 import subprocess
@@ -33,8 +32,8 @@ _DOWNLOADABLE_STATES = frozenset({"running", "stopping", "stopped"})
 def _confirm() -> bool:
     answer = input(
         "This stops KTP Controller, aborts the current exam package, "
-        "resets Abitti2, wipes all cached exam data and logs out this "
-        "desktop session. This cannot be undone.\n"
+        "saves current answers to Exam-O-Matic, resets Abitti2, "
+        "and wipes all cached exam data. This cannot be undone.\n"
         "Type 'yes' to proceed: "
     )
     return answer.strip() == "yes"
@@ -93,14 +92,16 @@ def _abort_current_exam_package(
         ktp_controller.api.exam.routes.abort_current_exam_package(db, db_exam_package)
 
 
-def _terminate_session() -> None:
-    subprocess.check_call(["loginctl", "terminate-user", getpass.getuser()])
+def _shutdown_supervisord() -> None:
+    subprocess.check_call(
+        ["supervisorctl", "-c", _get_supervisor_conf_filepath(), "shutdown"]
+    )
 
 
 async def run() -> None:
     """Break-glass emergency command: stops KTP Controller, saves and
     aborts the current exam package, resets Abitti2, wipes all cached
-    exam data and logs out this desktop session.
+    exam data and shuts down the KTP Controller.
 
     The API process (and with it, every normal code path for talking
     to the database, Abitti2 or Exam-O-Matic) is stopped partway
@@ -113,45 +114,46 @@ async def run() -> None:
         _LOGGER.info("Rescue aborted: confirmation declined.")
         return
 
-    _LOGGER.warning("Rescue confirmed. Stopping all supervised processes...")
-    _stop_all_processes()
+    try:
+        _LOGGER.warning("Rescue confirmed. Stopping all supervised processes...")
+        _stop_all_processes()
 
-    session_maker = _create_session_maker()
-    current_exam_package = _get_current_exam_package_external_id_and_state(
-        session_maker
-    )
+        session_maker = _create_session_maker()
+        current_exam_package = _get_current_exam_package_external_id_and_state(
+            session_maker
+        )
 
-    answers_file_path: str | None = None
+        answers_file_path: str | None = None
 
-    if current_exam_package is not None:
-        external_id, state = current_exam_package
+        if current_exam_package is not None:
+            external_id, state = current_exam_package
 
-        if state in _DOWNLOADABLE_STATES:
-            _LOGGER.info(
-                "Downloading final answers for exam package %r...", external_id
-            )
-            (
-                answers_file_path,
-                _,
-            ) = await ktp_controller.agent.answers.download_answers_file(
-                exam_package_external_id=external_id,
-                is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
-            )
+            if state in _DOWNLOADABLE_STATES:
+                _LOGGER.info(
+                    "Downloading final answers for exam package %r...", external_id
+                )
+                (
+                    answers_file_path,
+                    _,
+                ) = await ktp_controller.agent.answers.download_answers_file(
+                    exam_package_external_id=external_id,
+                    is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
+                )
 
-        _LOGGER.info("Aborting exam package %r...", external_id)
-        _abort_current_exam_package(session_maker, external_id)
+            _LOGGER.info("Aborting exam package %r...", external_id)
+            _abort_current_exam_package(session_maker, external_id)
 
-    if answers_file_path is not None:
-        _LOGGER.info("Uploading answers file %r...", answers_file_path)
-        await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
+        if answers_file_path is not None:
+            _LOGGER.info("Uploading answers file %r...", answers_file_path)
+            await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
 
-    _LOGGER.info("Resetting Abitti2...")
-    await ktp_controller.abitti2.client.reset()
+        _LOGGER.info("Resetting Abitti2...")
+        await ktp_controller.abitti2.client.reset()
 
-    _LOGGER.warning("Wiping all cached exam data...")
-    ktp_controller.files.delete_exam_files()
-    ktp_controller.files.delete_exam_package_files()
-
-    if is_prod_mode():
-        _LOGGER.warning("Logging out this desktop session...")
-        _terminate_session()
+        _LOGGER.warning("Wiping all cached exam data...")
+        ktp_controller.files.delete_exam_files()
+        ktp_controller.files.delete_exam_package_files()
+    finally:
+        if is_prod_mode():
+            _LOGGER.warning("Shutting down KTP Controller...")
+            _shutdown_supervisord()

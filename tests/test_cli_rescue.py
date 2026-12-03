@@ -65,7 +65,7 @@ def patched_rescue(mocker, recorder):
     )
     mocker.patch.object(rescue, "is_prod_mode", side_effect=recorder("is_prod_mode"))
     mocker.patch.object(
-        rescue, "_terminate_session", side_effect=recorder("terminate_session")
+        rescue, "_shutdown_supervisord", side_effect=recorder("shutdown_supervisord")
     )
 
     return recorder
@@ -153,16 +153,16 @@ async def test_run_terminates_session_only_in_prod_mode(patched_rescue):
 
     await rescue.run()
 
-    assert patched_rescue.calls[-2:] == ["is_prod_mode", "terminate_session"]
+    assert patched_rescue.calls[-2:] == ["is_prod_mode", "shutdown_supervisord"]
 
 
 @pytest.mark.anyio
-async def test_run_does_not_terminate_session_outside_prod_mode(patched_rescue):
+async def test_run_does_not_shutdown_supervisord_outside_prod_mode(patched_rescue):
     patched_rescue.return_values["is_prod_mode"] = False
 
     await rescue.run()
 
-    assert "terminate_session" not in patched_rescue.calls
+    assert "shutdown_supervisord" not in patched_rescue.calls
 
 
 def test_stop_all_processes_requires_supervisor_conf_env_var(monkeypatch):
