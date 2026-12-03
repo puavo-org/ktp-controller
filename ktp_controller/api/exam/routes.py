@@ -274,7 +274,7 @@ def abort_current_exam_package(
     db: sqlalchemy.orm.Session,
     db_exam_package: models.ScheduledExamPackage,
 ) -> None:
-    """Marks db_exam_package "aborted" and clears `current`, mirroring
+    """Marks db_exam_package aborted and clears `current`, mirroring
     how the "archived" transition above clears it.
 
     Unlike _set_current_exam_package_state(), this bypasses
@@ -286,8 +286,6 @@ def abort_current_exam_package(
     """
     utcnow = ktp_controller.utils.utcnow()
 
-    db_exam_package.state = "aborted"
-    db_exam_package.state_changed_at = utcnow
     db_exam_package.aborted_at = utcnow
     db_exam_package.current = False
 

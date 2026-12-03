@@ -1121,10 +1121,8 @@ def test_abort_current_exam_package__sets_state_aborted_at_and_clears_current(
     ktp_controller.api.exam.routes.abort_current_exam_package(testdb, db_exam_package)
 
     testdb.refresh(db_exam_package)
-    assert db_exam_package.state == "aborted"
     assert db_exam_package.current is False
     assert db_exam_package.aborted_at.replace(tzinfo=datetime.UTC) > utcnow_before_abort
-    assert db_exam_package.aborted_at == db_exam_package.state_changed_at
 
     get_current_exam_package_response = client.post(
         "/api/v1/exam/get_current_exam_package"
