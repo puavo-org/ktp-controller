@@ -273,6 +273,8 @@ async def _set_current_exam_package_state(
 def abort_current_exam_package(
     db: sqlalchemy.orm.Session,
     db_exam_package: models.ScheduledExamPackage,
+    *,
+    utcnow: datetime.datetime | None = None,
 ) -> None:
     """Marks db_exam_package aborted and clears `current`, mirroring
     how the "archived" transition above clears it.
@@ -284,7 +286,8 @@ def abort_current_exam_package(
     whatever state the exam package happens to be in.
 
     """
-    utcnow = ktp_controller.utils.utcnow()
+    if utcnow is None:
+        utcnow = ktp_controller.utils.utcnow()
 
     db_exam_package.aborted_at = utcnow
     db_exam_package.current = False
@@ -310,9 +313,7 @@ async def _get_locked_db_exam_packages(
             # The current exam package has not been even prepared yet
             # (state is not set) and it's already past its schedule:
             # => abort processing
-            db_current_exam_package.aborted_at = utcnow
-            db_current_exam_package.current = False
-            db.commit()
+            abort_current_exam_package(db, db_current_exam_package, utcnow=utcnow)
         else:
             db_locked_exam_packages.append(db_current_exam_package)
 
