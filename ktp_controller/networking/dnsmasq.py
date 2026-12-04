@@ -73,9 +73,6 @@ def start_dhcp_dns_server(
         f"dhcp-range={net.dhcp_hosts[0]},{net.dhcp_hosts[-1]},1h",
         f"dhcp-option=option:dns-server,{net.host_address}",
         "dhcp-option=option:domain-name",
-        "log-queries",
-        "log-dhcp",
-        "log-debug",
         f"pid-file={_PID_FILE}",
         f"addn-hosts={HOSTS_FILE}",
     ]
