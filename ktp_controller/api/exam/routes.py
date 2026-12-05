@@ -23,6 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 
 __all__ = [
     "router",
+    "abort_current_exam_package",
 ]
 
 router = fastapi.APIRouter(tags=["exam"])
@@ -269,6 +270,31 @@ async def _set_current_exam_package_state(
     return old_state
 
 
+def abort_current_exam_package(
+    db: sqlalchemy.orm.Session,
+    db_exam_package: models.ScheduledExamPackage,
+    *,
+    utcnow: datetime.datetime | None = None,
+) -> None:
+    """Marks db_exam_package aborted and clears `current`, mirroring
+    how the "archived" transition above clears it.
+
+    Unlike _set_current_exam_package_state(), this bypasses
+    _VALID_TRANSITIONS entirely: it's meant for the `rescue` CLI
+    command, which calls it directly (not over HTTP, since by the time
+    it runs the API process itself has already been stopped) from
+    whatever state the exam package happens to be in.
+
+    """
+    if utcnow is None:
+        utcnow = ktp_controller.utils.utcnow()
+
+    db_exam_package.aborted_at = utcnow
+    db_exam_package.current = False
+
+    db.commit()
+
+
 async def _get_locked_db_exam_packages(
     db: sqlalchemy.orm.Session,
 ) -> list[models.ScheduledExamPackage]:
@@ -287,9 +313,7 @@ async def _get_locked_db_exam_packages(
             # The current exam package has not been even prepared yet
             # (state is not set) and it's already past its schedule:
             # => abort processing
-            db_current_exam_package.aborted_at = utcnow
-            db_current_exam_package.current = False
-            db.commit()
+            abort_current_exam_package(db, db_current_exam_package, utcnow=utcnow)
         else:
             db_locked_exam_packages.append(db_current_exam_package)
 

@@ -126,6 +126,8 @@ case "${RUN_MODE}" in
         ;;
 esac
 
+export _KTPC_SUPERVISOR_CONF="$RUNCONF"
+
 echo "INFO: Running in '${RUN_MODE}' mode" >&2
 
 WORKDIR=$(readlink -m "${WORKDIR}")

@@ -563,6 +563,89 @@ def cleanup_old_exam_files(
     )
 
 
+def _delete_all_files(
+    basedirpath: str,
+    *,
+    deleted_paths: set[str] | None = None,
+) -> int:
+    """Unconditionally delete every file under basedirpath, fresh or
+    archived, with no age cutoff.
+
+    Deletions are carried out as best-effort: the procedure tries to
+    delete all files and raises an exception group afterwards. I.e.
+    failure to delete one file does not prevent deletion of other
+    files.
+
+    If deleted_paths is given, all deleted file paths are added to it.
+
+    Return the number of deleted files.
+
+    """
+    try:
+        basedirpath_resolved = (
+            pathlib.Path(basedirpath).expanduser().resolve(strict=True)
+        )
+    except FileNotFoundError:
+        return 0
+
+    delete_count = 0
+    exceptions = []
+    try_count = 0
+
+    for dirpath, _, filenames in os.walk(basedirpath_resolved):
+        for filename in filenames:
+            filepath = pathlib.Path(dirpath).joinpath(filename)
+
+            try_count += 1
+
+            try:
+                filepath.unlink()
+            except Exception as e:
+                exceptions.append(e)
+                continue
+
+            delete_count += 1
+
+            if deleted_paths is not None:
+                deleted_paths.add(str(filepath))
+
+    if exceptions:
+        raise ExceptionGroup(
+            f"failed to delete {len(exceptions)}/{try_count} files",
+            exceptions,
+        )
+
+    return delete_count
+
+
+def delete_exam_files(
+    *,
+    deleted_paths: set[str] | None = None,
+) -> int:
+    """Unconditionally delete ALL cached exam files, fresh and archived
+    alike, with no age cutoff.
+
+    Unlike cleanup_old_exam_files(), nothing is spared: this is the
+    full wipe the `rescue` CLI command uses.
+
+    """
+    return _delete_all_files(_EXAM_FILE_DIR, deleted_paths=deleted_paths)
+
+
+def delete_exam_package_files(
+    *,
+    deleted_paths: set[str] | None = None,
+) -> int:
+    """Unconditionally delete ALL cached exam package files, fresh and
+    archived alike, with no age cutoff.
+
+    Unlike cleanup_archived_dirs(), nothing is spared: this is the full
+    wipe the `rescue` CLI command uses.
+
+    """
+    return _delete_all_files(_EXAM_PACKAGE_DIR, deleted_paths=deleted_paths)
+
+
 def cleanup_old_log_files(
     *,
     mtime_older_than_days: int = 14,
