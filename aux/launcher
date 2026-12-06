@@ -42,36 +42,19 @@ acquire_singleton_lock()
 THIS_FILENAME=$(basename "$0")
 THIS_CANONICAL_FILEPATH=$(readlink -e "$0")
 HERE=$(dirname "${THIS_CANONICAL_FILEPATH}")
-OS=
 LOCK_FILE=/tmp/ktp-controller.pid
 
-if [ -d /etc/puavo ]; then
-    OS='Puavo OS'
-fi
-
-case "$OS" in
-    '')
-        echo 'ERROR: Failed to detect operating system!' >&2
-        exit 1
-        ;;
-    'Puavo OS')
-        case "${THIS_FILENAME}" in
-            ktp-controller)
-                RUN_MODE='prod'
-                ;;
-            *-run)
-                RUN_MODE="${THIS_FILENAME%-run}"
-                ;;
-            *)
-                echo 'ERROR: Unknown run mode!' >&2
-                exit 1
-                ;;
-        esac
-        ;;
-    *)
-        echo "ERROR: Unsupported operating system '$OS'!" >&2
-        exit 1
-        ;;
+case "${THIS_FILENAME}" in
+  ktp-controller)
+    RUN_MODE='prod'
+    ;;
+  *-run)
+    RUN_MODE="${THIS_FILENAME%-run}"
+    ;;
+  *)
+    echo 'ERROR: Unknown run mode!' >&2
+    exit 1
+    ;;
 esac
 
 case "${RUN_MODE}" in
