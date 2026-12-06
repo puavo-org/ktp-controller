@@ -106,6 +106,37 @@ def _shutdown_supervisord() -> None:
     )
 
 
+async def _save_answers() -> None:
+    session_maker = _create_session_maker()
+    current_exam_package = _get_current_exam_package_external_id_and_state(
+        session_maker
+    )
+
+    answers_file_path: str | None = None
+
+    if current_exam_package is not None:
+        external_id, state = current_exam_package
+
+        if state in _DOWNLOADABLE_STATES:
+            _LOGGER.warning(
+                "Downloading final answers for exam package %r...", external_id
+            )
+            (
+                answers_file_path,
+                _,
+            ) = await ktp_controller.agent.answers.download_answers_file(
+                exam_package_external_id=external_id,
+                is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
+            )
+
+        _LOGGER.warning("Aborting exam package %r...", external_id)
+        _abort_current_exam_package(session_maker, external_id)
+
+    if answers_file_path is not None:
+        _LOGGER.warning("Uploading answers file %r...", answers_file_path)
+        await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
+
+
 async def run() -> None:
     """Break-glass emergency command: stops KTP Controller, saves and
     aborts the current exam package, resets Abitti2, wipes all cached
@@ -122,45 +153,77 @@ async def run() -> None:
         _LOGGER.warning("Rescue aborted: confirmation declined.")
         return
 
+    _LOGGER.warning("Rescue confirmed.")
+
+    had_critical_errors = False
+
     try:
-        _LOGGER.warning("Rescue confirmed. Stopping manager processes...")
-        _stop_manager_processes()
+        _LOGGER.warning("Stopping manager processes...")
+        try:
+            _stop_manager_processes()
+        except Exception as stop_error:
+            had_critical_errors = True
+            _LOGGER.critical(
+                "Failed to stop some of the manager processes! "
+                "Continuing the rescue regardless, but the still-running "
+                "manager processes might make the rest of the rescue "
+                "more difficult. "
+                "The error was: %s",
+                stop_error,
+            )
+        else:
+            _LOGGER.warning("Stopped manager processes: Web UI, Agent and API.")
 
-        session_maker = _create_session_maker()
-        current_exam_package = _get_current_exam_package_external_id_and_state(
-            session_maker
-        )
-
-        answers_file_path: str | None = None
-
-        if current_exam_package is not None:
-            external_id, state = current_exam_package
-
-            if state in _DOWNLOADABLE_STATES:
-                _LOGGER.warning(
-                    "Downloading final answers for exam package %r...", external_id
-                )
-                (
-                    answers_file_path,
-                    _,
-                ) = await ktp_controller.agent.answers.download_answers_file(
-                    exam_package_external_id=external_id,
-                    is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
-                )
-
-            _LOGGER.warning("Aborting exam package %r...", external_id)
-            _abort_current_exam_package(session_maker, external_id)
-
-        if answers_file_path is not None:
-            _LOGGER.warning("Uploading answers file %r...", answers_file_path)
-            await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
+        _LOGGER.warning("Saving answers...")
+        try:
+            await _save_answers()
+        except Exception as save_error:
+            had_critical_errors = True
+            _LOGGER.critical("Failed to save answers: %s", save_error)
+        else:
+            _LOGGER.warning("Saved answers.")
 
         _LOGGER.warning("Resetting Abitti2...")
-        await ktp_controller.abitti2.client.reset()
+        try:
+            await ktp_controller.abitti2.client.reset()
+        except Exception as reset_error:
+            had_critical_errors = True
+            _LOGGER.critical("Failed to reset Abitti2: %s", reset_error)
+        else:
+            _LOGGER.warning("Abitti2 is now reset.")
 
-        _LOGGER.warning("Wiping all cached exam data...")
-        ktp_controller.files.delete_exam_files()
-        ktp_controller.files.delete_exam_package_files()
+        _LOGGER.warning("Wiping all cached exam files...")
+        try:
+            deleted_exam_file_count = ktp_controller.files.delete_exam_files()
+        except Exception as wipe_error:
+            had_critical_errors = True
+            _LOGGER.critical("Failed to wipe cached exam files: %s", wipe_error)
+        else:
+            _LOGGER.warning("Wiped %d cached exam files.", deleted_exam_file_count)
+
+        _LOGGER.warning("Wiping all cached exam package files...")
+        try:
+            deleted_exam_package_file_count = ktp_controller.files.delete_exam_package_files()
+        except Exception as wipe_error:
+            had_critical_errors = True
+            _LOGGER.critical("Failed to wipe cached exam package files: %s", wipe_error)
+        else:
+            _LOGGER.warning("Wiped %d cached exam package files.", deleted_exam_package_file_count)
+
     finally:
         _LOGGER.warning("Shutting down KTP Controller...")
-        _shutdown_supervisord()
+        try:
+            _shutdown_supervisord()
+        except Exception as shutdown_error:
+            had_critical_errors = True
+            _LOGGER.exception("Failed to shut down KTP Controller: %s", shutdown_error)
+        else:
+            _LOGGER.warning("Shut down KTP Controller.")
+
+        if had_critical_errors:
+            _LOGGER.critical(
+                "Critical errors were encountered during the rescue operation, "
+                "but KTP Controller might still be ready for a fresh start."
+            )
+        else:
+            _LOGGER.warning("KTP Controller is now ready for a fresh start.")
