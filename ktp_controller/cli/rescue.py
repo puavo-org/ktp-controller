@@ -185,82 +185,84 @@ async def run() -> None:
 
     had_critical_errors = False
 
+    _LOGGER.warning("Stopping manager processes...")
     try:
-        _LOGGER.warning("Stopping manager processes...")
-        try:
-            _stop_manager_processes()
-        except Exception as stop_error:
-            had_critical_errors = True
-            _LOGGER.critical(
-                "Failed to stop some of the manager processes! "
-                "Continuing the rescue regardless, but the still-running "
-                "manager processes might make the rest of the rescue "
-                "more difficult. "
-                "The error was: %s",
-                stop_error,
-            )
-        else:
-            _LOGGER.warning("Stopped manager processes: Web UI, Agent and API.")
+        _stop_manager_processes()
+    except Exception as stop_error:
+        had_critical_errors = True
+        _LOGGER.critical(
+            "Failed to stop some of the manager processes! "
+            "Continuing the rescue regardless, but the still-running "
+            "manager processes might make the rest of the rescue "
+            "more difficult. "
+            "The error was: %s",
+            stop_error,
+        )
+    else:
+        _LOGGER.warning("Stopped manager processes: Web UI, Agent and API.")
 
-        _LOGGER.warning("Clean up files...")
-        try:
-            await ktp_controller.files.cleanup_files()
-        except Exception as cleanup_error:
-            had_critical_errors = True
-            _LOGGER.critical("Failed to clean up files: %s", cleanup_error)
-        else:
-            _LOGGER.warning("Cleaned up files.")
+    _LOGGER.warning("Clean up files...")
+    try:
+        await ktp_controller.files.cleanup_files()
+    except Exception as cleanup_error:
+        had_critical_errors = True
+        _LOGGER.critical("Failed to clean up files: %s", cleanup_error)
+    else:
+        _LOGGER.warning("Cleaned up files.")
 
-        _LOGGER.warning("Saving answers...")
-        try:
-            await _save_answers()
-        except Exception as save_error:
-            had_critical_errors = True
-            _LOGGER.critical("Failed to save answers: %s", save_error)
-        else:
-            _LOGGER.warning("Saved answers.")
+    _LOGGER.warning("Saving answers...")
+    try:
+        await _save_answers()
+    except Exception as save_error:
+        had_critical_errors = True
+        _LOGGER.critical("Failed to save answers: %s", save_error)
+    else:
+        _LOGGER.warning("Saved answers.")
 
-        _LOGGER.warning("Resetting Abitti2...")
-        try:
-            await ktp_controller.abitti2.client.reset()
-        except Exception as reset_error:
-            had_critical_errors = True
-            _LOGGER.critical("Failed to reset Abitti2: %s", reset_error)
-        else:
-            _LOGGER.warning("Abitti2 is now reset.")
+    _LOGGER.warning("Resetting Abitti2...")
+    try:
+        await ktp_controller.abitti2.client.reset()
+    except Exception as reset_error:
+        had_critical_errors = True
+        _LOGGER.critical("Failed to reset Abitti2: %s", reset_error)
+    else:
+        _LOGGER.warning("Abitti2 is now reset.")
 
-        _LOGGER.warning("Wiping all cached exam files...")
-        try:
-            deleted_exam_file_count = ktp_controller.files.delete_exam_files()
-        except Exception as wipe_error:
-            had_critical_errors = True
-            _LOGGER.critical("Failed to wipe cached exam files: %s", wipe_error)
-        else:
-            _LOGGER.warning("Wiped %d cached exam files.", deleted_exam_file_count)
+    _LOGGER.warning("Wiping all cached exam files...")
+    try:
+        deleted_exam_file_count = ktp_controller.files.delete_exam_files()
+    except Exception as wipe_error:
+        had_critical_errors = True
+        _LOGGER.critical("Failed to wipe cached exam files: %s", wipe_error)
+    else:
+        _LOGGER.warning("Wiped %d cached exam files.", deleted_exam_file_count)
 
-        _LOGGER.warning("Wiping all cached exam package files...")
-        try:
-            deleted_exam_package_file_count = ktp_controller.files.delete_exam_package_files()
-        except Exception as wipe_error:
-            had_critical_errors = True
-            _LOGGER.critical("Failed to wipe cached exam package files: %s", wipe_error)
-        else:
-            _LOGGER.warning("Wiped %d cached exam package files.", deleted_exam_package_file_count)
+    _LOGGER.warning("Wiping all cached exam package files...")
+    try:
+        deleted_exam_package_file_count = (
+            ktp_controller.files.delete_exam_package_files()
+        )
+    except Exception as wipe_error:
+        had_critical_errors = True
+        _LOGGER.critical("Failed to wipe cached exam package files: %s", wipe_error)
+    else:
+        _LOGGER.warning(
+            "Wiped %d cached exam package files.", deleted_exam_package_file_count
+        )
 
-    finally:
-        _LOGGER.warning("Shutting down KTP Controller...")
-        try:
-            _shutdown_supervisord()
-        except Exception as shutdown_error:
-            had_critical_errors = True
-            _LOGGER.exception("Failed to shut down KTP Controller: %s", shutdown_error)
-        else:
-            _LOGGER.warning("Shut down KTP Controller.")
+    _LOGGER.warning("Shutting down KTP Controller...")
+    try:
+        _shutdown_supervisord()
+    except Exception as shutdown_error:
+        had_critical_errors = True
+        _LOGGER.exception("Failed to shut down KTP Controller: %s", shutdown_error)
+    else:
+        _LOGGER.warning("Shut down KTP Controller.")
 
-        if had_critical_errors:
-            _LOGGER.critical(
-                "Critical errors were encountered during the rescue operation, "
-                "but KTP Controller might still be ready for a fresh start."
-            )
-        else:
-            _LOGGER.warning("KTP Controller is now ready for a fresh start.")
+    if had_critical_errors:
+        _LOGGER.critical(
+            "Critical errors were encountered during the rescue operation, "
+            "but KTP Controller might still be ready for a fresh start."
+        )
+    else:
+        _LOGGER.warning("KTP Controller is now ready for a fresh start.")
