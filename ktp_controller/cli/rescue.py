@@ -31,10 +31,23 @@ _DOWNLOADABLE_STATES = frozenset({"running", "stopping", "stopped"})
 
 def _confirm() -> bool:
     answer = input(
-        "This stops KTP Controller, aborts the current exam package, "
-        "saves current answers to Exam-O-Matic, resets Abitti2, "
-        "and wipes all cached exam data. This cannot be undone.\n"
-        "Type 'RESCUE' to proceed: "
+        """
+          🆘                       🆘
+        🆘🆘🆘 Operation RESCUE! 🆘🆘🆘
+          🆘                       🆘
+
+This command
+        • Stops the KTP Controller 🔌
+        • Aborts the current exam package 🔥
+        • Transfers current answers from Abitti2 to Exam-O-Matic 🚑
+        • Resets Abitti2 🤯
+        • Wipes all cached exam files and exam package files 🧹
+
+This operation cannot be undone and cannot be canceled with Ctrl+C.
+
+        🤞🤞
+
+Type 'RESCUE' to proceed: """
     )
     return answer.strip() == "RESCUE"
 
