@@ -13,6 +13,8 @@ class _Recorder:
         self.return_values: dict[str, object] = {
             "confirm": True,
             "get_current": None,
+            "delete_exam_files": 0,
+            "delete_exam_package_files": 0,
         }
 
     def __call__(self, name):
@@ -31,7 +33,9 @@ def recorder():
 @pytest.fixture
 def patched_rescue(mocker, recorder):
     mocker.patch.object(rescue, "_confirm", side_effect=recorder("confirm"))
-    mocker.patch.object(rescue, "_stop_all_processes", side_effect=recorder("stop_all"))
+    mocker.patch.object(
+        rescue, "_stop_manager_processes", side_effect=recorder("stop_managers")
+    )
     mocker.patch.object(
         rescue,
         "_create_session_maker",
@@ -88,7 +92,7 @@ async def test_run_skips_abort_download_and_upload_when_no_current_exam_package(
 
     assert patched_rescue.calls == [
         "confirm",
-        "stop_all",
+        "stop_managers",
         "create_session_maker",
         "get_current",
         "reset",
@@ -109,7 +113,7 @@ async def test_run_skips_download_and_upload_for_non_downloadable_states(
 
     assert patched_rescue.calls == [
         "confirm",
-        "stop_all",
+        "stop_managers",
         "create_session_maker",
         "get_current",
         "abort",
@@ -132,7 +136,7 @@ async def test_run_downloads_aborts_and_uploads_in_order_for_downloadable_states
 
     assert patched_rescue.calls == [
         "confirm",
-        "stop_all",
+        "stop_managers",
         "create_session_maker",
         "get_current",
         "download",
@@ -145,8 +149,8 @@ async def test_run_downloads_aborts_and_uploads_in_order_for_downloadable_states
     ]
 
 
-def test_stop_all_processes_requires_supervisor_conf_env_var(monkeypatch):
+def test_stop_manager_processes_requires_supervisor_conf_env_var(monkeypatch):
     monkeypatch.delenv("_KTPC_SUPERVISOR_CONF", raising=False)
 
     with pytest.raises(RuntimeError, match="_KTPC_SUPERVISOR_CONF"):
-        rescue._stop_all_processes()
+        rescue._stop_manager_processes()
