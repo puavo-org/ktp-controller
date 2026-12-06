@@ -111,7 +111,7 @@ async def run() -> None:
 
     """
     if not _confirm():
-        _LOGGER.info("Rescue aborted: confirmation declined.")
+        _LOGGER.warning("Rescue aborted: confirmation declined.")
         return
 
     try:
@@ -129,7 +129,7 @@ async def run() -> None:
             external_id, state = current_exam_package
 
             if state in _DOWNLOADABLE_STATES:
-                _LOGGER.info(
+                _LOGGER.warning(
                     "Downloading final answers for exam package %r...", external_id
                 )
                 (
@@ -140,14 +140,14 @@ async def run() -> None:
                     is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
                 )
 
-            _LOGGER.info("Aborting exam package %r...", external_id)
+            _LOGGER.warning("Aborting exam package %r...", external_id)
             _abort_current_exam_package(session_maker, external_id)
 
         if answers_file_path is not None:
-            _LOGGER.info("Uploading answers file %r...", answers_file_path)
+            _LOGGER.warning("Uploading answers file %r...", answers_file_path)
             await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
 
-        _LOGGER.info("Resetting Abitti2...")
+        _LOGGER.warning("Resetting Abitti2...")
         await ktp_controller.abitti2.client.reset()
 
         _LOGGER.warning("Wiping all cached exam data...")
