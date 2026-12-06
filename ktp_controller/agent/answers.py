@@ -215,7 +215,7 @@ async def upload_answers_file(
             "*",
         ):
             try:
-                _mark_file_archived(fp, file_exists_is_error=not is_re_upload)
+                _mark_file_archived(fp, file_exists_is_error=False)
             except Exception as exception:
                 _LOGGER.warning(
                     "Failed to mark answers file %r archived: %s", fp, exception
