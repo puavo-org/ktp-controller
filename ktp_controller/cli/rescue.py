@@ -14,7 +14,7 @@ import ktp_controller.api.exam.routes
 import ktp_controller.api.models
 import ktp_controller.examomatic.client
 import ktp_controller.files
-from ktp_controller import SETTINGS, is_prod_mode
+from ktp_controller import SETTINGS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -154,6 +154,5 @@ async def run() -> None:
         ktp_controller.files.delete_exam_files()
         ktp_controller.files.delete_exam_package_files()
     finally:
-        if is_prod_mode():
-            _LOGGER.warning("Shutting down KTP Controller...")
-            _shutdown_supervisord()
+        _LOGGER.warning("Shutting down KTP Controller...")
+        _shutdown_supervisord()
