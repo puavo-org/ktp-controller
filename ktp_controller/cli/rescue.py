@@ -106,6 +106,17 @@ def _shutdown_supervisord() -> None:
     )
 
 
+def _is_supervisord_running() -> bool:
+    try:
+        subprocess.check_output(
+            ["supervisorctl", "-c", _get_supervisor_conf_filepath(), "version"]
+        )
+    except subprocess.CalledProcessError:
+        return False
+
+    return True
+
+
 async def _save_answers() -> None:
     session_maker = _create_session_maker()
     current_exam_package = _get_current_exam_package_external_id_and_state(
@@ -149,6 +160,10 @@ async def run() -> None:
     of going through them.
 
     """
+    if not _is_supervisord_running():
+        _LOGGER.warning("KTP Controller is not running.")
+        return
+
     if not _confirm():
         _LOGGER.warning("Rescue aborted: confirmation declined.")
         return
