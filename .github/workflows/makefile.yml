@@ -33,5 +33,4 @@ jobs:
       run: make check
 
     - name: Run unit tests
-      working-directory: workdirs/unit-test
-      run: ../../aux/pytest-runner unit-test
+      run: make test
