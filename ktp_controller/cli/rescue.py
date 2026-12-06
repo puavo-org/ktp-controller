@@ -49,9 +49,17 @@ def _get_supervisor_conf_filepath() -> str:
     return supervisor_conf_filepath
 
 
-def _stop_all_processes() -> None:
+def _stop_manager_processes() -> None:
     subprocess.check_call(
-        ["supervisorctl", "-c", _get_supervisor_conf_filepath(), "stop", "all"]
+        [
+            "supervisorctl",
+            "-c",
+            _get_supervisor_conf_filepath(),
+            "stop",
+            "ktp-controller-wui",
+            "ktp-controller-agent",
+            "ktp-controller-api",
+        ]
     )
 
 
@@ -115,8 +123,8 @@ async def run() -> None:
         return
 
     try:
-        _LOGGER.warning("Rescue confirmed. Stopping all supervised processes...")
-        _stop_all_processes()
+        _LOGGER.warning("Rescue confirmed. Stopping manager processes...")
+        _stop_manager_processes()
 
         session_maker = _create_session_maker()
         current_exam_package = _get_current_exam_package_external_id_and_state(
