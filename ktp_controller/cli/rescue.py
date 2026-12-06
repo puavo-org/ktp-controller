@@ -189,6 +189,15 @@ async def run() -> None:
         else:
             _LOGGER.warning("Stopped manager processes: Web UI, Agent and API.")
 
+        _LOGGER.warning("Clean up files...")
+        try:
+            await ktp_controller.files.cleanup_files()
+        except Exception as cleanup_error:
+            had_critical_errors = True
+            _LOGGER.critical("Failed to clean up files: %s", cleanup_error)
+        else:
+            _LOGGER.warning("Cleaned up files.")
+
         _LOGGER.warning("Saving answers...")
         try:
             await _save_answers()
