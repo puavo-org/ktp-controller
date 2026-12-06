@@ -50,7 +50,7 @@ def _get_supervisor_conf_filepath() -> str:
 
 
 def _stop_manager_processes() -> None:
-    subprocess.check_call(
+    subprocess.check_output(
         [
             "supervisorctl",
             "-c",
@@ -101,7 +101,7 @@ def _abort_current_exam_package(
 
 
 def _shutdown_supervisord() -> None:
-    subprocess.check_call(
+    subprocess.check_output(
         ["supervisorctl", "-c", _get_supervisor_conf_filepath(), "shutdown"]
     )
 
