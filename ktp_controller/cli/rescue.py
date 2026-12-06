@@ -34,9 +34,9 @@ def _confirm() -> bool:
         "This stops KTP Controller, aborts the current exam package, "
         "saves current answers to Exam-O-Matic, resets Abitti2, "
         "and wipes all cached exam data. This cannot be undone.\n"
-        "Type 'yes' to proceed: "
+        "Type 'RESCUE' to proceed: "
     )
-    return answer.strip() == "yes"
+    return answer.strip() == "RESCUE"
 
 
 def _get_supervisor_conf_filepath() -> str:
