@@ -195,6 +195,13 @@ def _supervisorctl(command: str, conf_filepath: str, *args: str) -> bool:
         return True
 
 
+def _write_chain_result(result: str) -> None:
+    with open("chain_result.tmp", "wb") as f:
+        f.write(f"{result}\n".encode("ascii"))
+    os.rename("chain_result.tmp", "chain_result")
+    _write_stderr(f"Wrote {result!r} 'chain_result' file.\n")
+
+
 class _Chainer:
     def __init__(self, conf_filepath: str, args: list[str]):
         self.__conf_filepath = conf_filepath
@@ -249,16 +256,30 @@ class _Chainer:
                 if event.proc.state.name == "running":
                     self.__has_been_running[event.proc.name] = True
 
-                if not self.__has_been_running[event.proc.name]:
-                    _write_stderr(
-                        f"Process {event.proc.name!r} has not been running yet.\n"
-                    )
-                    continue
-
                 if event.proc.state.name == "exited":
                     self.__expected_exits[event.proc.name] = (
                         event.proc.state.is_expected
                     )
+
+                if not self.__has_been_running[event.proc.name]:
+                    if event.proc.state.is_terminating:
+                        # It reached a terminal state (e.g. FATAL, from
+                        # failing to start at all) without ever running.
+                        # Nothing will move it out of this state by
+                        # itself, so stop the chain here instead of
+                        # waiting forever for a "running" event that
+                        # will never come.
+                        _write_stderr(
+                            f"Process {event.proc.name!r} reached a terminal "
+                            f"state ({event.proc.state.name!r}) without ever "
+                            "running, aborting the chain.\n"
+                        )
+                        self.__expected_exits.setdefault(event.proc.name, False)
+                        break
+                    _write_stderr(
+                        f"Process {event.proc.name!r} has not been running yet.\n"
+                    )
+                    continue
 
                 if (
                     not event.proc.state.is_terminating
@@ -297,6 +318,12 @@ class _Chainer:
         result = "ok" if all(self.__expected_exits.values()) else "fail"
 
         if self.__do_shutdown:
+            # supervisorctl shutdown makes supervisord SIGTERM this
+            # process too, which (having no SIGTERM handler installed
+            # on this path) can kill it before it returns to run()'s
+            # own chain_result bookkeeping. Persist the result first,
+            # so a result is never lost to that race.
+            _write_chain_result(result)
             _write_stderr("Shutting down the supervisor...\n")
             _supervisorctl("shutdown", self.__conf_filepath)
         else:
@@ -321,10 +348,7 @@ def run() -> int:
 
         result = _Chainer(sys.argv[1], sys.argv[2:]).run()
     finally:
-        with open("chain_result.tmp", "wb") as f:
-            f.write(f"{result}\n".encode("ascii"))
-        os.rename("chain_result.tmp", "chain_result")
-        _write_stderr(f"Wrote {result!r} 'chain_result' file.\n")
+        _write_chain_result(result)
 
     status = 0 if result == "ok" else 1
     _write_stderr(f"Exit with status {status}.\n")
