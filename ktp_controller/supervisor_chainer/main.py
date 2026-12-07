@@ -302,7 +302,18 @@ class _Chainer:
 
                 self.__proc = self.__next_procs.pop(0)
                 _write_stderr(f"Starting process {self.__proc!r}.\n")
-                _supervisorctl("start", self.__conf_filepath, self.__proc)
+                if not _supervisorctl("start", self.__conf_filepath, self.__proc):
+                    # supervisord rejected the start request outright (e.g.
+                    # the program's command isn't found on PATH), so it will
+                    # never emit a process state event for this process.
+                    # Without this check, run() would wait forever for an
+                    # event that never comes.
+                    _write_stderr(
+                        f"Process {self.__proc!r} could not be started, "
+                        "aborting the chain.\n"
+                    )
+                    self.__expected_exits[self.__proc] = False
+                    break
 
         _write_stderr("\n")
         _write_stderr("Stopped event handling.\n")
