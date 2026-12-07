@@ -1,6 +1,7 @@
 # Standard library imports
 import logging
 import os
+import signal
 import subprocess
 
 # Third-party imports
@@ -181,7 +182,9 @@ async def run() -> None:
         _LOGGER.warning("Rescue aborted: confirmation declined.")
         return
 
-    _LOGGER.warning("Rescue confirmed.")
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+    _LOGGER.warning("Rescue operation started.")
 
     had_critical_errors = False
 
@@ -266,3 +269,5 @@ async def run() -> None:
         )
     else:
         _LOGGER.warning("KTP Controller is now ready for a fresh start.")
+
+    _LOGGER.warning("Rescue operation finished.")
