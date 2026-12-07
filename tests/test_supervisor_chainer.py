@@ -71,6 +71,34 @@ def test_run_aborts_instead_of_hanging_when_a_process_never_reaches_running(mock
     assert result == "fail"
 
 
+def test_run_aborts_instead_of_hanging_when_a_start_request_is_rejected(mocker):
+    # supervisord rejects a "start" request outright (e.g. ERROR "no such
+    # file" when the program's command isn't found on PATH) without ever
+    # emitting a process state event for that process. Before the fix,
+    # run() ignored the rejection and looped forever waiting for an event
+    # that would never come.
+    mocker.patch.object(
+        ktp_controller.supervisor_chainer.main,
+        "_supervisorctl",
+        return_value=False,
+    )
+    mocker.patch.object(
+        ktp_controller.supervisor_chainer.main,
+        "_read_event",
+        side_effect=[
+            _event("redis", ktp_controller.supervisor_chainer.main._ProcStateRunning()),
+        ],
+    )
+
+    chainer = ktp_controller.supervisor_chainer.main._Chainer(
+        "conf.ini", ["redis", "migratedb", "SHUTDOWN"]
+    )
+
+    result = _run_with_timeout(chainer, timeout=2)
+
+    assert result == "fail"
+
+
 def test_run_starts_next_process_and_waits_for_a_waited_process_to_exit(mocker):
     mocker.patch.object(
         ktp_controller.supervisor_chainer.main, "_supervisorctl", return_value=True
