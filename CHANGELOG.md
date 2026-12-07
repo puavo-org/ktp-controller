@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [0.11.0rc2] - 2026-11-30
+## [UNRELEASED]
 
 ### Added
 
@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
     - Add a `--timeout` option (default 30s) to the `status` command.
 
+    - Add a `rescue` command — a break-glass emergency operation that
+      stops KTP Controller, saves the current exam package's answers
+      to Exam-O-Matic, aborts the exam package, resets Abitti2, wipes
+      all cached exam and exam package files, and shuts KTP Controller
+      down. It requires typing `RESCUE` to confirm and, once
+      confirmed, ignores Ctrl+C.
+
 - Launcher (`aux/launcher`): add a `--when-reliably-idle` option to
   `shutdown-wait`. Before shutting down, it waits (`--status-timeout`,
   default 30s) for a fresh status report and refuses to shut down
@@ -54,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
     - Improve the error message shown when connecting to the API is
       refused.
+
+- When archiving answers files after a final answers file upload,
+  tolerate answers files that are already archived, not only on
+  re-upload.
 
 - Updated dependencies.
 
