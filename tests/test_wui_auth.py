@@ -73,6 +73,7 @@ async def test_create_session_stores_permissions_from_api(mocker):
             "permissions": ["wui.invigilator.view"],
             "locale": "fi",
             "user_role": "invigilator",
+            "user_id": None,
         }
     finally:
         await auth.destroy_session(session_id)
