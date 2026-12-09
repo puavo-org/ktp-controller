@@ -162,7 +162,7 @@ def test_get_login_preserves_safe_next_value(wui_client):
 def test_get_login_shows_logged_in_state_with_valid_session(wui_client, mocker):
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
     session_id = asyncio.run(
@@ -213,7 +213,7 @@ def test_post_login_without_koejajaka_token_header_does_not_verify_it(
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
     verify = mocker.patch.object(
@@ -254,7 +254,7 @@ def test_post_login_accepts_valid_koejajaka_token_header(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
     verify = mocker.patch.object(
@@ -304,7 +304,7 @@ def test_post_login_correct_credentials_sets_session_cookie(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -326,7 +326,7 @@ def test_post_login_correct_credentials_honors_forwarded_prefix(wui_client, mock
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -357,7 +357,7 @@ def test_post_login_falls_back_to_default_next_for_unsafe_value(
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -382,7 +382,7 @@ def test_post_login_preserves_safe_next_value(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -409,7 +409,7 @@ def test_post_login_falls_back_to_default_next_honoring_forwarded_prefix(
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -477,7 +477,7 @@ def test_post_locale_persists_choice_in_session(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -548,7 +548,7 @@ def test_logout_clears_session(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -576,7 +576,7 @@ def test_logout_honors_forwarded_prefix(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 

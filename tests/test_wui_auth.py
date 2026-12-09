@@ -61,7 +61,7 @@ async def test_session_store_roundtrip():
 @pytest.mark.anyio
 async def test_create_session_stores_permissions_from_api(mocker):
     mocker.patch(
-        "ktp_controller.api.client.get_or_create_user_permissions",
+        "ktp_controller.api.client.get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -72,6 +72,7 @@ async def test_create_session_stores_permissions_from_api(mocker):
             "username": "alice",
             "permissions": ["wui.invigilator.view"],
             "locale": "fi",
+            "user_role": "invigilator",
         }
     finally:
         await auth.destroy_session(session_id)
