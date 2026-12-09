@@ -276,6 +276,61 @@ def test_post_login_accepts_valid_koejajaka_token_header(wui_client, mocker):
     verify.assert_awaited_once_with("a.valid.token")
 
 
+def test_post_login_stores_koejajaka_token_role_in_session(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    get_role_permissions = mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.landing.view"],
+    )
+    mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        return_value=ktp_controller.examomatic.koejajaka_token.KoejajakaTokenPayload(
+            ktpc_user_role="teacher", ktpc_user_id=12345
+        ),
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "a.valid.token"},
+    )
+
+    assert response.status_code == 303
+    get_role_permissions.assert_awaited_once_with("teacher")
+    session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
+    data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
+    assert data["user_role"] == "teacher"
+
+
+def test_post_login_defaults_session_role_without_koejajaka_token(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    get_role_permissions = mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers=_SAME_ORIGIN_HEADERS,
+    )
+
+    assert response.status_code == 303
+    get_role_permissions.assert_awaited_once_with("invigilator")
+    session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
+    data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
+    assert data["user_role"] == "invigilator"
+
+
 def test_post_login_wrong_credentials_does_not_echo_unsafe_next(wui_client, mocker):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
