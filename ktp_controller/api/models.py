@@ -22,7 +22,6 @@ __all__ = [
     "ScheduledExam",
     "ScheduledExamPackage",
     "StatusReport",
-    "User",
     "UTCDateTime",
 ]
 
@@ -309,22 +308,6 @@ class StatusReport(Base):  # type: ignore
     )
 
 
-user_role = sqlalchemy.Table(
-    "user_role",
-    Base.metadata,
-    sqlalchemy.Column(
-        "user_dbid",
-        sqlalchemy.ForeignKey("users.dbid"),
-        primary_key=True,
-    ),
-    sqlalchemy.Column(
-        "role_dbid",
-        sqlalchemy.ForeignKey("roles.dbid"),
-        primary_key=True,
-    ),
-)
-
-
 role_permission = sqlalchemy.Table(
     "role_permission",
     Base.metadata,
@@ -339,34 +322,6 @@ role_permission = sqlalchemy.Table(
         primary_key=True,
     ),
 )
-
-
-class User(Base):  # type: ignore
-    __tablename__ = "users"
-
-    dbid: Mapped[int] = mapped_column(
-        sqlalchemy.Integer,
-        nullable=False,
-        primary_key=True,
-        autoincrement=True,
-    )
-    dbrow_created_at: Mapped[datetime.datetime] = mapped_column(
-        UTCDateTime,
-        default=ktp_controller.utils.utcnow,
-        nullable=False,
-        index=True,
-    )
-
-    username: Mapped[str] = mapped_column(
-        sqlalchemy.String,
-        nullable=False,
-        index=True,
-        unique=True,
-    )
-
-    roles: Mapped[list[Role]] = sqlalchemy.orm.relationship(
-        secondary=user_role, back_populates="users"
-    )
 
 
 class Role(Base):  # type: ignore
@@ -392,9 +347,6 @@ class Role(Base):  # type: ignore
         unique=True,
     )
 
-    users: Mapped[list[User]] = sqlalchemy.orm.relationship(
-        secondary=user_role, back_populates="roles"
-    )
     permissions: Mapped[list[Permission]] = sqlalchemy.orm.relationship(
         secondary=role_permission, back_populates="roles"
     )
