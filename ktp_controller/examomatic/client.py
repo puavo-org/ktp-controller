@@ -21,6 +21,7 @@ __all__ = [
     # Utils:
     "get_basic_auth",
     "get_examomatic_websock_url",
+    "get_jwks",
     "websock_validate_message",
     # Exam-O-Matic API commands:
     "send_status_report",
@@ -103,6 +104,16 @@ def get_examomatic_websock_url() -> str:
         },
         scheme="wss" if SETTINGS.examomatic_use_tls else "ws",
     )
+
+
+async def get_jwks(**kwargs: typing.Any) -> dict[str, typing.Any]:
+    url = ktp_controller.utils.get_url(
+        SETTINGS.examomatic_host,
+        "/.well-known/jwks.json",
+        scheme="https" if SETTINGS.examomatic_use_tls else "http",
+    )
+    response = await ktp_controller.httpx2.get(url, **kwargs)
+    return typing.cast(dict[str, typing.Any], response.json())
 
 
 def websock_validate_message(data: str | bytes) -> dict[str, typing.Any]:
