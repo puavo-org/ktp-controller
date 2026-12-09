@@ -26,6 +26,7 @@ __all__ = [
     "get_locked_exam_packages",
     "set_current_exam_package_state",
     "get_or_create_user_permissions",
+    "get_role_permissions",
     "get_scheduled_exam",
     "get_scheduled_exam_package",
     "save_exam_info",
@@ -299,6 +300,17 @@ async def get_or_create_user_permissions(
     return typing.cast(
         "list[str]",
         await _post("/api/v1/user/get_or_create_user_permissions", **kwargs),
+    )
+
+
+async def get_role_permissions(role: str, **kwargs: typing.Any) -> list[str]:
+    kwargs["json"] = ktp_controller.api.user.schemas.GetRolePermissionsData(
+        role=role
+    ).model_dump()
+
+    return typing.cast(
+        "list[str]",
+        await _post("/api/v1/user/get_role_permissions", **kwargs),
     )
 
 
