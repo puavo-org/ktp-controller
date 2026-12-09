@@ -56,6 +56,7 @@ class Session(typing.NamedTuple):
     user_role: ktp_controller.schemas.UserRole = (
         ktp_controller.schemas.UserRole.INVIGILATOR
     )
+    user_id: int | None = None
 
 
 # Utils:
@@ -87,6 +88,7 @@ async def create_session(
     *,
     locale: str,
     user_role: ktp_controller.schemas.UserRole = ktp_controller.schemas.UserRole.INVIGILATOR,
+    user_id: int | None = None,
 ) -> str:
     permissions = await ktp_controller.api.client.get_role_permissions(user_role)
     return await _SESSION_STORE.create(
@@ -95,6 +97,7 @@ async def create_session(
             "permissions": permissions,
             "locale": locale,
             "user_role": user_role,
+            "user_id": user_id,
         }
     )
 
@@ -135,6 +138,7 @@ async def get_optional_session(request: fastapi.Request) -> Session | None:
         user_role=ktp_controller.schemas.UserRole(
             data.get("user_role", ktp_controller.schemas.UserRole.INVIGILATOR)
         ),
+        user_id=data.get("user_id"),
     )
 
 
