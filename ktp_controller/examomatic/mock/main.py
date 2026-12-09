@@ -26,6 +26,7 @@ import ktp_controller.utils
 # Internal imports
 from ktp_controller import VERSION
 
+from .koejajaka_token import create_koejajaka_token, get_jwks
 from .utils import get_exam_filepath, get_synthetic_exam_info
 
 __all__ = [
@@ -77,6 +78,41 @@ async def request_counter(
     response = await call_next(request)
     APP.state.requests.append((path, response.status_code))
     return response
+
+
+@APP.get(
+    "/.well-known/jwks.json",
+    response_model=None,
+    status_code=200,
+)
+async def _get_jwks() -> dict[str, Any]:
+    return get_jwks()
+
+
+class _CreateKoejajakaTokenData(ktp_controller.pydantic.BaseModel):
+    ktpc_user_role: ktp_controller.schemas.UserRole = (
+        ktp_controller.schemas.UserRole.INVIGILATOR
+    )
+    ktpc_user_id: Annotated[int, pydantic.Field(strict=True, ge=1)] = 12345
+
+
+@APP.post(
+    "/mock/create_koejajaka_token",
+    response_model=None,
+    status_code=200,
+)
+async def _create_koejajaka_token(
+    data: _CreateKoejajakaTokenData,
+    domain: str,
+    hostname: str,
+    server_id: int = fastapi.Query(..., alias="id"),
+) -> dict[str, str]:
+    _check_domain(domain)
+    return {
+        "token": create_koejajaka_token(
+            ktpc_user_role=data.ktpc_user_role, ktpc_user_id=data.ktpc_user_id
+        )
+    }
 
 
 @APP.get(

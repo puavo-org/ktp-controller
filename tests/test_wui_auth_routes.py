@@ -3,6 +3,8 @@ import asyncio
 import pytest
 
 import ktp_controller.api.client
+import ktp_controller.examomatic.koejajaka_token
+import ktp_controller.schemas
 import ktp_controller.wui.auth
 import ktp_controller.wui.auth_routes
 import ktp_controller.wui.main
@@ -161,7 +163,7 @@ def test_get_login_preserves_safe_next_value(wui_client):
 def test_get_login_shows_logged_in_state_with_valid_session(wui_client, mocker):
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
     session_id = asyncio.run(
@@ -203,6 +205,138 @@ def test_post_login_wrong_credentials_is_rejected(wui_client, mocker):
     assert ktp_controller.wui.auth.SESSION_COOKIE_NAME not in response.cookies
 
 
+def test_post_login_without_koejajaka_token_header_does_not_verify_it(
+    wui_client, mocker
+):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+    verify = mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token, "verify_koejajaka_token"
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers=_SAME_ORIGIN_HEADERS,
+    )
+
+    assert response.status_code == 303
+    verify.assert_not_called()
+
+
+def test_post_login_rejects_invalid_koejajaka_token(wui_client, mocker):
+    mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        side_effect=ktp_controller.examomatic.koejajaka_token.InvalidKoejajakaTokenError,
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "bogus"},
+    )
+
+    assert response.status_code == 400
+    assert ktp_controller.wui.auth.SESSION_COOKIE_NAME not in response.cookies
+
+
+def test_post_login_accepts_valid_koejajaka_token_header(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+    verify = mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        return_value=ktp_controller.examomatic.koejajaka_token.KoejajakaTokenPayload(
+            ktpc_user_role="invigilator", ktpc_user_id=12345
+        ),
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "a.valid.token"},
+    )
+
+    assert response.status_code == 303
+    assert ktp_controller.wui.auth.SESSION_COOKIE_NAME in response.cookies
+    verify.assert_awaited_once_with("a.valid.token")
+
+
+def test_post_login_stores_koejajaka_token_role_in_session(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    get_role_permissions = mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.landing.view"],
+    )
+    mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        return_value=ktp_controller.examomatic.koejajaka_token.KoejajakaTokenPayload(
+            ktpc_user_role=ktp_controller.schemas.UserRole.INVIGILATOR,
+            ktpc_user_id=12345,
+        ),
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "a.valid.token"},
+    )
+
+    assert response.status_code == 303
+    get_role_permissions.assert_awaited_once_with(
+        ktp_controller.schemas.UserRole.INVIGILATOR
+    )
+    session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
+    data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
+    assert data["user_role"] == "invigilator"
+    assert data["user_id"] == 12345
+
+
+def test_post_login_defaults_session_role_without_koejajaka_token(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    get_role_permissions = mocker.patch.object(
+        ktp_controller.api.client,
+        "get_role_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers=_SAME_ORIGIN_HEADERS,
+    )
+
+    assert response.status_code == 303
+    get_role_permissions.assert_awaited_once_with("invigilator")
+    session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
+    data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
+    assert data["user_role"] == "invigilator"
+    assert data["user_id"] is None
+
+
 def test_post_login_wrong_credentials_does_not_echo_unsafe_next(wui_client, mocker):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
@@ -231,7 +365,7 @@ def test_post_login_correct_credentials_sets_session_cookie(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -253,7 +387,7 @@ def test_post_login_correct_credentials_honors_forwarded_prefix(wui_client, mock
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -284,7 +418,7 @@ def test_post_login_falls_back_to_default_next_for_unsafe_value(
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -309,7 +443,7 @@ def test_post_login_preserves_safe_next_value(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -336,7 +470,7 @@ def test_post_login_falls_back_to_default_next_honoring_forwarded_prefix(
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -404,7 +538,7 @@ def test_post_locale_persists_choice_in_session(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -475,7 +609,7 @@ def test_logout_clears_session(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
@@ -503,7 +637,7 @@ def test_logout_honors_forwarded_prefix(wui_client, mocker):
     )
     mocker.patch.object(
         ktp_controller.api.client,
-        "get_or_create_user_permissions",
+        "get_role_permissions",
         return_value=["wui.invigilator.view"],
     )
 
