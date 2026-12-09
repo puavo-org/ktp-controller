@@ -9,6 +9,17 @@ import ktp_controller.examomatic.client
 import ktp_controller.utils
 
 
+async def create_koejajaka_token(
+    *, ktpc_user_role: str = "invigilator", ktpc_user_id: int = 12345
+) -> str:
+    response = await ktp_controller.examomatic.client._post(
+        "/mock/create_koejajaka_token",
+        json={"ktpc_user_role": ktpc_user_role, "ktpc_user_id": ktpc_user_id},
+    )
+    token: str = response.json()["token"]
+    return token
+
+
 async def set_exam_info(
     *,
     exam_title: str,
