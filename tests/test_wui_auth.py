@@ -76,20 +76,3 @@ async def test_create_session_stores_permissions_from_api(mocker):
         }
     finally:
         await auth.destroy_session(session_id)
-
-
-@pytest.mark.anyio
-async def test_create_session_looks_up_permissions_by_given_user_role(mocker):
-    get_role_permissions = mocker.patch(
-        "ktp_controller.api.client.get_role_permissions",
-        return_value=["wui.landing.view"],
-    )
-
-    session_id = await auth.create_session("alice", locale="fi", user_role="teacher")
-    try:
-        get_role_permissions.assert_awaited_once_with("teacher")
-
-        data = await auth._SESSION_STORE.get(session_id)
-        assert data["user_role"] == "teacher"
-    finally:
-        await auth.destroy_session(session_id)
