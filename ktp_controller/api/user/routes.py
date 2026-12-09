@@ -31,10 +31,9 @@ async def _get_role_permissions(
     data: schemas.GetRolePermissionsData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[str]:
-    db_role = db.query(models.Role).filter_by(name=data.role).one_or_none()
+    permissions = db.query(models.Permission).filter_by(role=data.role).all()
 
-    if db_role is None:
-        _LOGGER.warning("role %r does not exist, returning no permissions", data.role)
-        return []
+    if not permissions:
+        _LOGGER.warning("no permissions found for role %r", data.role)
 
-    return sorted(permission.name for permission in db_role.permissions)
+    return sorted(permission.name for permission in permissions)
