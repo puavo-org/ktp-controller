@@ -141,6 +141,7 @@ async def _post_login(
         )
 
     user_role = _DEFAULT_USER_ROLE
+    user_id: int | None = None
     if x_koejajaka_token is not None:
         try:
             koejajaka_token_payload = (
@@ -155,6 +156,7 @@ async def _post_login(
                 status_code=fastapi.status.HTTP_400_BAD_REQUEST,
             )
         user_role = koejajaka_token_payload.ktpc_user_role
+        user_id = koejajaka_token_payload.ktpc_user_id
 
     if not await auth.authenticate(username, password):
         return _templates.TemplateResponse(
@@ -170,7 +172,9 @@ async def _post_login(
             status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
         )
 
-    session_id = await auth.create_session(username, locale=locale, user_role=user_role)
+    session_id = await auth.create_session(
+        username, locale=locale, user_role=user_role, user_id=user_id
+    )
 
     response: fastapi.responses.Response = fastapi.responses.RedirectResponse(
         url=next, status_code=fastapi.status.HTTP_303_SEE_OTHER
