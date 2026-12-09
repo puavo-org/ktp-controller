@@ -1,8 +1,6 @@
-# Third-party imports
-import pydantic
-
 # Internal imports
 import ktp_controller.pydantic
+import ktp_controller.schemas
 
 # Relative imports
 
@@ -17,4 +15,4 @@ __all__ = [
 
 
 class GetRolePermissionsData(ktp_controller.pydantic.BaseModel):
-    role: pydantic.StrictStr
+    role: ktp_controller.schemas.UserRole
