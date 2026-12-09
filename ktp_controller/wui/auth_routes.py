@@ -10,6 +10,7 @@ import fastapi.templating
 
 # Internal imports
 import ktp_controller.api.client
+import ktp_controller.examomatic.koejajaka_token
 import ktp_controller.redis
 import ktp_controller.wui.landing.routes
 from ktp_controller import SETTINGS
@@ -121,6 +122,7 @@ async def _post_login(
     password: str = fastapi.Form(...),
     next: str | None = fastapi.Form(None),
     locale: str = fastapi.Depends(i18n.get_locale),
+    x_koejajaka_token: str | None = fastapi.Header(None, alias="X-Koejajaka-Token"),
 ) -> fastapi.responses.Response:
     _ = i18n.get_gettext(locale)
 
@@ -133,6 +135,18 @@ async def _post_login(
             _("Too many login attempts, please try again later."),
             status_code=fastapi.status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+    if x_koejajaka_token is not None:
+        try:
+            await ktp_controller.examomatic.koejajaka_token.verify_koejajaka_token(
+                x_koejajaka_token
+            )
+        except ktp_controller.examomatic.koejajaka_token.InvalidKoejajakaTokenError:
+            _LOGGER.warning("invalid X-Koejajaka-Token on login attempt", exc_info=True)
+            return fastapi.responses.PlainTextResponse(
+                "Invalid X-Koejajaka-Token",
+                status_code=fastapi.status.HTTP_400_BAD_REQUEST,
+            )
 
     if not await auth.authenticate(username, password):
         return _templates.TemplateResponse(
