@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 import ktp_controller.api.client
+import ktp_controller.examomatic.koejajaka_token
 import ktp_controller.wui.auth
 import ktp_controller.wui.auth_routes
 import ktp_controller.wui.main
@@ -201,6 +202,78 @@ def test_post_login_wrong_credentials_is_rejected(wui_client, mocker):
 
     assert response.status_code == 401
     assert ktp_controller.wui.auth.SESSION_COOKIE_NAME not in response.cookies
+
+
+def test_post_login_without_koejajaka_token_header_does_not_verify_it(
+    wui_client, mocker
+):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_or_create_user_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+    verify = mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token, "verify_koejajaka_token"
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers=_SAME_ORIGIN_HEADERS,
+    )
+
+    assert response.status_code == 303
+    verify.assert_not_called()
+
+
+def test_post_login_rejects_invalid_koejajaka_token(wui_client, mocker):
+    mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        side_effect=ktp_controller.examomatic.koejajaka_token.InvalidKoejajakaTokenError,
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "bogus"},
+    )
+
+    assert response.status_code == 400
+    assert ktp_controller.wui.auth.SESSION_COOKIE_NAME not in response.cookies
+
+
+def test_post_login_accepts_valid_koejajaka_token_header(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=_status_report(),
+    )
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_or_create_user_permissions",
+        return_value=["wui.invigilator.view"],
+    )
+    verify = mocker.patch.object(
+        ktp_controller.examomatic.koejajaka_token,
+        "verify_koejajaka_token",
+        return_value=ktp_controller.examomatic.koejajaka_token.KoejajakaTokenPayload(
+            ktpc_user_role="invigilator", ktpc_user_id=12345
+        ),
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "invigilator1", "password": "s3cret"},
+        headers={**_SAME_ORIGIN_HEADERS, "X-Koejajaka-Token": "a.valid.token"},
+    )
+
+    assert response.status_code == 303
+    assert ktp_controller.wui.auth.SESSION_COOKIE_NAME in response.cookies
+    verify.assert_awaited_once_with("a.valid.token")
 
 
 def test_post_login_wrong_credentials_does_not_echo_unsafe_next(wui_client, mocker):
