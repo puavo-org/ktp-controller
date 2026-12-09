@@ -29,6 +29,7 @@ dependencies = [
     "validators",
     "websockets",
     "babel>=2.18.0",
+    "pyjwt>=2.15.1",
 ]
 repository = "https://github.com/puavo-org/ktp-controller"
 
