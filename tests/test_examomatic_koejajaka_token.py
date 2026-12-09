@@ -45,6 +45,14 @@ async def test_verify_koejajaka_token_rejects_disallowed_algorithm():
 
 
 @pytest.mark.anyio
+async def test_verify_koejajaka_token_rejects_unknown_role():
+    token = mock_koejajaka_token.create_koejajaka_token(ktpc_user_role="teacher")
+
+    with pytest.raises(koejajaka_token.InvalidKoejajakaTokenError):
+        await koejajaka_token.verify_koejajaka_token(token)
+
+
+@pytest.mark.anyio
 async def test_verify_koejajaka_token_rejects_unknown_kid():
     token = mock_koejajaka_token.create_koejajaka_token(kid="unknown-kid")
 
