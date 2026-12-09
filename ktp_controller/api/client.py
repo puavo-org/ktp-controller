@@ -289,7 +289,9 @@ async def get_scheduled_exam_package(
     )
 
 
-async def get_role_permissions(role: str, **kwargs: typing.Any) -> list[str]:
+async def get_role_permissions(
+    role: ktp_controller.schemas.UserRole, **kwargs: typing.Any
+) -> list[str]:
     kwargs["json"] = ktp_controller.api.user.schemas.GetRolePermissionsData(
         role=role
     ).model_dump()
