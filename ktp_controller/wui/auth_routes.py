@@ -12,6 +12,7 @@ import fastapi.templating
 import ktp_controller.api.client
 import ktp_controller.examomatic.koejajaka_token
 import ktp_controller.redis
+import ktp_controller.schemas
 import ktp_controller.wui.landing.routes
 from ktp_controller import SETTINGS
 
@@ -95,7 +96,7 @@ def _sanitize_next(request: fastapi.Request, next: str | None) -> str:
 _LOGIN_RATE_LIMITER = ktp_controller.redis.RateLimiter("login", 10, 300)
 
 # Role assigned to a session when no X-Koejajaka-Token header was sent.
-_DEFAULT_USER_ROLE = "invigilator"
+_DEFAULT_USER_ROLE = ktp_controller.schemas.UserRole.INVIGILATOR
 
 
 @router.get("/login", response_class=fastapi.responses.HTMLResponse)
