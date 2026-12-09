@@ -52,6 +52,7 @@ class Session(typing.NamedTuple):
     username: str
     permissions: frozenset[str]
     locale: str = SETTINGS.default_locale
+    user_role: str = "invigilator"
 
 
 # Utils:
@@ -78,12 +79,17 @@ async def authenticate(username: str, password: str) -> bool:
     return is_correct_username and is_correct_password
 
 
-async def create_session(username: str, *, locale: str) -> str:
-    permissions = await ktp_controller.api.client.get_or_create_user_permissions(
-        username
-    )
+async def create_session(
+    username: str, *, locale: str, user_role: str = "invigilator"
+) -> str:
+    permissions = await ktp_controller.api.client.get_role_permissions(user_role)
     return await _SESSION_STORE.create(
-        {"username": username, "permissions": permissions, "locale": locale}
+        {
+            "username": username,
+            "permissions": permissions,
+            "locale": locale,
+            "user_role": user_role,
+        }
     )
 
 
@@ -120,6 +126,7 @@ async def get_optional_session(request: fastapi.Request) -> Session | None:
         username=data["username"],
         permissions=frozenset(data["permissions"]),
         locale=data.get("locale", SETTINGS.default_locale),
+        user_role=data.get("user_role", "invigilator"),
     )
 
 
