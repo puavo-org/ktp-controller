@@ -13,11 +13,10 @@ def test_get_role_permissions_returns_role_permissions(client, testdb):
     ]
 
 
-def test_get_role_permissions_returns_no_permissions_for_unknown_role(client, testdb):
+def test_get_role_permissions_rejects_unknown_role(client, testdb):
     response = client.post(
         "/api/v1/user/get_role_permissions",
         json={"role": "nonexistent"},
     )
 
-    assert response.status_code == 200
-    assert response.json() == []
+    assert response.status_code == 422
