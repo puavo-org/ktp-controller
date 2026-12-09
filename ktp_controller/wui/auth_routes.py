@@ -94,6 +94,9 @@ def _sanitize_next(request: fastapi.Request, next: str | None) -> str:
 # notes), so there's no forwarded-for header to trust instead.
 _LOGIN_RATE_LIMITER = ktp_controller.redis.RateLimiter("login", 10, 300)
 
+# Role assigned to a session when no X-Koejajaka-Token header was sent.
+_DEFAULT_USER_ROLE = "invigilator"
+
 
 @router.get("/login", response_class=fastapi.responses.HTMLResponse)
 async def _get_login(
@@ -136,10 +139,13 @@ async def _post_login(
             status_code=fastapi.status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
+    user_role = _DEFAULT_USER_ROLE
     if x_koejajaka_token is not None:
         try:
-            await ktp_controller.examomatic.koejajaka_token.verify_koejajaka_token(
-                x_koejajaka_token
+            koejajaka_token_payload = (
+                await ktp_controller.examomatic.koejajaka_token.verify_koejajaka_token(
+                    x_koejajaka_token
+                )
             )
         except ktp_controller.examomatic.koejajaka_token.InvalidKoejajakaTokenError:
             _LOGGER.warning("invalid X-Koejajaka-Token on login attempt", exc_info=True)
@@ -147,6 +153,7 @@ async def _post_login(
                 "Invalid X-Koejajaka-Token",
                 status_code=fastapi.status.HTTP_400_BAD_REQUEST,
             )
+        user_role = koejajaka_token_payload.ktpc_user_role
 
     if not await auth.authenticate(username, password):
         return _templates.TemplateResponse(
@@ -162,7 +169,7 @@ async def _post_login(
             status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
         )
 
-    session_id = await auth.create_session(username, locale=locale)
+    session_id = await auth.create_session(username, locale=locale, user_role=user_role)
 
     response: fastapi.responses.Response = fastapi.responses.RedirectResponse(
         url=next, status_code=fastapi.status.HTTP_303_SEE_OTHER
