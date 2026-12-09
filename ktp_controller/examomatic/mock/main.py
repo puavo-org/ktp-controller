@@ -90,7 +90,9 @@ async def _get_jwks() -> dict[str, Any]:
 
 
 class _CreateKoejajakaTokenData(ktp_controller.pydantic.BaseModel):
-    ktpc_user_role: pydantic.StrictStr = "invigilator"
+    ktpc_user_role: ktp_controller.schemas.UserRole = (
+        ktp_controller.schemas.UserRole.INVIGILATOR
+    )
     ktpc_user_id: Annotated[int, pydantic.Field(strict=True, ge=1)] = 12345
 
 

@@ -4,6 +4,7 @@ import pytest
 
 import ktp_controller.api.client
 import ktp_controller.examomatic.koejajaka_token
+import ktp_controller.schemas
 import ktp_controller.wui.auth
 import ktp_controller.wui.auth_routes
 import ktp_controller.wui.main
@@ -290,7 +291,8 @@ def test_post_login_stores_koejajaka_token_role_in_session(wui_client, mocker):
         ktp_controller.examomatic.koejajaka_token,
         "verify_koejajaka_token",
         return_value=ktp_controller.examomatic.koejajaka_token.KoejajakaTokenPayload(
-            ktpc_user_role="teacher", ktpc_user_id=12345
+            ktpc_user_role=ktp_controller.schemas.UserRole.INVIGILATOR,
+            ktpc_user_id=12345,
         ),
     )
 
@@ -301,10 +303,12 @@ def test_post_login_stores_koejajaka_token_role_in_session(wui_client, mocker):
     )
 
     assert response.status_code == 303
-    get_role_permissions.assert_awaited_once_with("teacher")
+    get_role_permissions.assert_awaited_once_with(
+        ktp_controller.schemas.UserRole.INVIGILATOR
+    )
     session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
     data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
-    assert data["user_role"] == "teacher"
+    assert data["user_role"] == "invigilator"
 
 
 def test_post_login_defaults_session_role_without_koejajaka_token(wui_client, mocker):

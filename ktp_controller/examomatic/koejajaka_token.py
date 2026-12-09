@@ -9,6 +9,7 @@ import pydantic
 # Internal imports
 import ktp_controller.examomatic.client
 import ktp_controller.pydantic
+import ktp_controller.schemas
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ class KoejajakaTokenPayload(pydantic.BaseModel):
     # ktp_controller.pydantic.BaseModel, extra fields are not an error.
     model_config = {"extra": "ignore"}
 
-    ktpc_user_role: pydantic.StrictStr
+    ktpc_user_role: ktp_controller.schemas.UserRole
     ktpc_user_id: ktp_controller.pydantic.StrictPositiveInt
 
 
