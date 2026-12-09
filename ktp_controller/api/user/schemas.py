@@ -10,6 +10,7 @@ import ktp_controller.pydantic
 __all__ = [
     # Types:
     "GetOrCreateUserPermissionsData",
+    "GetRolePermissionsData",
 ]
 
 
@@ -18,3 +19,7 @@ __all__ = [
 
 class GetOrCreateUserPermissionsData(ktp_controller.pydantic.BaseModel):
     username: pydantic.StrictStr
+
+
+class GetRolePermissionsData(ktp_controller.pydantic.BaseModel):
+    role: pydantic.StrictStr
