@@ -20,6 +20,7 @@ __all__ = [
     "StudentAccessCode",
     "StudentAccessCodeAndServerName",
     "StudentFlag",
+    "UserRole",
 ]
 
 
@@ -29,6 +30,17 @@ class StudentFlag(enum.StrEnum):
     WAITING_FOR_AUTH = "waiting-for-auth"
     UNDEFINED_EXAM = "undefined-exam"
     UNKNOWN_ISSUE = "unknown-issue"
+
+
+class UserRole(enum.StrEnum):
+    """The webui roles a user can be logged in as.
+
+    Defines the complete set of valid roles: there is no DB-side
+    definition of what a role is, only of which permissions it grants
+    (see ktp_controller.api.models.Permission).
+    """
+
+    INVIGILATOR = "invigilator"
 
 
 class StudentAccessCode(ktp_controller.pydantic.BaseModel):
