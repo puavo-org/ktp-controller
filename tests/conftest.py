@@ -53,26 +53,25 @@ def db_engine():
     # and the subsequent wui.actions.* permission-rename migration, which
     # this in-memory schema bypasses.
     with sessionmaker(bind=engine)() as db:
-        db.add(
-            ktp_controller.api.models.Role(
-                dbid=None,
-                name="invigilator",
-                permissions=[
-                    ktp_controller.api.models.Permission(
-                        dbid=None, name="wui.invigilator.view"
-                    ),
-                    ktp_controller.api.models.Permission(
-                        dbid=None, name="wui.actions.end-exam"
-                    ),
-                    ktp_controller.api.models.Permission(
-                        dbid=None, name="wui.actions.change-student-access-code"
-                    ),
-                    ktp_controller.api.models.Permission(
-                        dbid=None,
-                        name="wui.actions.set-exam-session-permission-to-use-browsers",
-                    ),
-                ],
-            )
+        db.add_all(
+            [
+                ktp_controller.api.models.Permission(
+                    dbid=None, role="invigilator", name="wui.invigilator.view"
+                ),
+                ktp_controller.api.models.Permission(
+                    dbid=None, role="invigilator", name="wui.actions.end-exam"
+                ),
+                ktp_controller.api.models.Permission(
+                    dbid=None,
+                    role="invigilator",
+                    name="wui.actions.change-student-access-code",
+                ),
+                ktp_controller.api.models.Permission(
+                    dbid=None,
+                    role="invigilator",
+                    name="wui.actions.set-exam-session-permission-to-use-browsers",
+                ),
+            ]
         )
         db.commit()
     yield engine
