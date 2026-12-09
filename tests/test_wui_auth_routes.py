@@ -309,6 +309,7 @@ def test_post_login_stores_koejajaka_token_role_in_session(wui_client, mocker):
     session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
     data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
     assert data["user_role"] == "invigilator"
+    assert data["user_id"] == 12345
 
 
 def test_post_login_defaults_session_role_without_koejajaka_token(wui_client, mocker):
@@ -333,6 +334,7 @@ def test_post_login_defaults_session_role_without_koejajaka_token(wui_client, mo
     session_id = response.cookies[ktp_controller.wui.auth.SESSION_COOKIE_NAME]
     data = asyncio.run(ktp_controller.wui.auth._SESSION_STORE.get(session_id))
     assert data["user_role"] == "invigilator"
+    assert data["user_id"] is None
 
 
 def test_post_login_wrong_credentials_does_not_echo_unsafe_next(wui_client, mocker):
