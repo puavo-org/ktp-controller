@@ -4,7 +4,6 @@ import logging
 import os
 import os.path
 import pathlib
-import subprocess
 import typing
 
 # Third-party imports
@@ -13,6 +12,7 @@ import validators
 # Internal imports
 import ktp_controller.asyncio
 import ktp_controller.net
+import ktp_controller.networking
 import ktp_controller.puavo.conf
 import ktp_controller.utils
 from ktp_controller import SETTINGS, VERSION
@@ -45,7 +45,7 @@ def _read_abitti2server_domain_name() -> str | None:
 def _reset_abitti2server_domain_name() -> None:
     fqdn = _read_abitti2server_domain_name()
     if fqdn:
-        _run_networking(
+        ktp_controller.networking.run(
             "set_domain",
             fqdn,
             "--nginx-port",
@@ -56,19 +56,7 @@ def _reset_abitti2server_domain_name() -> None:
             os.path.join(_NAKSU2_CERTS_DIR_PATH, "key.pem"),
         )
     else:
-        _run_networking("del_domain")
-
-
-def _run_networking(*args: str) -> None:
-    subprocess.check_call(
-        [
-            "sudo",
-            "--preserve-env=_KTPC_PROD_MODE",
-            "-n",
-            "/opt/ktp-controller/bin/ktp-controller-networking",
-            *list(args),
-        ]
-    )
+        ktp_controller.networking.run("del_domain")
 
 
 def _start_naksu2_certs_dir_monitor(
@@ -111,7 +99,7 @@ def _main(args: argparse.Namespace) -> int:
     loop = ktp_controller.asyncio.new_event_loop(logger=_LOGGER)
     naksu2_certs_dir_monitor = None
 
-    _run_networking("start")
+    ktp_controller.networking.run("start")
     ktp_controller.net.wait_interface(interface, timeout=5)
     try:
         _reset_abitti2server_domain_name()
@@ -121,7 +109,7 @@ def _main(args: argparse.Namespace) -> int:
         if naksu2_certs_dir_monitor is not None:
             naksu2_certs_dir_monitor.stop()
         loop.close()
-        _run_networking("stop")
+        ktp_controller.networking.run("stop")
 
     return 0
 
