@@ -5,20 +5,20 @@ import subprocess
 
 import pytest
 
-import ktp_controller.nginx
+import ktp_controller.networking.nginx
 from ktp_controller import SETTINGS
 
 
 @pytest.fixture
 def nginx_paths(monkeypatch, testdir):
-    paths = ktp_controller.nginx._Paths(
+    paths = ktp_controller.networking.nginx._Paths(
         root_conf_dirpath=os.path.join(testdir, "etc-nginx")
     )
 
     os.makedirs(paths.sites_available_dirpath)
     os.makedirs(paths.sites_enabled_dirpath)
 
-    monkeypatch.setattr(ktp_controller.nginx, "_PATHS", paths)
+    monkeypatch.setattr(ktp_controller.networking.nginx, "_PATHS", paths)
 
     return paths
 
@@ -45,10 +45,10 @@ def test_enable_nginx_wui_tls_reverse_proxy(mocker, testdir, nginx_paths):
 
     mocker.patch("ktp_controller.os.get_puavo_fqdn", return_value=None)
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
-    ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+    ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
         "exam.example.invalid", 8443, crt_filepath, key_filepath
     )
 
@@ -111,9 +111,11 @@ def test_enable_nginx_wui_tls_reverse_proxy_replaces_existing_symlink(
     os.symlink(stale_target_filepath, enabled_symlink_filepath)
 
     mocker.patch("ktp_controller.os.get_puavo_fqdn", return_value=None)
-    mocker.patch("ktp_controller.nginx.subprocess.check_call", return_value=None)
+    mocker.patch(
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
+    )
 
-    ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+    ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
         "exam.example.invalid", 8443, crt_filepath, key_filepath
     )
 
@@ -131,12 +133,12 @@ def test_enable_nginx_wui_tls_reverse_proxy_raises_exception_on_reload_failure(
 
     mocker.patch("ktp_controller.os.get_puavo_fqdn", return_value=None)
     mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call",
+        "ktp_controller.networking.nginx.subprocess.check_call",
         side_effect=subprocess.CalledProcessError(1, ["systemctl", "reload", "nginx"]),
     )
 
     with pytest.raises(subprocess.CalledProcessError):
-        ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+        ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
             "exam.example.invalid", 8443, crt_filepath, key_filepath
         )
 
@@ -156,10 +158,10 @@ def test_enable_nginx_wui_tls_reverse_proxy_with_puavo_fqdn(
     _write(puavo_crt_filepath, "dummy-puavo-cert")
     _write(puavo_key_filepath, "dummy-puavo-key")
     monkeypatch.setattr(
-        ktp_controller.nginx, "PUAVO_HOST_CRT_FILEPATH", puavo_crt_filepath
+        ktp_controller.networking.nginx, "PUAVO_HOST_CRT_FILEPATH", puavo_crt_filepath
     )
     monkeypatch.setattr(
-        ktp_controller.nginx, "PUAVO_HOST_KEY_FILEPATH", puavo_key_filepath
+        ktp_controller.networking.nginx, "PUAVO_HOST_KEY_FILEPATH", puavo_key_filepath
     )
 
     mocker.patch(
@@ -167,10 +169,10 @@ def test_enable_nginx_wui_tls_reverse_proxy_with_puavo_fqdn(
         return_value="host123.example.invalid",
     )
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
-    ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+    ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
         "exam.example.invalid", 8443, crt_filepath, key_filepath
     )
 
@@ -210,10 +212,12 @@ def test_enable_nginx_wui_tls_reverse_proxy_propagates_get_puavo_fqdn_error(
         "ktp_controller.os.get_puavo_fqdn",
         side_effect=FileNotFoundError("/etc/puavo/hostname"),
     )
-    mocker.patch("ktp_controller.nginx.subprocess.check_call", return_value=None)
+    mocker.patch(
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
+    )
 
     with pytest.raises(FileNotFoundError):
-        ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+        ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
             "exam.example.invalid", 8443, crt_filepath, key_filepath
         )
 
@@ -225,10 +229,10 @@ def test_disable_nginx_wui_tls_reverse_proxy(mocker, nginx_paths):
     _write(paths.wui_puavo_key_filepath, "dummy-puavo-key")
 
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
-    ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy()
+    ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy()
 
     assert not os.path.exists(paths.wui_symlink_filepath)
     assert not os.path.exists(paths.wui_site_filepath)
@@ -252,10 +256,10 @@ def test_disable_nginx_wui_tls_reverse_proxy_puavo_files_absent_is_not_an_error(
     assert not os.path.exists(paths.wui_puavo_key_filepath)
 
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
-    ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy()
+    ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy()
 
     run_mock.assert_called_once_with(["systemctl", "reload", "nginx"])
 
@@ -264,11 +268,11 @@ def test_disable_nginx_wui_tls_reverse_proxy_missing_symlink(
     mocker, caplog, nginx_paths
 ):
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
-    with caplog.at_level(logging.WARNING, logger="ktp_controller.nginx"):
-        ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy()
+    with caplog.at_level(logging.WARNING, logger="ktp_controller.networking.nginx"):
+        ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy()
 
     assert any("does not exist" in record.message for record in caplog.records)
     run_mock.assert_not_called()
@@ -285,11 +289,11 @@ def test_disable_nginx_wui_tls_reverse_proxy_raises_exception_group_on_partial_f
     os.symlink(paths.wui_symlink_target, paths.wui_symlink_filepath)
 
     run_mock = mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call", return_value=None
+        "ktp_controller.networking.nginx.subprocess.check_call", return_value=None
     )
 
     with pytest.raises(ExceptionGroup) as exc_info:
-        ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy()
+        ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy()
 
     assert not os.path.exists(paths.wui_symlink_filepath)
     assert not os.path.exists(paths.wui_site_filepath)
@@ -306,9 +310,9 @@ def test_disable_nginx_wui_tls_reverse_proxy_raises_exception_on_reload_failure(
     _enable_site(paths)
 
     mocker.patch(
-        "ktp_controller.nginx.subprocess.check_call",
+        "ktp_controller.networking.nginx.subprocess.check_call",
         side_effect=subprocess.CalledProcessError(1, ["systemctl", "reload", "nginx"]),
     )
 
     with pytest.raises(subprocess.CalledProcessError):
-        ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy()
+        ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy()

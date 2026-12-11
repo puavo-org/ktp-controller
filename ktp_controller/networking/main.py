@@ -37,8 +37,8 @@ import ktp_controller.net
 import ktp_controller.networking.dnsmasq as dnsmasq
 import ktp_controller.networking.firewall as firewall
 import ktp_controller.networking.ipset as ipset
+import ktp_controller.networking.nginx
 import ktp_controller.networking.nm as nm
-import ktp_controller.nginx
 import ktp_controller.puavo.conf
 from ktp_controller import SETTINGS, VERSION
 
@@ -221,7 +221,7 @@ def _command_set_domain(
 
     def _maybe_enable_nginx_wui_tls_reverse_proxy() -> None:
         if args.nginx_port and args.nginx_crt_filepath and args.nginx_key_filepath:
-            ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy(
+            ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy(
                 args.FQDN,
                 args.nginx_port,
                 args.nginx_crt_filepath,
@@ -256,7 +256,7 @@ def _command_del_domain(
         _run_regardless(
             [
                 nm.reload_networkmanager,
-                ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy,
+                ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy,
                 lambda: int(dnsmasq.kill_dnsmasq(signal.SIGHUP)),
             ],
             result_index=2,

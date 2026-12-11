@@ -6,7 +6,7 @@ import ktp_controller.wui.middleware as middleware
 from ktp_controller import SETTINGS
 
 # The device's own WUI origin, as nginx forwards it (see
-# ktp_controller/nginx.py's `proxy_set_header Host $http_host;`).
+# ktp_controller/networking/nginx.py's `proxy_set_header Host $http_host;`).
 _DEVICE_ORIGIN = "https://johdanto-rivitys.koe.abitti.net:8443"
 _EXAMOMATIC_HOST = "staging-koejakaja.opinsys.fi"
 _EXAMOMATIC_ORIGIN = f"https://{_EXAMOMATIC_HOST}"
