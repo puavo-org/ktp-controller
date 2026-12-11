@@ -8,8 +8,8 @@ import ktp_controller
 import ktp_controller.net
 import ktp_controller.networking.dnsmasq
 import ktp_controller.networking.main
+import ktp_controller.networking.nginx
 import ktp_controller.networking.nm
-import ktp_controller.nginx
 
 
 def _domain_args(
@@ -599,7 +599,7 @@ class TestCommandSetDomain:
         )
         reload_mock = mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
         enable_tls_mock = mocker.patch(
-            "ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy"
+            "ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy"
         )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
@@ -628,7 +628,7 @@ class TestCommandSetDomain:
         )
         mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
         enable_tls_mock = mocker.patch(
-            "ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy"
+            "ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy"
         )
         mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
@@ -681,7 +681,7 @@ class TestCommandDelDomain:
         mocker.patch("ktp_controller.networking.dnsmasq.HOSTS_FILE", hosts_filepath)
         reload_mock = mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
         disable_tls_mock = mocker.patch(
-            "ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy"
+            "ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy"
         )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
@@ -706,7 +706,9 @@ class TestCommandDelDomain:
             "ktp_controller.networking.nm.reload_networkmanager",
             side_effect=OSError("boom"),
         )
-        mocker.patch("ktp_controller.nginx.disable_nginx_wui_tls_reverse_proxy")
+        mocker.patch(
+            "ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy"
+        )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=True
         )

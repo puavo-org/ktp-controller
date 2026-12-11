@@ -88,7 +88,7 @@ async def _handle_not_authenticated(
 
     # request.url.path is already prefix-correct (nginx forwards the
     # full, un-stripped path - see
-    # ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy), so only
+    # ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy), so only
     # the newly-built /login target needs the prefix prepended.
     #
     # For htmx requests, request.url.path is the htmx request's own

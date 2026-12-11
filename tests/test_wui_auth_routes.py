@@ -128,7 +128,7 @@ def test_is_safe_next_path(value, expected):
 
 def test_get_login_renders_form_with_forwarded_prefix(wui_client):
     # nginx forwards the full, un-stripped path alongside the header (see
-    # ktp_controller.nginx.enable_nginx_wui_tls_reverse_proxy).
+    # ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy).
     response = wui_client.get(
         "/remote/12345/login", headers={"X-Forwarded-Prefix": "/remote/12345"}
     )
