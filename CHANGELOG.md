@@ -68,6 +68,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Updated dependencies.
 
+### Fixed
+
+- The Web UI is now reachable via the host's own Puavo fqdn over an
+  nginx TLS reverse proxy regardless of the configured ERS mode.
+  Previously, that reverse proxy was only ever set up as a side effect
+  of naksu2monitor managing the exam network, so a host configured in
+  `abitti2server_examnet_unmanaged` ERS mode had no TLS reverse proxy
+  to the WUI at all.
+
 
 ## [0.10.5] - 2026-12-04
 
