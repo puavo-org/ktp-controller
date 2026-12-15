@@ -14,8 +14,8 @@ import ktp_controller.utils
 from ktp_controller import SETTINGS
 
 __all__ = [
-    "disable_nginx_wui_tls_reverse_proxy",
-    "enable_nginx_wui_tls_reverse_proxy",
+    "disable_wui_reverse_proxy",
+    "enable_wui_reverse_proxy",
 ]
 
 
@@ -23,29 +23,20 @@ _LOGGER = logging.getLogger(__name__)
 
 WUI_UPSTREAM_URL = f"http://{SETTINGS.wui_host}:{SETTINGS.wui_port}"
 
-PUAVO_HOST_CRT_FILEPATH = "/etc/puavo/certs/hostorgcabundle.pem"
-PUAVO_HOST_KEY_FILEPATH = "/etc/puavo/certs/host.key"
-
 
 class _Paths:
-    def __init__(self, *, root_conf_dirpath: str = "/etc/nginx"):
+    def __init__(self, site_id: str, *, root_conf_dirpath: str = "/etc/nginx"):
         self.root_conf_dirpath = root_conf_dirpath
         self.sites_available_dirpath = os.path.join(
             root_conf_dirpath, "sites-available"
         )
         self.sites_enabled_dirpath = os.path.join(root_conf_dirpath, "sites-enabled")
-        self.wui_site_name = "ktp-controller-wui"
+        self.wui_site_name = f"ktp-controller-wui-{site_id}"
         self.wui_crt_filepath = os.path.join(
-            root_conf_dirpath, "ktp-controller-wui.crt"
+            root_conf_dirpath, f"{self.wui_site_name}.crt"
         )
         self.wui_key_filepath = os.path.join(
-            root_conf_dirpath, "ktp-controller-wui.key"
-        )
-        self.wui_puavo_crt_filepath = os.path.join(
-            root_conf_dirpath, "ktp-controller-wui-puavo.crt"
-        )
-        self.wui_puavo_key_filepath = os.path.join(
-            root_conf_dirpath, "ktp-controller-wui-puavo.key"
+            root_conf_dirpath, f"{self.wui_site_name}.key"
         )
         self.wui_site_filepath = os.path.join(
             self.sites_available_dirpath, self.wui_site_name
@@ -58,47 +49,37 @@ class _Paths:
         )
 
 
-_PATHS = _Paths()
-
-
-def disable_nginx_wui_tls_reverse_proxy() -> None:
+def disable_wui_reverse_proxy(site_id: str) -> None:
     """Deconfigure nginx as a TLS terminating reverse proxy in front
     of WUI.
 
-    Counter part to `enable_nginx_wui_tls_reverse_proxy()`.
+    Counter part to `enable_wui_reverse_proxy()`.
     """
 
+    paths = _Paths(site_id)
+
     try:
-        os.remove(_PATHS.wui_symlink_filepath)
+        os.remove(paths.wui_symlink_filepath)
     except FileNotFoundError:
         _LOGGER.warning(
             "Nginx site %r does not exist, nginx reconfiguration skipped",
-            _PATHS.wui_site_name,
+            paths.wui_site_name,
         )
         return
 
-    _LOGGER.info("Deleted %r", _PATHS.wui_symlink_filepath)
+    _LOGGER.info("Deleted %r", paths.wui_symlink_filepath)
 
     exceptions = []
     try:
         for fp in [
-            _PATHS.wui_key_filepath,
-            _PATHS.wui_crt_filepath,
-            _PATHS.wui_site_filepath,
+            paths.wui_key_filepath,
+            paths.wui_crt_filepath,
+            paths.wui_site_filepath,
         ]:
             try:
                 os.remove(fp)
             except Exception as e:
                 exceptions.append(e)
-                continue
-            _LOGGER.info("Deleted %r", fp)
-
-        # Only present when the site was enabled with a Puavo fqdn;
-        # absence here is normal, not a partial-failure condition.
-        for fp in [_PATHS.wui_puavo_key_filepath, _PATHS.wui_puavo_crt_filepath]:
-            try:
-                os.remove(fp)
-            except FileNotFoundError:
                 continue
             _LOGGER.info("Deleted %r", fp)
     finally:
@@ -111,46 +92,33 @@ def disable_nginx_wui_tls_reverse_proxy() -> None:
             exceptions,
         )
 
-    _LOGGER.info("Deconfigured Nginx site %r", _PATHS.wui_site_name)
+    _LOGGER.info("Deconfigured Nginx site %r", paths.wui_site_name)
 
 
-def enable_nginx_wui_tls_reverse_proxy(
-    domain_name: str, port: int, crt_filepath: str, key_filepath: str
+def enable_wui_reverse_proxy(
+    site_id: str, domain_name: str, crt_filepath: str, key_filepath: str
 ) -> None:
     """Configure nginx as a TLS terminating reverse proxy in front of
     WUI (listening at WUI_UPSTREAM_URL), making WUI reachable at
-    https://<domain_name>:<port>/ and, when this host has a Puavo fqdn
-    (ktp_controller.os.get_puavo_fqdn()), also at
-    https://<puavo_fqdn>:<port>/.
+    https://<domain_name>:<SETTINGS.wui_tls_port>/.
 
-    crt_filepath and key_filepath (and the Puavo host cert/key, when
-    applicable) are copied into _PATHS.ROOT_CONF_DIRPATH so the TLS
-    certificates and keys remain available even if the original
-    files are deleted afterwards.
+    crt_filepath and key_filepath are copied into
+    paths.root_conf_dirpath so the TLS certificates and keys remain
+    available even if the original files are deleted afterwards.
 
     """
+
+    paths = _Paths(site_id)
 
     server_domains = [
         (
             domain_name,
             crt_filepath,
             key_filepath,
-            _PATHS.wui_crt_filepath,
-            _PATHS.wui_key_filepath,
+            paths.wui_crt_filepath,
+            paths.wui_key_filepath,
         ),
     ]
-
-    puavo_fqdn = ktp_controller.os.get_puavo_fqdn()
-    if puavo_fqdn is not None:
-        server_domains.append(
-            (
-                puavo_fqdn,
-                PUAVO_HOST_CRT_FILEPATH,
-                PUAVO_HOST_KEY_FILEPATH,
-                _PATHS.wui_puavo_crt_filepath,
-                _PATHS.wui_puavo_key_filepath,
-            )
-        )
 
     for _, crt_src, key_src, crt_dest, key_dest in server_domains:
         ktp_controller.utils.copy_atomic(crt_src, crt_dest, modebits=0o0444)
@@ -171,7 +139,7 @@ def enable_nginx_wui_tls_reverse_proxy(
     ) -> str:
         return f"""\
 server {{
-    listen {port} ssl;
+    listen {SETTINGS.wui_tls_port} ssl;
     server_name {server_domain_name};
 
     ssl_certificate {crt_dest};
@@ -212,16 +180,16 @@ server {{
     )
 
     with ktp_controller.utils.open_atomic_write(
-        _PATHS.wui_site_filepath, encoding="utf-8"
+        paths.wui_site_filepath, encoding="utf-8"
     ) as site_file:
         site_file.write(config)
 
     try:
-        os.symlink(_PATHS.wui_symlink_target, _PATHS.wui_symlink_filepath)
+        os.symlink(paths.wui_symlink_target, paths.wui_symlink_filepath)
     except FileExistsError:
-        os.remove(_PATHS.wui_symlink_filepath)
-        os.symlink(_PATHS.wui_symlink_target, _PATHS.wui_symlink_filepath)
+        os.remove(paths.wui_symlink_filepath)
+        os.symlink(paths.wui_symlink_target, paths.wui_symlink_filepath)
 
     subprocess.check_call(["systemctl", "reload", "nginx"])
 
-    _LOGGER.info("Configured Nginx site %r", _PATHS.wui_site_name)
+    _LOGGER.info("Configured Nginx site %r", paths.wui_site_name)

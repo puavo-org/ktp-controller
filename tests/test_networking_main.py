@@ -12,17 +12,21 @@ import ktp_controller.networking.nginx
 import ktp_controller.networking.nm
 
 
-def _domain_args(
+def _domain_args(FQDN="host.example.invalid"):
+    return argparse.Namespace(FQDN=FQDN)
+
+
+def _reverse_proxy_args(
+    SITE_ID="abitti2",
     FQDN="host.example.invalid",
-    nginx_port=None,
-    nginx_crt_filepath=None,
-    nginx_key_filepath=None,
+    CRT_FILEPATH="/tmp/cert.pem",
+    KEY_FILEPATH="/tmp/key.pem",
 ):
     return argparse.Namespace(
+        SITE_ID=SITE_ID,
         FQDN=FQDN,
-        nginx_port=nginx_port,
-        nginx_crt_filepath=nginx_crt_filepath,
-        nginx_key_filepath=nginx_key_filepath,
+        CRT_FILEPATH=CRT_FILEPATH,
+        KEY_FILEPATH=KEY_FILEPATH,
     )
 
 
@@ -580,16 +584,6 @@ class TestCommandStop:
 
 
 class TestCommandSetDomain:
-    def test_rejects_partial_nginx_args_without_touching_networking(self, mocker):
-        reload_mock = mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
-
-        result = ktp_controller.networking.main._command_set_domain(
-            "eth0", "10.0.0.0/24", 0, _domain_args(nginx_port=443)
-        )
-
-        assert result == 1
-        reload_mock.assert_not_called()
-
     def test_happy_path_writes_hosts_entry_and_signals_dnsmasq(self, mocker, testdir):
         hosts_filepath = os.path.join(testdir, "dnsmasq.hosts")
         mocker.patch("ktp_controller.networking.dnsmasq.HOSTS_FILE", hosts_filepath)
@@ -598,57 +592,20 @@ class TestCommandSetDomain:
             return_value={"AF_INET": [{"addr": "10.123.45.6"}]},
         )
         reload_mock = mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
-        enable_tls_mock = mocker.patch(
-            "ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy"
-        )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
         )
 
         result = ktp_controller.networking.main._command_set_domain(
-            "eth0", "10.0.0.0/24", 0, _domain_args(FQDN="host.example.invalid")
+            "eth0", "10.0.0.0/24", 0, _domain_args()
         )
 
         assert result == 0
         reload_mock.assert_called_once_with()
-        enable_tls_mock.assert_not_called()
         kill_mock.assert_called_once()
 
         with open(hosts_filepath, encoding="utf-8") as hosts_file:
             assert hosts_file.read() == "10.123.45.6 host.example.invalid\n"
-
-    def test_enables_nginx_tls_reverse_proxy_when_all_nginx_args_given(
-        self, mocker, testdir
-    ):
-        hosts_filepath = os.path.join(testdir, "dnsmasq.hosts")
-        mocker.patch("ktp_controller.networking.dnsmasq.HOSTS_FILE", hosts_filepath)
-        mocker.patch(
-            "ktp_controller.net.interface_addresses",
-            return_value={"AF_INET": [{"addr": "10.123.45.6"}]},
-        )
-        mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
-        enable_tls_mock = mocker.patch(
-            "ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy"
-        )
-        mocker.patch(
-            "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
-        )
-
-        ktp_controller.networking.main._command_set_domain(
-            "eth0",
-            "10.0.0.0/24",
-            0,
-            _domain_args(
-                FQDN="host.example.invalid",
-                nginx_port=443,
-                nginx_crt_filepath="/tmp/cert.pem",
-                nginx_key_filepath="/tmp/key.pem",
-            ),
-        )
-
-        enable_tls_mock.assert_called_once_with(
-            "host.example.invalid", 443, "/tmp/cert.pem", "/tmp/key.pem"
-        )
 
     def test_dnsmasq_still_signalled_when_reloading_nm_fails(self, mocker, testdir):
         hosts_filepath = os.path.join(testdir, "dnsmasq.hosts")
@@ -666,7 +623,7 @@ class TestCommandSetDomain:
         )
 
         result = ktp_controller.networking.main._command_set_domain(
-            "eth0", "10.0.0.0/24", 0, _domain_args(FQDN="host.example.invalid")
+            "eth0", "10.0.0.0/24", 0, _domain_args()
         )
 
         assert result == 1
@@ -680,9 +637,6 @@ class TestCommandDelDomain:
             hosts_file.write("10.123.45.6 host.example.invalid\n")
         mocker.patch("ktp_controller.networking.dnsmasq.HOSTS_FILE", hosts_filepath)
         reload_mock = mocker.patch("ktp_controller.networking.nm.reload_networkmanager")
-        disable_tls_mock = mocker.patch(
-            "ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy"
-        )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=False
         )
@@ -693,7 +647,6 @@ class TestCommandDelDomain:
 
         assert result == 0
         reload_mock.assert_called_once_with()
-        disable_tls_mock.assert_called_once_with()
         kill_mock.assert_called_once()
 
         with open(hosts_filepath, encoding="utf-8") as hosts_file:
@@ -706,9 +659,6 @@ class TestCommandDelDomain:
             "ktp_controller.networking.nm.reload_networkmanager",
             side_effect=OSError("boom"),
         )
-        mocker.patch(
-            "ktp_controller.networking.nginx.disable_nginx_wui_tls_reverse_proxy"
-        )
         kill_mock = mocker.patch(
             "ktp_controller.networking.dnsmasq.kill_dnsmasq", return_value=True
         )
@@ -719,3 +669,77 @@ class TestCommandDelDomain:
 
         assert result == 1
         kill_mock.assert_called_once()
+
+
+class TestCommandEnableWuiReverseProxy:
+    def test_rejects_partial_cert_args_without_touching_nginx(self, mocker, testdir):
+        crt_filepath = os.path.join(testdir, "cert.pem")
+        with open(crt_filepath, "w", encoding="utf-8"):
+            pass
+        enable_mock = mocker.patch(
+            "ktp_controller.networking.nginx.enable_wui_reverse_proxy"
+        )
+
+        result = ktp_controller.networking.main._command_enable_wui_reverse_proxy(
+            "eth0",
+            "10.0.0.0/24",
+            0,
+            _reverse_proxy_args(CRT_FILEPATH=crt_filepath, KEY_FILEPATH=""),
+        )
+
+        assert result == 1
+        enable_mock.assert_not_called()
+
+    def test_rejects_missing_cert_files_without_touching_nginx(self, mocker):
+        enable_mock = mocker.patch(
+            "ktp_controller.networking.nginx.enable_wui_reverse_proxy"
+        )
+
+        result = ktp_controller.networking.main._command_enable_wui_reverse_proxy(
+            "eth0", "10.0.0.0/24", 0, _reverse_proxy_args()
+        )
+
+        assert result == 1
+        enable_mock.assert_not_called()
+
+    def test_happy_path_enables_nginx_reverse_proxy(self, mocker, testdir):
+        crt_filepath = os.path.join(testdir, "cert.pem")
+        key_filepath = os.path.join(testdir, "key.pem")
+        with open(crt_filepath, "w", encoding="utf-8"):
+            pass
+        with open(key_filepath, "w", encoding="utf-8"):
+            pass
+        enable_mock = mocker.patch(
+            "ktp_controller.networking.nginx.enable_wui_reverse_proxy"
+        )
+
+        result = ktp_controller.networking.main._command_enable_wui_reverse_proxy(
+            "eth0",
+            "10.0.0.0/24",
+            0,
+            _reverse_proxy_args(
+                SITE_ID="abitti2",
+                FQDN="host.example.invalid",
+                CRT_FILEPATH=crt_filepath,
+                KEY_FILEPATH=key_filepath,
+            ),
+        )
+
+        assert result == 0
+        enable_mock.assert_called_once_with(
+            "abitti2", "host.example.invalid", crt_filepath, key_filepath
+        )
+
+
+class TestCommandDisableWuiReverseProxy:
+    def test_happy_path_disables_nginx_reverse_proxy(self, mocker):
+        disable_mock = mocker.patch(
+            "ktp_controller.networking.nginx.disable_wui_reverse_proxy"
+        )
+
+        result = ktp_controller.networking.main._command_disable_wui_reverse_proxy(
+            "eth0", "10.0.0.0/24", 0, _reverse_proxy_args(SITE_ID="abitti2")
+        )
+
+        assert result == 0
+        disable_mock.assert_called_once_with("abitti2")
