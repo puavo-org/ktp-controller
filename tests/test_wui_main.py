@@ -42,7 +42,7 @@ def test_static_file_served_through_forwarded_prefix(wui_client):
     # accumulates root_path for its child scope rather than stripping its
     # own prefix from scope["path"] - it relies on nginx forwarding the
     # full, un-stripped path (see
-    # ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy) so Starlette
+    # ktp_controller.networking.nginx.enable_wui_reverse_proxy) so Starlette
     # can recompute the mount-relative path on the fly. Forwarding an
     # already-stripped path here previously made every static asset 404
     # once a prefix was in play.

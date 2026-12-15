@@ -104,7 +104,7 @@ class RootPathFromHeaderMiddleware:
 
     WUI may be reached through a reverse proxy that strips a volatile
     `/remote/<id>` prefix before forwarding the request (see
-    ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy). The id isn't
+    ktp_controller.networking.nginx.enable_wui_reverse_proxy). The id isn't
     known at process start, so it can't be a static uvicorn --root-path;
     it must be read per-request instead. This is a plain ASGI middleware
     (not BaseHTTPMiddleware) because BaseHTTPMiddleware passes non-"http"
