@@ -15,7 +15,7 @@ import ktp_controller.net
 import ktp_controller.networking
 import ktp_controller.puavo.conf
 import ktp_controller.utils
-from ktp_controller import SETTINGS, VERSION
+from ktp_controller import VERSION
 
 _LOGGER = logging.getLogger(os.path.basename(__file__))
 _THIS_DIR = os.path.dirname(__file__)
@@ -46,17 +46,16 @@ def _reset_abitti2server_domain_name() -> None:
     fqdn = _read_abitti2server_domain_name()
     if fqdn:
         ktp_controller.networking.run(
-            "set_domain",
+            "enable_wui_reverse_proxy",
+            "abitti2",
             fqdn,
-            "--nginx-port",
-            str(SETTINGS.wui_tls_port),
-            "--nginx-crt-filepath",
             os.path.join(_NAKSU2_CERTS_DIR_PATH, "cert.pem"),
-            "--nginx-key-filepath",
             os.path.join(_NAKSU2_CERTS_DIR_PATH, "key.pem"),
         )
+        ktp_controller.networking.run("set_domain", fqdn)
     else:
         ktp_controller.networking.run("del_domain")
+        ktp_controller.networking.run("disable_wui_reverse_proxy", "abitti2")
 
 
 def _start_naksu2_certs_dir_monitor(
