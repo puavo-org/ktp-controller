@@ -14,6 +14,8 @@ import fastapi.staticfiles
 import uvicorn
 
 # Internal imports
+import ktp_controller.networking
+import ktp_controller.os
 import ktp_controller.wui.actions.routes
 import ktp_controller.wui.auth
 import ktp_controller.wui.auth_routes
@@ -32,6 +34,9 @@ __all__ = [
 
 _LOGGER = logging.getLogger(__name__)
 
+_PUAVO_HOST_CRT_FILEPATH = "/etc/puavo/certs/hostorgcabundle.pem"
+_PUAVO_HOST_KEY_FILEPATH = "/etc/puavo/certs/host.key"
+
 
 @contextlib.asynccontextmanager
 async def _lifespan(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[None]:
@@ -43,9 +48,22 @@ async def _lifespan(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[None]
         )
     )
 
+    puavo_fqdn = ktp_controller.os.get_puavo_fqdn()
+    if puavo_fqdn:
+        ktp_controller.networking.run(
+            "enable_wui_reverse_proxy",
+            "puavo",
+            puavo_fqdn,
+            _PUAVO_HOST_CRT_FILEPATH,
+            _PUAVO_HOST_KEY_FILEPATH,
+        )
+
     _LOGGER.info("Started KTP Controller WUI.")
     yield
     _LOGGER.info("Stopping KTP Controller WUI...")
+
+    if puavo_fqdn:
+        ktp_controller.networking.run("disable_wui_reverse_proxy", "puavo")
 
     status_report_listener_task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
@@ -88,7 +106,7 @@ async def _handle_not_authenticated(
 
     # request.url.path is already prefix-correct (nginx forwards the
     # full, un-stripped path - see
-    # ktp_controller.networking.nginx.enable_nginx_wui_tls_reverse_proxy), so only
+    # ktp_controller.networking.nginx.enable_wui_reverse_proxy), so only
     # the newly-built /login target needs the prefix prepended.
     #
     # For htmx requests, request.url.path is the htmx request's own
