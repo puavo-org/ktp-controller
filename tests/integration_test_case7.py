@@ -19,6 +19,7 @@ from .utils import (
     assert_clean_start,
     assert_exam_scheduling_and_download,
     assert_last_status_report_has_abitti2_domain,
+    assert_last_status_report_is_newer_than,
     assert_last_status_report_student_matches,
     assert_scheduled_exam_package_gets_started,
     assert_scheduled_exam_package_state_is,
@@ -166,18 +167,33 @@ def test_student1_disconnects_mid_exam(student1, testrunstate):
     )
 
 
-def test_ending_exam_of_disconnected_student_is_rejected_by_abitti2(testrunstate):
-    # Characterizes Abitti2's current, known behavior: ending a
-    # disconnected student's exam session individually is rejected by
-    # Abitti2 (409). This is already worked around when stopping a
-    # whole exam package (agent/main.py's __stop_current_exam_package
-    # ignores exactly this 409), and it's why the WUI disables the
-    # "End exam" button for a disconnected student
-    # (student_list_table.html.j2). If this assertion starts failing,
-    # Abitti2 now accepts ending a disconnected student's session
-    # individually, and the WUI's button-disabling condition should be
-    # revisited.
+def test_ending_exam_of_disconnected_student_is_accepted_by_abitti2(testrunstate):
+    # Abitti2 now accepts ending a disconnected student's exam
+    # session individually (confirmed manually: end_student_exam()
+    # returns 204 for a disconnected student). That contradicts the
+    # assumption the WUI's "End exam" button relies on
+    # (student_list_table.html.j2 disables it for a disconnected
+    # student) and the 409 that __stop_current_exam_package has to
+    # tolerate when stopping a whole exam package - the WUI's
+    # button-disabling condition should be revisited as a followup.
+    #
+    # The previous version of this test asserted the opposite and
+    # still "passed", because it only checked that *some* status
+    # report still contained the student - which is trivially true of
+    # the very first (stale) report polled, before the command could
+    # possibly have taken effect. Forcing a fresh report (via
+    # CREATE_STATUS_REPORT, processed strictly after END_STUDENT_EXAM
+    # since agent commands are handled one at a time off a single
+    # websocket) and waiting for one newer than the pre-command
+    # baseline avoids that trap.
     disconnected_student = testrunstate.disconnected_student
+    status_report_before = asyncio.run(
+        ktp_controller.api.client.get_last_status_report()
+    )
+    reported_at_before = datetime.datetime.fromisoformat(
+        status_report_before["reported_at"]
+    )
+
     asyncio.run(
         ktp_controller.api.client.async_command(
             ktp_controller.messages.Command.END_STUDENT_EXAM,
@@ -185,13 +201,19 @@ def test_ending_exam_of_disconnected_student_is_rejected_by_abitti2(testrunstate
             student_uuid=disconnected_student["uuid"],
         )
     )
+    asyncio.run(
+        ktp_controller.api.client.async_command(
+            ktp_controller.messages.Command.CREATE_STATUS_REPORT
+        )
+    )
 
-    still_disconnected_student = assert_last_status_report_student_matches(
-        lambda student: student["uuid"] == disconnected_student["uuid"],
-        wait=30,
+    fresh_status_report = assert_last_status_report_is_newer_than(
+        reported_at_before, wait=30
     )
-    assert not still_disconnected_student["has_finished"]
-    assert (
-        ktp_controller.schemas.StudentFlag.DISCONNECTED
-        in still_disconnected_student["flags"]
+    (ended_student,) = (
+        student
+        for student in fresh_status_report["abitti2"]["students"]
+        if student["uuid"] == disconnected_student["uuid"]
     )
+    assert ended_student["has_finished"]
+    assert ended_student["flags"] == []
