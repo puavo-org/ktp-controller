@@ -688,7 +688,7 @@ def test_invigilator_view_disables_end_exam_button_for_finished_student(
     assert "disabled" in _end_exam_button_tag(response.text)
 
 
-def test_invigilator_view_disables_end_exam_button_for_student_with_other_flags(
+def test_invigilator_view_enables_end_exam_button_for_disconnected_student(
     wui_client, override_session, mocker
 ):
     _mock_abitti2_state(mocker, is_connecteds=[False])
@@ -705,6 +705,36 @@ def test_invigilator_view_disables_end_exam_button_for_student_with_other_flags(
 
     assert response.status_code == 200
     assert '<span class="pill pill-has_problems">Disconnected</span>' in response.text
+    assert "disabled" not in _end_exam_button_tag(response.text)
+
+
+def test_invigilator_view_disables_end_exam_button_for_student_with_multiple_flags(
+    wui_client, override_session, mocker
+):
+    # idle and disconnected are each individually enough to enable the
+    # button, but together they're still disabled: the button's
+    # condition only allows a student with a single, unambiguous
+    # problem flag.
+    idle_update_time = (
+        datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=31)
+    ).isoformat()
+    _mock_abitti2_state(mocker, update_time=idle_update_time, is_connecteds=[False])
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.invigilator.view", "wui.actions.end-exam"}),
+            locale="en",
+        )
+    )
+
+    response = wui_client.get("/invigilator/")
+
+    assert response.status_code == 200
+    assert (
+        '<span class="pill pill-has_problems">Disconnected, Idle</span>'
+        in response.text
+    )
     assert "disabled" in _end_exam_button_tag(response.text)
 
 
