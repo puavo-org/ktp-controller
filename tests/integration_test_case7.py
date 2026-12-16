@@ -19,7 +19,6 @@ from .utils import (
     assert_clean_start,
     assert_exam_scheduling_and_download,
     assert_last_status_report_has_abitti2_domain,
-    assert_last_status_report_is_newer_than,
     assert_last_status_report_student_matches,
     assert_scheduled_exam_package_gets_started,
     assert_scheduled_exam_package_state_is,
@@ -177,22 +176,16 @@ def test_ending_exam_of_disconnected_student_is_accepted_by_abitti2(testrunstate
     # tolerate when stopping a whole exam package - the WUI's
     # button-disabling condition should be revisited as a followup.
     #
-    # The previous version of this test asserted the opposite and
-    # still "passed", because it only checked that *some* status
-    # report still contained the student - which is trivially true of
-    # the very first (stale) report polled, before the command could
-    # possibly have taken effect. Forcing a fresh report (via
-    # CREATE_STATUS_REPORT, processed strictly after END_STUDENT_EXAM
-    # since agent commands are handled one at a time off a single
-    # websocket) and waiting for one newer than the pre-command
-    # baseline avoids that trap.
+    # An earlier version of this test asserted the opposite and still
+    # "passed", because it only checked that *some* status report
+    # still contained the student - a condition the very first
+    # (stale) report polled already satisfies, before the command
+    # could possibly have taken effect. Waiting for the student's
+    # has_finished to actually become true (rather than merely
+    # waiting for a "newer" report, which can still land before
+    # Abitti2's own status has propagated) is what actually observes
+    # the command's outcome.
     disconnected_student = testrunstate.disconnected_student
-    status_report_before = asyncio.run(
-        ktp_controller.api.client.get_last_status_report()
-    )
-    reported_at_before = datetime.datetime.fromisoformat(
-        status_report_before["reported_at"]
-    )
 
     asyncio.run(
         ktp_controller.api.client.async_command(
@@ -201,19 +194,11 @@ def test_ending_exam_of_disconnected_student_is_accepted_by_abitti2(testrunstate
             student_uuid=disconnected_student["uuid"],
         )
     )
-    asyncio.run(
-        ktp_controller.api.client.async_command(
-            ktp_controller.messages.Command.CREATE_STATUS_REPORT
-        )
-    )
 
-    fresh_status_report = assert_last_status_report_is_newer_than(
-        reported_at_before, wait=30
+    ended_student = assert_last_status_report_student_matches(
+        lambda student: (
+            student["uuid"] == disconnected_student["uuid"] and student["has_finished"]
+        ),
+        wait=60,
     )
-    (ended_student,) = (
-        student
-        for student in fresh_status_report["abitti2"]["students"]
-        if student["uuid"] == disconnected_student["uuid"]
-    )
-    assert ended_student["has_finished"]
     assert ended_student["flags"] == []
