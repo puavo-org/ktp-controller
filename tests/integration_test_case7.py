@@ -9,7 +9,6 @@ import ktp_controller.abitti2.client
 import ktp_controller.abitti2.naksu2
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
-import ktp_controller.messages
 import ktp_controller.schemas
 from ktp_controller import VERSION
 
@@ -189,34 +188,31 @@ def test_student1_disconnects_mid_exam(student1, testrunstate):
     )
 
 
-def test_ending_exam_of_disconnected_student_is_accepted_by_abitti2(testrunstate):
+def test_invigilator_ends_exam_of_disconnected_student_from_wui(
+    invigilator, testrunstate
+):
     # Abitti2 now accepts ending a disconnected student's exam
     # session individually (confirmed manually: end_student_exam()
-    # returns 204 for a disconnected student). That contradicts the
-    # assumption the WUI's "End exam" button relies on
-    # (student_list_table.html.j2 disables it for a disconnected
-    # student) and the 409 that __stop_current_exam_package has to
-    # tolerate when stopping a whole exam package - the WUI's
-    # button-disabling condition should be revisited as a followup.
+    # returns 204 for a disconnected student). The WUI's "End exam"
+    # button has been updated accordingly
+    # (student_list_table.html.j2 enables it for a lone "disconnected"
+    # flag, same as "idle"); this test drives that button directly,
+    # through the real WUI, rather than issuing the underlying
+    # END_STUDENT_EXAM command via the API.
     #
-    # An earlier version of this test asserted the opposite and still
-    # "passed", because it only checked that *some* status report
-    # still contained the student - a condition the very first
-    # (stale) report polled already satisfies, before the command
-    # could possibly have taken effect. Waiting for the student's
-    # has_finished to actually become true (rather than merely
-    # waiting for a "newer" report, which can still land before
-    # Abitti2's own status has propagated) is what actually observes
-    # the command's outcome.
+    # An earlier version of this test issued the command via the API
+    # and asserted the opposite outcome, and still "passed", because
+    # it only checked that *some* status report still contained the
+    # student - a condition the very first (stale) report polled
+    # already satisfies, before the command could possibly have taken
+    # effect. Waiting for the student's has_finished to actually
+    # become true (rather than merely waiting for a "newer" report,
+    # which can still land before Abitti2's own status has propagated)
+    # is what actually observes the outcome.
     disconnected_student = testrunstate.disconnected_student
 
-    asyncio.run(
-        ktp_controller.api.client.async_command(
-            ktp_controller.messages.Command.END_STUDENT_EXAM,
-            session_uuid=disconnected_student["session_uuid"],
-            student_uuid=disconnected_student["uuid"],
-        )
-    )
+    invigilator.go_to_invigilator_page()
+    invigilator.end_student_exam(student_uuid=disconnected_student["uuid"])
 
     ended_student = assert_last_status_report_student_matches(
         lambda student: (
