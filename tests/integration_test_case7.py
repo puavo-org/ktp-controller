@@ -9,6 +9,7 @@ import ktp_controller.abitti2.client
 import ktp_controller.abitti2.naksu2
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
+import ktp_controller.messages
 import ktp_controller.schemas
 
 # Relative imports
@@ -18,6 +19,7 @@ from .utils import (
     assert_clean_start,
     assert_exam_scheduling_and_download,
     assert_last_status_report_has_abitti2_domain,
+    assert_last_status_report_student_matches,
     assert_scheduled_exam_package_gets_started,
     assert_scheduled_exam_package_state_is,
     assert_student_access_code_is,
@@ -143,4 +145,53 @@ def test_all_answer_uploads_are_successful():
 def test_odotusaulakoe_is_running_again():
     assert_abitti2_running_exams(
         lambda running_exams: "Odotusaulakoe" in running_exams, wait=30
+    )
+
+
+def test_student1_disconnects_mid_exam(student1, testrunstate):
+    student1.relogin()
+    student1.start_exam(
+        exam_uuid="390e7988-ff0e-42b4-a2e6-d13a969e7103",
+        exam_title="Odotusaulakoe",
+        access_code=testrunstate.student_access_code,
+        expect_exam_instructions=False,  # Already seen in this browsing session, Abitti2 seems to show it only once.
+    )
+    student1.disconnect()
+
+    testrunstate.disconnected_student = assert_last_status_report_student_matches(
+        lambda student: (
+            ktp_controller.schemas.StudentFlag.DISCONNECTED in student["flags"]
+        ),
+        wait=120,
+    )
+
+
+def test_ending_exam_of_disconnected_student_is_rejected_by_abitti2(testrunstate):
+    # Characterizes Abitti2's current, known behavior: ending a
+    # disconnected student's exam session individually is rejected by
+    # Abitti2 (409). This is already worked around when stopping a
+    # whole exam package (agent/main.py's __stop_current_exam_package
+    # ignores exactly this 409), and it's why the WUI disables the
+    # "End exam" button for a disconnected student
+    # (student_list_table.html.j2). If this assertion starts failing,
+    # Abitti2 now accepts ending a disconnected student's session
+    # individually, and the WUI's button-disabling condition should be
+    # revisited.
+    disconnected_student = testrunstate.disconnected_student
+    asyncio.run(
+        ktp_controller.api.client.async_command(
+            ktp_controller.messages.Command.END_STUDENT_EXAM,
+            session_uuid=disconnected_student["session_uuid"],
+            student_uuid=disconnected_student["uuid"],
+        )
+    )
+
+    still_disconnected_student = assert_last_status_report_student_matches(
+        lambda student: student["uuid"] == disconnected_student["uuid"],
+        wait=30,
+    )
+    assert not still_disconnected_student["has_finished"]
+    assert (
+        ktp_controller.schemas.StudentFlag.DISCONNECTED
+        in still_disconnected_student["flags"]
     )
