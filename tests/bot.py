@@ -130,3 +130,11 @@ class Abitti2Student(_Base):
         with self.switch_to_iframe("exam"):
             self.click(_button_by_text("Siirry tarkastelemaan vastauksiasi"))
             self.click(self.find((By.CSS_SELECTOR, 'button[id="endSession"]')))
+
+    def disconnect(self):
+        # Simulates the student closing the browser tab mid-exam,
+        # without going through Abitti2's own end-of-exam flow. A
+        # fresh blank tab is opened right after so the shared,
+        # session-scoped WebDriver stays usable by later test steps.
+        self.browser.close()
+        self.browser.switch_to.new_window("tab")
