@@ -90,7 +90,17 @@
                       data-name="{{ student_list_item.name }}"
                       data-session-uuid="{{ student_list_item.session_uuid }}"
                       data-student-uuid="{{ student_list_item.student_uuid }}"
-                      {{ "" if can_end_exam and (student_list_item.state == 'in_exam' or (student_list_item.state == 'has_problems' and 'idle' in student_list_item.flags and student_list_item.flags | length == 1)) else "disabled" }}>
+                      {{ "" if can_end_exam and (
+                        student_list_item.state == 'in_exam'
+                        or (
+                          student_list_item.state == 'has_problems'
+                          and student_list_item.flags | length == 1
+                          and (
+                            'idle' in student_list_item.flags
+                            or 'disconnected' in student_list_item.flags
+                          )
+                        )
+                      ) else "disabled" }}>
                 {{ _("End exam") }}
               </button>
             </td>
