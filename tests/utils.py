@@ -428,29 +428,6 @@ def assert_last_status_report_student_matches(
     return matching_student
 
 
-def assert_last_status_report_is_newer_than(
-    reported_at: datetime.datetime, *, wait: int = 60
-) -> dict:
-    if wait < 0:
-        raise ValueError("invalid wait, must be >= 0", wait)
-
-    last_status_report_seen_by_api = None
-    for try_ in tries(wait + 1):
-        last_status_report_seen_by_api = asyncio.run(
-            ktp_controller.api.client.get_last_status_report()
-        )
-        if (
-            datetime.datetime.fromisoformat(
-                last_status_report_seen_by_api["reported_at"]
-            )
-            > reported_at
-        ):
-            try_.done = True
-
-    assert last_status_report_seen_by_api is not None
-    return last_status_report_seen_by_api
-
-
 def assert_examomatic_shutdown():
     response = asyncio.run(ktp_controller.examomatic.client._post("/mock/shutdown"))
     assert response.status_code == 200
