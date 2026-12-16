@@ -133,8 +133,13 @@ class Abitti2Student(_Base):
 
     def disconnect(self):
         # Simulates the student closing the browser tab mid-exam,
-        # without going through Abitti2's own end-of-exam flow. A
-        # fresh blank tab is opened right after so the shared,
-        # session-scoped WebDriver stays usable by later test steps.
-        self.browser.close()
+        # without going through Abitti2's own end-of-exam flow. The
+        # replacement blank tab is opened *before* the exam tab is
+        # closed: closing a WebDriver's last remaining window ends
+        # its whole session (InvalidSessionIdException), so the
+        # browser must never be left with zero open windows.
+        exam_window = self.browser.current_window_handle
         self.browser.switch_to.new_window("tab")
+        self.browser.switch_to.window(exam_window)
+        self.browser.close()
+        self.browser.switch_to.window(self.browser.window_handles[0])
