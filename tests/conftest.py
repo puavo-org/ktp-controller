@@ -345,6 +345,7 @@ class _TestRunState:
     scheduled_exam_package2: dict | None = None
     scheduled_exam_package3: dict | None = None
     student_access_code: ktp_controller.schemas.StudentAccessCode | None = None
+    disconnected_student: dict | None = None
 
 
 @pytest.fixture(scope="session")
