@@ -19,7 +19,7 @@ from .utils import random_artificial_hetu
 class _Base:
     def __init__(self, browser: WebDriver):
         self.browser = browser
-        self.wait = WebDriverWait(browser, 20)
+        self.wait = WebDriverWait(browser, 30)
 
     def find(self, locator):
         return self.wait.until(EC.visibility_of_element_located(locator))
