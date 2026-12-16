@@ -11,6 +11,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 # Internal imports
 import ktp_controller.abitti2.naksu2
 import ktp_controller.schemas
+from ktp_controller import SETTINGS
 
 # Relative imports
 from .utils import random_artificial_hetu
@@ -143,3 +144,32 @@ class Abitti2Student(_Base):
         self.browser.switch_to.window(exam_window)
         self.browser.close()
         self.browser.switch_to.window(self.browser.window_handles[0])
+
+
+class WuiInvigilator(_Base):
+    def _url(self, path):
+        domain = ktp_controller.abitti2.naksu2.read_domain()
+        return f"https://{domain}:{SETTINGS.wui_tls_port}{path}"
+
+    def load(self):
+        self.browser.get(self._url("/login"))
+
+    def login(self, *, username, password):
+        self.enter_text((By.ID, "username"), username)
+        self.enter_text((By.ID, "password"), password)
+        self.click((By.CSS_SELECTOR, 'form[action$="/login"] button[type="submit"]'))
+
+    def go_to_landing_page(self):
+        self.browser.get(self._url("/"))
+
+    def go_to_invigilator_page(self):
+        self.browser.get(self._url("/invigilator/"))
+
+    def end_student_exam(self, *, student_uuid):
+        self.click(
+            (
+                By.CSS_SELECTOR,
+                f'button.end-exam-button[data-student-uuid="{student_uuid}"]',
+            )
+        )
+        self.click((By.CSS_SELECTOR, ".end-exam-confirm-yes"))
