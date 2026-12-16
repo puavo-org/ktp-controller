@@ -28,7 +28,7 @@ from ktp_controller.api.main import APP
 from ktp_controller.api.models import Base
 
 # Relative imports
-from .bot import Abitti2Student
+from .bot import Abitti2Student, WuiInvigilator
 
 
 @pytest.fixture
@@ -337,6 +337,22 @@ def student1(browser_firefox):
 @pytest.fixture(scope="session")
 def student2(browser_chrome):
     return Abitti2Student(browser_chrome)
+
+
+@pytest.fixture(scope="session")
+def browser_invigilator():
+    options = selenium.webdriver.ChromeOptions()
+    options.add_argument("--headless=new")
+    chrome = selenium.webdriver.Chrome(options=options)
+    try:
+        yield chrome
+    finally:
+        chrome.quit()
+
+
+@pytest.fixture(scope="session")
+def invigilator(browser_invigilator):
+    return WuiInvigilator(browser_invigilator)
 
 
 @dataclasses.dataclass
