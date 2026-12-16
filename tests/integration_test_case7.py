@@ -11,6 +11,7 @@ import ktp_controller.api.client
 import ktp_controller.examomatic.client
 import ktp_controller.messages
 import ktp_controller.schemas
+from ktp_controller import VERSION
 
 # Relative imports
 from .utils import (
@@ -34,6 +35,28 @@ from .utils import (
 
 def test_clean_start(testrunstate):
     testrunstate.student_access_code = assert_clean_start()
+
+
+def test_invigilator_can_log_into_wui(invigilator):
+    last_status_report = asyncio.run(ktp_controller.api.client.get_last_status_report())
+
+    invigilator.load()
+    invigilator.login(
+        username=last_status_report["abitti2"]["supervisor_username"],
+        password=last_status_report["abitti2"]["supervisor_passphrase"],
+    )
+    invigilator.go_to_landing_page()
+
+    # Quick, basic sanity checks that the real WUI is up and showing
+    # real data, not an exhaustive functional test of the landing
+    # page (see test_wui_landing_route.py for that). String-based
+    # checking against the raw page source, same reasoning as
+    # assert_last_status_report_does_not_contain_student_names below:
+    # holds even if the markup around these values changes.
+    assert (
+        ktp_controller.abitti2.naksu2.read_domain() in invigilator.browser.page_source
+    )
+    assert VERSION in invigilator.browser.page_source
 
 
 def test_student1_take_waiting_lobby_exam(student1, testrunstate):
