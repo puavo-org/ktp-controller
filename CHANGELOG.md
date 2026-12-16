@@ -66,6 +66,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tolerate answers files that are already archived, not only on
   re-upload.
 
+- Web UI: allow an invigilator to end a disconnected student's exam
+  from the student list (previously the "End exam" button stayed
+  disabled for a disconnected student, same as for any other flagged
+  problem besides being idle). Abitti2 now accepts ending a
+  disconnected student's exam session individually, where it used to
+  reject it.
+
 - Updated dependencies.
 
 ### Fixed
