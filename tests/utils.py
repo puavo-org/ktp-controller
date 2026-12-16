@@ -407,6 +407,27 @@ def assert_all_answer_uploads_are_successful():
     assert all(v == 200 for v in upload_answers_file_status_codes)
 
 
+def assert_last_status_report_student_matches(
+    cond: Callable[[dict], bool], *, wait: int = 60
+) -> dict:
+    if wait < 0:
+        raise ValueError("invalid wait, must be >= 0", wait)
+
+    matching_student = None
+    for try_ in tries(wait + 1):
+        last_status_report_seen_by_api = asyncio.run(
+            ktp_controller.api.client.get_last_status_report()
+        )
+        for student in last_status_report_seen_by_api["abitti2"]["students"]:
+            if cond(student):
+                matching_student = student
+                try_.done = True
+                break
+
+    assert matching_student is not None
+    return matching_student
+
+
 def assert_examomatic_shutdown():
     response = asyncio.run(ktp_controller.examomatic.client._post("/mock/shutdown"))
     assert response.status_code == 200
