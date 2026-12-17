@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-29 17:34+0200\n"
+"POT-Creation-Date: 2026-12-17 21:07+0200\n"
 "PO-Revision-Date: 2026-09-27 20:42+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: sv\n"
@@ -18,11 +18,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:133
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:139
 msgid "Too many login attempts, please try again later."
 msgstr "För många inloggningsförsök, försök igen senare."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:143
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:167
 msgid "Incorrect username or password"
 msgstr "Fel användarnamn eller lösenord"
 
@@ -161,11 +161,13 @@ msgstr "Studerandes åtkomstkod"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:22
 msgid ""
-"Really change the student access code? The current code will stop working"
-" for every student using it."
+"Change the student access code? After the change, exams can only be "
+"joined using the new access code. The change has no effect on students "
+"already taking an exam."
 msgstr ""
-"Vill du verkligen byta studerandes åtkomstkod? Den nuvarande koden slutar"
-" fungera för alla studerande som använder den."
+"Vill du byta studerandes åtkomstkod? Efter bytet kan man ansluta till "
+"prov endast med den nya åtkomstkoden. Bytet har ingen inverkan på "
+"studerande som redan gör ett prov."
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:36
 msgid "Network name (SSID)"
@@ -224,16 +226,16 @@ msgstr "Dölj födelsedatum"
 msgid "Allow replaying audio %(n)s"
 msgstr "Tillåt omspelning av inspelningen %(n)s"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:94
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:104
 msgid "End exam"
 msgstr "Avsluta prov"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:100
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:110
 #, python-format
 msgid "No students matching '%(query)s'"
 msgstr "Inga studerande matchar '%(query)s'"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:100
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/partials/student_list_table.html.j2:110
 msgid "No students"
 msgstr "Inga studerande"
 
@@ -657,4 +659,14 @@ msgstr "Nästa provpaket börjar"
 
 #~ msgid "Wi-Fi info"
 #~ msgstr "Wifi-information"
+
+#~ msgid ""
+#~ "Really change the student access code?"
+#~ " The current code will stop working"
+#~ " for every student using it."
+#~ msgstr ""
+#~ "Vill du verkligen byta studerandes "
+#~ "åtkomstkod? Den nuvarande koden slutar "
+#~ "fungera för alla studerande som använder"
+#~ " den."
 

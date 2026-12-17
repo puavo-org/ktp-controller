@@ -19,7 +19,7 @@
     {% if can_change_access_code %}
     <div id="change-access-code-confirm-overlay" class="modal-overlay">
         <div class="modal-overlay-content">
-            <p>{{ _("Really change the student access code? The current code will stop working for every student using it.") }}</p>
+            <p>{{ _("Change the student access code? After the change, exams can only be joined using the new access code. The change has no effect on students already taking an exam.") }}</p>
             <div class="modal-overlay-actions">
                 <button class="change-access-code-confirm-yes"
                         hx-post="{{ prefix }}/actions/change-student-access-code"
