@@ -25,8 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       locked exam packages, stats or idleness) instead of silently
       omitting the affected data.
 
-- Web UI: show "Idle" (Yes/No) next to "Auto control" in the landing
-  page's Controller info card.
+- Web UI:
+
+    - Show "Idle" (Yes/No) next to "Auto control" in the landing
+      page's Controller info card.
 
 - CLI:
 
@@ -66,17 +68,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tolerate answers files that are already archived, not only on
   re-upload.
 
-- Web UI: allow an invigilator to end a disconnected student's exam
-  from the student list (previously the "End exam" button stayed
-  disabled for a disconnected student, same as for any other flagged
-  problem besides being idle). Abitti2 now accepts ending a
-  disconnected student's exam session individually, where it used to
-  reject it.
+- Web UI:
 
-- Web UI: clarify the confirmation text shown when changing the
-  student access code, making clear that only new exam joins require
-  the new code and that students already taking an exam are
-  unaffected.
+    - Allow an invigilator to end a disconnected student's exam from
+      the student list (previously the "End exam" button stayed
+      disabled for a disconnected student, same as for any other
+      flagged problem besides being idle). Abitti2 now accepts ending
+      a disconnected student's exam session individually, where it
+      used to reject it.
+
+    - Clarify the confirmation text shown when changing the student
+      access code, making clear that only new exam joins require the
+      new code and that students already taking an exam are
+      unaffected.
 
 - Updated dependencies.
 
