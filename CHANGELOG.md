@@ -73,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disconnected student's exam session individually, where it used to
   reject it.
 
+- Web UI: clarify the confirmation text shown when changing the
+  student access code, making clear that only new exam joins require
+  the new code and that students already taking an exam are
+  unaffected.
+
 - Updated dependencies.
 
 ### Fixed
