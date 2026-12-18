@@ -9,11 +9,12 @@ import typing
 # Third-party imports
 import httpx2
 
+import ktp_controller.agent.files
+
 # Internal imports
 import ktp_controller.agent.tasks.base as base
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
-import ktp_controller.files
 import ktp_controller.utils
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,8 +34,8 @@ async def _ensure_exam_file_exists(eom_scheduled_exam: dict[str, typing.Any]) ->
 
     utcnow = ktp_controller.utils.utcnow_str()
 
-    filepath = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_FILE,
+    filepath = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_FILE,
         eom_scheduled_exam["file_uuid"],
         eom_scheduled_exam["file_sha256"],
     )
@@ -89,7 +90,7 @@ async def _ensure_exam_file_exists(eom_scheduled_exam: dict[str, typing.Any]) ->
             filepath,
         )
         # Update mtime to avoid deleting this cached file
-        # soon. See ktp_controller.files.cleanup_old_exam_files()'
+        # soon. See ktp_controller.agent.files.cleanup_old_exam_files()'
         os.utime(filepath)
 
 
