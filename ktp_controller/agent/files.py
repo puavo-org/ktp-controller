@@ -377,6 +377,98 @@ def cleanup_old_answers_files(
         raise ExceptionGroup("failed to cleanup some old answers files", exceptions)
 
 
+def cleanup_every_other_archived_nonfinal_answers_file(
+    *,
+    deleted_paths: set[str] | None = None,
+    logger: logging.Logger | None = None,
+) -> int:
+    """Within each exam package's answers-files directory, delete the
+    older file of every consecutive pair of archived (i.e. already
+    uploaded) non-final answers files, sorted chronologically. An
+    unpaired trailing (most recent) file is left untouched.
+
+    This thins out answers file history faster than age-based cleanup
+    alone, for use under disk space pressure, while still weighting
+    retention towards more recent answers.
+
+    Deletions are carried out as best-effort: the procedure tries to
+    delete all files matching the criteria and raises an exception
+    group afterwards. I.e. failure to delete one file does not prevent
+    deletion of other files.
+
+    If deleted_paths is given, all deleted answers file paths are
+    added to it.
+
+    Return the number of deleted answers files.
+
+    """
+    basedirpath = pathlib.Path(ANSWERS_FILE_DIR).expanduser()
+    prefix = "answers-file_"
+    suffix = ".meb"
+
+    if not basedirpath.exists():
+        return 0
+
+    delete_count = 0
+    exceptions: list[Exception] = []
+
+    for exam_package_dirpath in sorted(p for p in basedirpath.iterdir() if p.is_dir()):
+        candidates: list[tuple[datetime.datetime, pathlib.Path]] = []
+
+        for filepath in exam_package_dirpath.glob(f"{prefix}*{suffix}"):
+            filename = filepath.name
+
+            if filename.endswith(f"_final{suffix}"):
+                continue
+
+            if not filepath.with_name(f"{filepath.name}.archived").exists():
+                continue
+
+            timestamp_str = filename[len(prefix) : -len(suffix)]
+            try:
+                timestamp = datetime.datetime.fromisoformat(timestamp_str)
+            except ValueError:
+                if logger is not None:
+                    logger.warning(
+                        "Ignoring invalid answers file '%s': invalid timestamp: %r",
+                        filepath,
+                        timestamp_str,
+                    )
+                continue
+
+            candidates.append((timestamp, filepath))
+
+        candidates.sort(key=lambda item: item[0])
+
+        for i in range(len(candidates) // 2):
+            _timestamp, filepath = candidates[2 * i]
+
+            try:
+                filepath.unlink()
+            except Exception as e:
+                exceptions.append(e)
+                continue
+
+            delete_count += 1
+
+            if deleted_paths is not None:
+                deleted_paths.add(str(filepath))
+
+            sentinel_filepath = pathlib.Path(f"{filepath}.archived")
+            if sentinel_filepath.exists():
+                try:
+                    sentinel_filepath.unlink()
+                except Exception as e:
+                    exceptions.append(e)
+
+    if exceptions:
+        raise ExceptionGroup(
+            "failed to cleanup some archived non-final answers files", exceptions
+        )
+
+    return delete_count
+
+
 def _get_archived_dirpath(
     archive_filepath: str | pathlib.Path,
 ) -> tuple[datetime.datetime, pathlib.Path]:
