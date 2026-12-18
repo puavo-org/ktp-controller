@@ -3,14 +3,16 @@ import pathlib
 
 import pytest
 
+import ktp_controller.agent.files
 import ktp_controller.agent.tasks.answers_upload as answers_upload
-import ktp_controller.files
 
 
 @pytest.mark.anyio
 async def test_uploads_latest_pending_answers_file_and_stops(mocker, testdir):
     answers_file_dir_path = os.path.join(testdir, "answers-files")
-    mocker.patch.object(ktp_controller.files, "ANSWERS_FILE_DIR", answers_file_dir_path)
+    mocker.patch.object(
+        ktp_controller.agent.files, "ANSWERS_FILE_DIR", answers_file_dir_path
+    )
 
     exam_package_dir_path = os.path.join(answers_file_dir_path, "exam-package")
     os.makedirs(exam_package_dir_path)
@@ -33,7 +35,9 @@ async def test_uploads_latest_pending_answers_file_and_stops(mocker, testdir):
 @pytest.mark.anyio
 async def test_tries_next_file_when_upload_is_skipped(mocker, testdir):
     answers_file_dir_path = os.path.join(testdir, "answers-files")
-    mocker.patch.object(ktp_controller.files, "ANSWERS_FILE_DIR", answers_file_dir_path)
+    mocker.patch.object(
+        ktp_controller.agent.files, "ANSWERS_FILE_DIR", answers_file_dir_path
+    )
 
     exam_package_dir_path = os.path.join(answers_file_dir_path, "exam-package")
     os.makedirs(exam_package_dir_path)

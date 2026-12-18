@@ -4,9 +4,9 @@ import os.path
 import httpx2
 import pytest
 
+import ktp_controller.agent.files
 import ktp_controller.agent.tasks.base as task_base
 import ktp_controller.agent.tasks.refresh_exams as refresh_exams
-import ktp_controller.files
 
 # CoalescingQueue
 
@@ -86,7 +86,9 @@ async def test_refresh_exams_downloads_missing_exam_file_and_saves_info(
     mocker, testdir
 ):
     mocker.patch.object(
-        ktp_controller.files, "_EXAM_FILE_DIR", os.path.join(testdir, "exam-files")
+        ktp_controller.agent.files,
+        "_EXAM_FILE_DIR",
+        os.path.join(testdir, "exam-files"),
     )
     scheduled_exam = {
         "file_name": "exam.mex",
