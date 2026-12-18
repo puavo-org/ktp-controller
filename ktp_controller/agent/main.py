@@ -929,6 +929,10 @@ class Agent:
                 current_exam_package
             )
 
+        self.__cleanup_rotated_logs_if_students_dropped_to_zero(
+            state=state, last_status_report=last_status_report
+        )
+
         transition = state_transitions[state]
 
         if trigger not in transition["valid_triggers"]:
