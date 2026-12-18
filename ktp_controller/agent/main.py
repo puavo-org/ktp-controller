@@ -24,6 +24,7 @@ import ktp_controller.abitti2.schemas
 import ktp_controller.abitti2.utils
 import ktp_controller.agent.answers
 import ktp_controller.agent.exam_package
+import ktp_controller.agent.files
 import ktp_controller.agent.state
 import ktp_controller.agent.stats
 import ktp_controller.agent.tasks.answers_upload
@@ -35,7 +36,6 @@ import ktp_controller.agent.tasks.status_report
 import ktp_controller.agent.tasks.student_access_code
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
-import ktp_controller.files
 import ktp_controller.messages
 import ktp_controller.os
 import ktp_controller.pydantic
@@ -1385,7 +1385,7 @@ class Agent:
             _LOGGER.exception(errors[-1])
             ktp_controller_stats = None
 
-        cached_files = ktp_controller.files.get_cached_files()
+        cached_files = ktp_controller.agent.files.get_cached_files()
 
         try:
             is_idle = await self.is_idle()
@@ -1705,7 +1705,7 @@ class Agent:
             else None
         )
 
-        cached_files = ktp_controller.files.get_cached_files()
+        cached_files = ktp_controller.agent.files.get_cached_files()
 
         return _compute_is_idle(
             utcnow=ktp_controller.utils.utcnow(),
@@ -1720,7 +1720,7 @@ class Agent:
 
 def _run(args: argparse.Namespace) -> int:
     try:
-        ktp_controller.files.migrate_legacy_data_dirs()
+        ktp_controller.agent.files.migrate_legacy_data_dirs()
     except Exception:
         _LOGGER.exception(
             "failed to migrate legacy data directories, which is really strange, but it's not fatal"
@@ -1730,7 +1730,7 @@ def _run(args: argparse.Namespace) -> int:
 
     if ktp_controller.utils.is_puavo_os():
         try:
-            ktp_controller.files.create_user_friendly_data_dir()
+            ktp_controller.agent.files.create_user_friendly_data_dir()
         except Exception:
             _LOGGER.exception(
                 "failed to create user-friendly data directory, which is really strange, but it's not fatal"

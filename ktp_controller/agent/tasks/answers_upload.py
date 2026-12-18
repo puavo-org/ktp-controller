@@ -3,8 +3,8 @@ import pathlib
 
 # Internal imports
 import ktp_controller.agent.answers
+import ktp_controller.agent.files
 import ktp_controller.agent.tasks.base as base
-import ktp_controller.files
 
 __all__ = [
     "AnswersUploadTask",
@@ -12,7 +12,7 @@ __all__ = [
 
 
 async def _upload_one_pending_answers_file() -> None:
-    answers_file_dir_path = pathlib.Path(ktp_controller.files.ANSWERS_FILE_DIR)
+    answers_file_dir_path = pathlib.Path(ktp_controller.agent.files.ANSWERS_FILE_DIR)
 
     # Latest answers file first, hence reverse=True. Filenames
     # contain naturally sorting ISO timestamps.

@@ -2,9 +2,10 @@
 import functools
 import logging
 
+import ktp_controller.agent.files
+
 # Internal imports
 import ktp_controller.agent.tasks.base as base
-import ktp_controller.files
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,6 +23,6 @@ class FileCleanupTask:
         await base.periodic(
             "file cleanup",
             self.__interval_sec,
-            functools.partial(ktp_controller.files.cleanup_files, logger=_LOGGER),
+            functools.partial(ktp_controller.agent.files.cleanup_files, logger=_LOGGER),
             on_error_message="file cleanup failed",
         )

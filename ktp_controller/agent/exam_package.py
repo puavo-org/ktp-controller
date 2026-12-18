@@ -5,10 +5,11 @@ import os.path
 import typing
 import zipfile
 
+import ktp_controller.agent.files
+
 # Internal imports
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
-import ktp_controller.files
 import ktp_controller.utils
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,18 +40,18 @@ class ExamPackageUsageError(ExamPackageError):
 def create_dummy_exam_package_file() -> None:
     """Create the dummy exam package file that Abitti2 uses for reset."""
     ktp_controller.examomatic.client.download_dummy_exam_file(
-        ktp_controller.files.DUMMY_EXAM_FILE_FILEPATH
+        ktp_controller.agent.files.DUMMY_EXAM_FILE_FILEPATH
     )
 
     with (
         ktp_controller.utils.open_atomic_write(
-            ktp_controller.files.DUMMY_EXAM_PACKAGE_FILEPATH
+            ktp_controller.agent.files.DUMMY_EXAM_PACKAGE_FILEPATH
         ) as exam_package_file,
         zipfile.ZipFile(exam_package_file, "w") as exam_package_file_zip,
     ):
         exam_package_file_zip.write(
-            ktp_controller.files.DUMMY_EXAM_FILE_FILEPATH,
-            os.path.basename(ktp_controller.files.DUMMY_EXAM_FILE_FILEPATH),
+            ktp_controller.agent.files.DUMMY_EXAM_FILE_FILEPATH,
+            os.path.basename(ktp_controller.agent.files.DUMMY_EXAM_FILE_FILEPATH),
         )
 
 
@@ -86,8 +87,8 @@ async def create_exam_package_file(
         exam_file_infos[exam_file_sha256] = exam_file_info
 
     decrypt_codes: set[str] = set()
-    exam_package_filepath = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+    exam_package_filepath = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_PACKAGE,
         api_scheduled_exam_package["external_id"],
         hashlib.sha256("".join(sorted(exam_file_infos)).encode("ascii")).hexdigest(),
     )
@@ -100,8 +101,8 @@ async def create_exam_package_file(
     ):
         for exam_file_info in exam_file_infos.values():
             exam_package_file_zip.write(
-                ktp_controller.files.get_local_filepath(
-                    ktp_controller.files.LocalFilepathType.EXAM_FILE,
+                ktp_controller.agent.files.get_local_filepath(
+                    ktp_controller.agent.files.LocalFilepathType.EXAM_FILE,
                     exam_file_info["external_id"],
                     exam_file_info["sha256"],
                 ),

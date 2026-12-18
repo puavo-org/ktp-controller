@@ -6,8 +6,8 @@ import time
 
 # Internal imports
 import ktp_controller.abitti2.client
+import ktp_controller.agent.files
 import ktp_controller.examomatic.client
-import ktp_controller.files
 import ktp_controller.utils
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,8 +74,8 @@ async def download_answers_file(
 
     if is_final:
         existing_final_answers_file_paths = sorted(
-            ktp_controller.files.glob_local_filepath(
-                ktp_controller.files.LocalFilepathType.ANSWERS_FILE,
+            ktp_controller.agent.files.glob_local_filepath(
+                ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
                 exam_package_external_id,
                 "*_final",
             )
@@ -98,8 +98,8 @@ async def download_answers_file(
                 final_answers_file_path
             )
 
-    answers_file_path = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.ANSWERS_FILE,
+    answers_file_path = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
         exam_package_external_id,
         suffix,
     )
@@ -209,8 +209,8 @@ async def upload_answers_file(
         # If we successfully uploaded the final answers file, there's
         # no need to upload any intermediate answers. Mark the whole
         # answers directory as archived, including all answers files.
-        for fp in ktp_controller.files.glob_local_filepath(
-            ktp_controller.files.LocalFilepathType.ANSWERS_FILE,
+        for fp in ktp_controller.agent.files.glob_local_filepath(
+            ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
             exam_package_external_id,
             "*",
         ):
@@ -227,8 +227,9 @@ async def upload_answers_file(
                 "Failed to mark answers directory %r archived: %s", dirpath, exception
             )
 
-    exam_package_dirpath = ktp_controller.files.get_local_dirpath(
-        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE, exam_package_external_id
+    exam_package_dirpath = ktp_controller.agent.files.get_local_dirpath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_PACKAGE,
+        exam_package_external_id,
     )
 
     try:
