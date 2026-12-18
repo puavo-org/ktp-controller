@@ -207,6 +207,7 @@ class Agent:
         self.__last_received_students: list[dict[str, typing.Any]] | None = None
         self.__last_received_answer_count: int | None = None
         self.__last_cold_reset_time: datetime.datetime | None = None
+        self.__was_no_active_students = False
 
         self.__prev_connection_durations: collections.defaultdict[
             Component, list[float]
@@ -557,6 +558,41 @@ class Agent:
             _LOGGER.info(
                 "Started periodic (approx. once per %d seconds) non-final answers download task.",
                 self.__approx_answers_download_interval_sec,
+            )
+
+    def __cleanup_rotated_logs_if_students_dropped_to_zero(
+        self, *, state: str, last_status_report: dict[str, typing.Any]
+    ) -> None:
+        no_active_students = ktp_controller.abitti2.utils.no_active_students(
+            last_status_report
+        )
+        should_cleanup = _should_cleanup_rotated_logs(
+            state=state,
+            no_active_students=no_active_students,
+            was_no_active_students=self.__was_no_active_students,
+        )
+        self.__was_no_active_students = no_active_students
+
+        if not should_cleanup:
+            return
+
+        deleted_log_filepaths: set[str] = set()
+        _LOGGER.info(
+            "Student count dropped to zero while exam package is %r, "
+            "deleting rotated Naksu2 log files...",
+            state,
+        )
+        try:
+            ktp_controller.abitti2.naksu2.cleanup_rotated_logs(
+                deleted_log_filepaths=deleted_log_filepaths
+            )
+        except Exception as e:
+            _LOGGER.error(
+                "Failed to delete some of the rotated Naksu2 log files: %s", e
+            )
+        else:
+            _LOGGER.info(
+                "Deleted %d rotated Naksu2 log files.", len(deleted_log_filepaths)
             )
 
     async def __stop_nonfinal_answers_download_task(
