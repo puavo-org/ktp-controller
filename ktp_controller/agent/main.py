@@ -24,10 +24,12 @@ import ktp_controller.abitti2.schemas
 import ktp_controller.abitti2.utils
 import ktp_controller.agent.answers
 import ktp_controller.agent.exam_package
+import ktp_controller.agent.files
 import ktp_controller.agent.state
 import ktp_controller.agent.stats
 import ktp_controller.agent.tasks.answers_upload
 import ktp_controller.agent.tasks.base
+import ktp_controller.agent.tasks.disk_space_monitor
 import ktp_controller.agent.tasks.file_cleanup
 import ktp_controller.agent.tasks.old_exam_info_cleanup
 import ktp_controller.agent.tasks.refresh_exams
@@ -35,7 +37,6 @@ import ktp_controller.agent.tasks.status_report
 import ktp_controller.agent.tasks.student_access_code
 import ktp_controller.api.client
 import ktp_controller.examomatic.client
-import ktp_controller.files
 import ktp_controller.messages
 import ktp_controller.os
 import ktp_controller.pydantic
@@ -125,6 +126,20 @@ def _compute_is_idle(
     )
 
 
+def _should_cleanup_rotated_logs(
+    *, state: str, no_active_students: bool, was_no_active_students: bool
+) -> bool:
+    return (
+        state in ("running", "stopping")
+        and no_active_students
+        and not was_no_active_students
+    )
+
+
+def _should_download_answers(*, is_final: bool, no_active_students: bool) -> bool:
+    return is_final or not no_active_students
+
+
 class Agent:
     def __init__(
         self,
@@ -160,6 +175,11 @@ class Agent:
                 interval_sec=3600, older_than_days=14
             )
         )
+        self.__disk_space_monitor_task = (
+            ktp_controller.agent.tasks.disk_space_monitor.DiskSpaceMonitorTask(
+                interval_sec=SETTINGS.disk_space_monitor_interval_sec
+            )
+        )
         self.__work_on_current_exam_package_lock = asyncio.Lock()
         self.__status_report_task = ktp_controller.agent.tasks.status_report.StatusReportTask(
             min_examomatic_interval_sec=approx_examomatic_min_status_report_interval_sec,
@@ -191,6 +211,7 @@ class Agent:
         self.__last_received_students: list[dict[str, typing.Any]] | None = None
         self.__last_received_answer_count: int | None = None
         self.__last_cold_reset_time: datetime.datetime | None = None
+        self.__was_no_active_students = False
 
         self.__prev_connection_durations: collections.defaultdict[
             Component, list[float]
@@ -543,6 +564,41 @@ class Agent:
                 self.__approx_answers_download_interval_sec,
             )
 
+    def __cleanup_rotated_logs_if_students_dropped_to_zero(
+        self, *, state: str, last_status_report: dict[str, typing.Any]
+    ) -> None:
+        no_active_students = ktp_controller.abitti2.utils.no_active_students(
+            last_status_report
+        )
+        should_cleanup = _should_cleanup_rotated_logs(
+            state=state,
+            no_active_students=no_active_students,
+            was_no_active_students=self.__was_no_active_students,
+        )
+        self.__was_no_active_students = no_active_students
+
+        if not should_cleanup:
+            return
+
+        deleted_log_filepaths: set[str] = set()
+        _LOGGER.info(
+            "Student count dropped to zero while exam package is %r, "
+            "deleting rotated Naksu2 log files...",
+            state,
+        )
+        try:
+            ktp_controller.abitti2.naksu2.cleanup_rotated_logs(
+                deleted_log_filepaths=deleted_log_filepaths
+            )
+        except Exception as e:
+            _LOGGER.error(
+                "Failed to delete some of the rotated Naksu2 log files: %s", e
+            )
+        else:
+            _LOGGER.info(
+                "Deleted %d rotated Naksu2 log files.", len(deleted_log_filepaths)
+            )
+
     async def __stop_nonfinal_answers_download_task(
         self, current_exam_package: dict[str, typing.Any]
     ) -> None:
@@ -698,6 +754,16 @@ class Agent:
                 "I don't know yet if there are answers to download, "
                 "but I won't take the risk of trying to download them from Abitti2, "
                 "because Abitti2 can block indefinitely if there are no answers."
+            )
+            return
+        if not _should_download_answers(
+            is_final=bool(is_final),
+            no_active_students=ktp_controller.abitti2.utils.no_active_students(
+                last_status_report
+            ),
+        ):
+            _LOGGER.info(
+                "No students currently in any exam; skipping non-final answers download."
             )
             return
         if last_status_report["abitti2"]["answer_count"] > 0:
@@ -876,6 +942,10 @@ class Agent:
             self.__ensure_nonfinal_answers_download_task_is_running(
                 current_exam_package
             )
+
+        self.__cleanup_rotated_logs_if_students_dropped_to_zero(
+            state=state, last_status_report=last_status_report
+        )
 
         transition = state_transitions[state]
 
@@ -1385,7 +1455,7 @@ class Agent:
             _LOGGER.exception(errors[-1])
             ktp_controller_stats = None
 
-        cached_files = ktp_controller.files.get_cached_files()
+        cached_files = ktp_controller.agent.files.get_cached_files()
 
         try:
             is_idle = await self.is_idle()
@@ -1644,6 +1714,7 @@ class Agent:
                 tg.create_task(self.__answers_upload_task.run_ticker())
                 tg.create_task(self.__file_cleanup_task.run_ticker())
                 tg.create_task(self.__old_exam_info_cleanup_task.run_ticker())
+                tg.create_task(self.__disk_space_monitor_task.run_ticker())
                 tg.create_task(self.__status_report_task.run_consumer())
 
                 # Keep the main task alive while workers run
@@ -1705,7 +1776,7 @@ class Agent:
             else None
         )
 
-        cached_files = ktp_controller.files.get_cached_files()
+        cached_files = ktp_controller.agent.files.get_cached_files()
 
         return _compute_is_idle(
             utcnow=ktp_controller.utils.utcnow(),
@@ -1720,7 +1791,7 @@ class Agent:
 
 def _run(args: argparse.Namespace) -> int:
     try:
-        ktp_controller.files.migrate_legacy_data_dirs()
+        ktp_controller.agent.files.migrate_legacy_data_dirs()
     except Exception:
         _LOGGER.exception(
             "failed to migrate legacy data directories, which is really strange, but it's not fatal"
@@ -1730,7 +1801,7 @@ def _run(args: argparse.Namespace) -> int:
 
     if ktp_controller.utils.is_puavo_os():
         try:
-            ktp_controller.files.create_user_friendly_data_dir()
+            ktp_controller.agent.files.create_user_friendly_data_dir()
         except Exception:
             _LOGGER.exception(
                 "failed to create user-friendly data directory, which is really strange, but it's not fatal"

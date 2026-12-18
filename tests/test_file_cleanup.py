@@ -2,7 +2,7 @@ import datetime
 import os.path
 import pathlib
 
-import ktp_controller.files
+import ktp_controller.agent.files
 import ktp_controller.utils
 
 _EXAM_PACKAGE_EXTERNAL_IDS = [
@@ -37,7 +37,7 @@ def test_cleanup_old_answers_files(testdir):
     )
 
     # Monkey-patch for testing purposes.
-    ktp_controller.files.ANSWERS_FILE_DIR = os.path.join(basedir, "answers-files")
+    ktp_controller.agent.files.ANSWERS_FILE_DIR = os.path.join(basedir, "answers-files")
 
     # One exam package per week, most recent first.
     exam_package_external_ids = _EXAM_PACKAGE_EXTERNAL_IDS
@@ -46,8 +46,8 @@ def test_cleanup_old_answers_files(testdir):
         dt = ktp_controller.utils.utcnow() - datetime.timedelta(weeks=weeks_ago)
         is_final = bool(weeks_ago % 2)
         suffix = ktp_controller.utils.strfdt(dt) + ("_final" if is_final else "")
-        answers_file_path = ktp_controller.files.get_local_filepath(
-            ktp_controller.files.LocalFilepathType.ANSWERS_FILE,
+        answers_file_path = ktp_controller.agent.files.get_local_filepath(
+            ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
             exam_package_external_id,
             suffix,
         )
@@ -61,7 +61,7 @@ def test_cleanup_old_answers_files(testdir):
         pathlib.Path(p).parent.name for p in answers_file_paths_BEFORE_cleanup
     } == set(exam_package_external_ids)
 
-    ktp_controller.files.cleanup_old_answers_files()
+    ktp_controller.agent.files.cleanup_old_answers_files()
 
     answers_file_paths_AFTER_cleanup = _find_all_filepaths(basedir)
 
@@ -72,6 +72,89 @@ def test_cleanup_old_answers_files(testdir):
     } == set(exam_package_external_ids[:2])
 
 
+def test_cleanup_every_other_archived_nonfinal_answers_file(testdir):
+    basedir = os.path.join(
+        testdir,
+        f"test_cleanup_every_other_archived_nonfinal_answers_file_{ktp_controller.utils.utcnow_str()}.d",
+    )
+
+    # Monkey-patch for testing purposes.
+    ktp_controller.agent.files.ANSWERS_FILE_DIR = os.path.join(basedir, "answers-files")
+
+    exam_package_external_id_1, exam_package_external_id_2 = _EXAM_PACKAGE_EXTERNAL_IDS[
+        :2
+    ]
+
+    def _touch_answers_file(exam_package_external_id, weeks_ago, *, is_final, archived):
+        dt = ktp_controller.utils.utcnow() - datetime.timedelta(weeks=weeks_ago)
+        suffix = ktp_controller.utils.strfdt(dt) + ("_final" if is_final else "")
+        answers_file_path = ktp_controller.agent.files.get_local_filepath(
+            ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
+            exam_package_external_id,
+            suffix,
+        )
+        pathlib.Path(answers_file_path).touch()
+        if archived:
+            pathlib.Path(f"{answers_file_path}.archived").touch()
+        return answers_file_path
+
+    # Exam package 1: 5 archived, non-final answers files (oldest to
+    # most recent: weeks_ago 4, 3, 2, 1, 0), plus one archived final
+    # file and one fresh (non-archived) non-final file, neither of
+    # which should ever be touched.
+    nonfinal_archived_paths = [
+        _touch_answers_file(
+            exam_package_external_id_1, weeks_ago, is_final=False, archived=True
+        )
+        for weeks_ago in (4, 3, 2, 1, 0)
+    ]
+    final_path = _touch_answers_file(
+        exam_package_external_id_1, 10, is_final=True, archived=True
+    )
+    fresh_nonarchived_path = _touch_answers_file(
+        exam_package_external_id_1, 0.5, is_final=False, archived=False
+    )
+
+    # Exam package 2: 2 archived, non-final answers files, to verify
+    # pairing happens independently per exam package directory.
+    exam_package_2_paths = [
+        _touch_answers_file(
+            exam_package_external_id_2, weeks_ago, is_final=False, archived=True
+        )
+        for weeks_ago in (1, 0)
+    ]
+
+    deleted_paths: set[str] = set()
+    ktp_controller.agent.files.cleanup_every_other_archived_nonfinal_answers_file(
+        deleted_paths=deleted_paths
+    )
+
+    # Exam package 1: oldest of each of the two pairs (weeks_ago 4 and
+    # 2) is deleted, the newer of each pair (weeks_ago 3 and 1) and the
+    # unpaired most recent file (weeks_ago 0) survive.
+    assert deleted_paths == {
+        nonfinal_archived_paths[0],  # weeks_ago 4
+        nonfinal_archived_paths[2],  # weeks_ago 2
+        exam_package_2_paths[0],  # weeks_ago 1
+    }
+
+    surviving_paths = set(_find_all_filepaths(basedir))
+
+    for deleted_path in deleted_paths:
+        assert deleted_path not in surviving_paths
+        assert f"{deleted_path}.archived" not in surviving_paths
+
+    for untouched_path in (
+        nonfinal_archived_paths[1],  # weeks_ago 3
+        nonfinal_archived_paths[3],  # weeks_ago 1
+        nonfinal_archived_paths[4],  # weeks_ago 0, unpaired
+        final_path,
+        fresh_nonarchived_path,
+        exam_package_2_paths[1],  # weeks_ago 0, unpaired
+    ):
+        assert untouched_path in surviving_paths
+
+
 def test_cleanup_old_archived_exam_package_dirs(testdir):
     basedir = os.path.join(
         testdir,
@@ -79,7 +162,9 @@ def test_cleanup_old_archived_exam_package_dirs(testdir):
     )
 
     # Monkey-patch for testing purposes.
-    ktp_controller.files._EXAM_PACKAGE_DIR = os.path.join(basedir, "exam-packages")
+    ktp_controller.agent.files._EXAM_PACKAGE_DIR = os.path.join(
+        basedir, "exam-packages"
+    )
 
     # One exam package per day, most recent first.
     exam_package_external_ids = _EXAM_PACKAGE_EXTERNAL_IDS
@@ -89,8 +174,8 @@ def test_cleanup_old_archived_exam_package_dirs(testdir):
         is_archived = (
             days_ago < 6
         )  # The oldest is not archived, expect it to not get deleted.
-        exam_package_dirpath = ktp_controller.files.get_local_dirpath(
-            ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+        exam_package_dirpath = ktp_controller.agent.files.get_local_dirpath(
+            ktp_controller.agent.files.LocalFilepathType.EXAM_PACKAGE,
             exam_package_external_id,
         )
         if is_archived:
@@ -112,8 +197,8 @@ def test_cleanup_old_archived_exam_package_dirs(testdir):
     )
 
     deleted_exam_package_dirpaths = set()
-    ktp_controller.files.cleanup_archived_dirs(
-        basedirpath=ktp_controller.files._EXAM_PACKAGE_DIR,
+    ktp_controller.agent.files.cleanup_archived_dirs(
+        basedirpath=ktp_controller.agent.files._EXAM_PACKAGE_DIR,
         deleted_paths=deleted_exam_package_dirpaths,
     )
     deleted_exam_package_external_ids = {
@@ -157,7 +242,7 @@ def test_find_archived_dirs_ignores_sentinel_removed_after_glob(testdir, monkeyp
     # between glob()'s directory listing and the subsequent open()
     # call, by making _get_archived_dirpath raise as if the file was
     # already gone.
-    real_get_archived_dirpath = ktp_controller.files._get_archived_dirpath
+    real_get_archived_dirpath = ktp_controller.agent.files._get_archived_dirpath
 
     def _get_archived_dirpath_simulating_race(archive_filepath):
         if pathlib.Path(archive_filepath) == sentinel_filepath:
@@ -165,14 +250,14 @@ def test_find_archived_dirs_ignores_sentinel_removed_after_glob(testdir, monkeyp
         return real_get_archived_dirpath(archive_filepath)
 
     monkeypatch.setattr(
-        ktp_controller.files,
+        ktp_controller.agent.files,
         "_get_archived_dirpath",
         _get_archived_dirpath_simulating_race,
     )
 
     exceptions: list[Exception] = []
     archived_dirs = list(
-        ktp_controller.files.find_archived_dirs(
+        ktp_controller.agent.files.find_archived_dirs(
             basedirpath=basedir,
             exceptions=exceptions,
         )
@@ -191,17 +276,17 @@ def test_delete_exam_files_removes_fresh_and_archived_files_alike(testdir):
     )
 
     # Monkey-patch for testing purposes.
-    ktp_controller.files._EXAM_FILE_DIR = os.path.join(basedir, "exam-files")
+    ktp_controller.agent.files._EXAM_FILE_DIR = os.path.join(basedir, "exam-files")
 
-    fresh_exam_file_path = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_FILE,
+    fresh_exam_file_path = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_FILE,
         _EXAM_PACKAGE_EXTERNAL_IDS[0],
         "fresh",
     )
     pathlib.Path(fresh_exam_file_path).write_bytes(b"fresh")
 
-    archived_exam_file_path = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_FILE,
+    archived_exam_file_path = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_FILE,
         _EXAM_PACKAGE_EXTERNAL_IDS[1],
         "archived",
     )
@@ -215,7 +300,9 @@ def test_delete_exam_files_removes_fresh_and_archived_files_alike(testdir):
     assert len(_find_all_filepaths(basedir)) == 3  # fresh + archived + sentinel
 
     deleted_paths = set()
-    delete_count = ktp_controller.files.delete_exam_files(deleted_paths=deleted_paths)
+    delete_count = ktp_controller.agent.files.delete_exam_files(
+        deleted_paths=deleted_paths
+    )
 
     assert delete_count == 3
     assert {os.path.basename(p) for p in deleted_paths} == {
@@ -233,17 +320,19 @@ def test_delete_exam_package_files_removes_fresh_and_archived_files_alike(testdi
     )
 
     # Monkey-patch for testing purposes.
-    ktp_controller.files._EXAM_PACKAGE_DIR = os.path.join(basedir, "exam-packages")
+    ktp_controller.agent.files._EXAM_PACKAGE_DIR = os.path.join(
+        basedir, "exam-packages"
+    )
 
-    fresh_exam_package_path = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+    fresh_exam_package_path = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_PACKAGE,
         _EXAM_PACKAGE_EXTERNAL_IDS[0],
         "fresh",
     )
     pathlib.Path(fresh_exam_package_path).write_bytes(b"fresh")
 
-    archived_exam_package_path = ktp_controller.files.get_local_filepath(
-        ktp_controller.files.LocalFilepathType.EXAM_PACKAGE,
+    archived_exam_package_path = ktp_controller.agent.files.get_local_filepath(
+        ktp_controller.agent.files.LocalFilepathType.EXAM_PACKAGE,
         _EXAM_PACKAGE_EXTERNAL_IDS[1],
         "archived",
     )
@@ -259,7 +348,7 @@ def test_delete_exam_package_files_removes_fresh_and_archived_files_alike(testdi
     assert len(_find_all_filepaths(basedir)) == 3  # fresh + archived + dir sentinel
 
     deleted_paths = set()
-    delete_count = ktp_controller.files.delete_exam_package_files(
+    delete_count = ktp_controller.agent.files.delete_exam_package_files(
         deleted_paths=deleted_paths
     )
 

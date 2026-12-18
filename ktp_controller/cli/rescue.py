@@ -11,10 +11,10 @@ import sqlalchemy.orm
 # Internal imports
 import ktp_controller.abitti2.client
 import ktp_controller.agent.answers
+import ktp_controller.agent.files
 import ktp_controller.api.exam.routes
 import ktp_controller.api.models
 import ktp_controller.examomatic.client
-import ktp_controller.files
 from ktp_controller import SETTINGS
 
 _LOGGER = logging.getLogger(__name__)
@@ -206,7 +206,7 @@ async def run() -> None:
 
     _LOGGER.warning("Clean up files...")
     try:
-        await ktp_controller.files.cleanup_files()
+        await ktp_controller.agent.files.cleanup_files()
     except Exception as cleanup_error:
         had_critical_errors = True
         _LOGGER.critical("Failed to clean up files: %s", cleanup_error)
@@ -233,7 +233,7 @@ async def run() -> None:
 
     _LOGGER.warning("Wiping all cached exam files...")
     try:
-        deleted_exam_file_count = ktp_controller.files.delete_exam_files()
+        deleted_exam_file_count = ktp_controller.agent.files.delete_exam_files()
     except Exception as wipe_error:
         had_critical_errors = True
         _LOGGER.critical("Failed to wipe cached exam files: %s", wipe_error)
@@ -243,7 +243,7 @@ async def run() -> None:
     _LOGGER.warning("Wiping all cached exam package files...")
     try:
         deleted_exam_package_file_count = (
-            ktp_controller.files.delete_exam_package_files()
+            ktp_controller.agent.files.delete_exam_package_files()
         )
     except Exception as wipe_error:
         had_critical_errors = True

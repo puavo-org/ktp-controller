@@ -59,11 +59,11 @@ def patched_rescue(mocker, recorder):
     )
     mocker.patch("ktp_controller.abitti2.client.reset", side_effect=recorder("reset"))
     mocker.patch(
-        "ktp_controller.files.delete_exam_files",
+        "ktp_controller.agent.files.delete_exam_files",
         side_effect=recorder("delete_exam_files"),
     )
     mocker.patch(
-        "ktp_controller.files.delete_exam_package_files",
+        "ktp_controller.agent.files.delete_exam_package_files",
         side_effect=recorder("delete_exam_package_files"),
     )
     mocker.patch.object(

@@ -14,7 +14,7 @@ import ktp_controller.abitti2.naksu2
 
 # Internal imports
 import ktp_controller.abitti2.utils
-import ktp_controller.files
+import ktp_controller.agent.files
 import ktp_controller.httpx2
 import ktp_controller.utils
 
@@ -204,7 +204,7 @@ async def prepare_exam_package(
 async def reset() -> None:
     _LOGGER.info("Reseting Abitti2 with a dummy exam package...")
     await prepare_exam_package(
-        ktp_controller.files.DUMMY_EXAM_PACKAGE_FILEPATH, ["odotusaulakoe"]
+        ktp_controller.agent.files.DUMMY_EXAM_PACKAGE_FILEPATH, ["odotusaulakoe"]
     )
     await start_decrypted_exams()
     _LOGGER.info("Abitti2 was reset.")

@@ -120,3 +120,52 @@ def test_idle_when_next_lock_time_is_more_than_8h_away():
         )
         is True
     )
+
+
+def _should_cleanup(**overrides):
+    kwargs = {
+        "state": "running",
+        "no_active_students": True,
+        "was_no_active_students": False,
+    }
+    kwargs.update(overrides)
+    return agent_main._should_cleanup_rotated_logs(**kwargs)
+
+
+def test_should_cleanup_on_zero_edge_while_running():
+    assert _should_cleanup(state="running") is True
+
+
+def test_should_cleanup_on_zero_edge_while_stopping():
+    assert _should_cleanup(state="stopping") is True
+
+
+def test_should_not_cleanup_when_already_was_no_active_students():
+    assert _should_cleanup(was_no_active_students=True) is False
+
+
+def test_should_not_cleanup_when_students_are_still_active():
+    assert _should_cleanup(no_active_students=False) is False
+
+
+def test_should_not_cleanup_in_other_states():
+    for state in (None, "ready", "stopped", "archived"):
+        assert _should_cleanup(state=state) is False
+
+
+def test_should_download_final_answers_with_active_students():
+    assert agent_main._should_download_answers(is_final=True, no_active_students=False)
+
+
+def test_should_download_final_answers_without_active_students():
+    assert agent_main._should_download_answers(is_final=True, no_active_students=True)
+
+
+def test_should_download_nonfinal_answers_with_active_students():
+    assert agent_main._should_download_answers(is_final=False, no_active_students=False)
+
+
+def test_should_not_download_nonfinal_answers_without_active_students():
+    assert not agent_main._should_download_answers(
+        is_final=False, no_active_students=True
+    )
