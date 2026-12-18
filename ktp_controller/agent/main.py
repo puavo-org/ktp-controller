@@ -136,6 +136,10 @@ def _should_cleanup_rotated_logs(
     )
 
 
+def _should_download_answers(*, is_final: bool, no_active_students: bool) -> bool:
+    return is_final or not no_active_students
+
+
 class Agent:
     def __init__(
         self,

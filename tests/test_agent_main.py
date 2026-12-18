@@ -151,3 +151,21 @@ def test_should_not_cleanup_when_students_are_still_active():
 def test_should_not_cleanup_in_other_states():
     for state in (None, "ready", "stopped", "archived"):
         assert _should_cleanup(state=state) is False
+
+
+def test_should_download_final_answers_with_active_students():
+    assert agent_main._should_download_answers(is_final=True, no_active_students=False)
+
+
+def test_should_download_final_answers_without_active_students():
+    assert agent_main._should_download_answers(is_final=True, no_active_students=True)
+
+
+def test_should_download_nonfinal_answers_with_active_students():
+    assert agent_main._should_download_answers(is_final=False, no_active_students=False)
+
+
+def test_should_not_download_nonfinal_answers_without_active_students():
+    assert not agent_main._should_download_answers(
+        is_final=False, no_active_students=True
+    )
