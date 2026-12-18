@@ -72,6 +72,89 @@ def test_cleanup_old_answers_files(testdir):
     } == set(exam_package_external_ids[:2])
 
 
+def test_cleanup_every_other_archived_nonfinal_answers_file(testdir):
+    basedir = os.path.join(
+        testdir,
+        f"test_cleanup_every_other_archived_nonfinal_answers_file_{ktp_controller.utils.utcnow_str()}.d",
+    )
+
+    # Monkey-patch for testing purposes.
+    ktp_controller.agent.files.ANSWERS_FILE_DIR = os.path.join(basedir, "answers-files")
+
+    exam_package_external_id_1, exam_package_external_id_2 = _EXAM_PACKAGE_EXTERNAL_IDS[
+        :2
+    ]
+
+    def _touch_answers_file(exam_package_external_id, weeks_ago, *, is_final, archived):
+        dt = ktp_controller.utils.utcnow() - datetime.timedelta(weeks=weeks_ago)
+        suffix = ktp_controller.utils.strfdt(dt) + ("_final" if is_final else "")
+        answers_file_path = ktp_controller.agent.files.get_local_filepath(
+            ktp_controller.agent.files.LocalFilepathType.ANSWERS_FILE,
+            exam_package_external_id,
+            suffix,
+        )
+        pathlib.Path(answers_file_path).touch()
+        if archived:
+            pathlib.Path(f"{answers_file_path}.archived").touch()
+        return answers_file_path
+
+    # Exam package 1: 5 archived, non-final answers files (oldest to
+    # most recent: weeks_ago 4, 3, 2, 1, 0), plus one archived final
+    # file and one fresh (non-archived) non-final file, neither of
+    # which should ever be touched.
+    nonfinal_archived_paths = [
+        _touch_answers_file(
+            exam_package_external_id_1, weeks_ago, is_final=False, archived=True
+        )
+        for weeks_ago in (4, 3, 2, 1, 0)
+    ]
+    final_path = _touch_answers_file(
+        exam_package_external_id_1, 10, is_final=True, archived=True
+    )
+    fresh_nonarchived_path = _touch_answers_file(
+        exam_package_external_id_1, 0.5, is_final=False, archived=False
+    )
+
+    # Exam package 2: 2 archived, non-final answers files, to verify
+    # pairing happens independently per exam package directory.
+    exam_package_2_paths = [
+        _touch_answers_file(
+            exam_package_external_id_2, weeks_ago, is_final=False, archived=True
+        )
+        for weeks_ago in (1, 0)
+    ]
+
+    deleted_paths: set[str] = set()
+    ktp_controller.agent.files.cleanup_every_other_archived_nonfinal_answers_file(
+        deleted_paths=deleted_paths
+    )
+
+    # Exam package 1: oldest of each of the two pairs (weeks_ago 4 and
+    # 2) is deleted, the newer of each pair (weeks_ago 3 and 1) and the
+    # unpaired most recent file (weeks_ago 0) survive.
+    assert deleted_paths == {
+        nonfinal_archived_paths[0],  # weeks_ago 4
+        nonfinal_archived_paths[2],  # weeks_ago 2
+        exam_package_2_paths[0],  # weeks_ago 1
+    }
+
+    surviving_paths = set(_find_all_filepaths(basedir))
+
+    for deleted_path in deleted_paths:
+        assert deleted_path not in surviving_paths
+        assert f"{deleted_path}.archived" not in surviving_paths
+
+    for untouched_path in (
+        nonfinal_archived_paths[1],  # weeks_ago 3
+        nonfinal_archived_paths[3],  # weeks_ago 1
+        nonfinal_archived_paths[4],  # weeks_ago 0, unpaired
+        final_path,
+        fresh_nonarchived_path,
+        exam_package_2_paths[1],  # weeks_ago 0, unpaired
+    ):
+        assert untouched_path in surviving_paths
+
+
 def test_cleanup_old_archived_exam_package_dirs(testdir):
     basedir = os.path.join(
         testdir,
