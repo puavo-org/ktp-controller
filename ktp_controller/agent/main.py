@@ -126,6 +126,16 @@ def _compute_is_idle(
     )
 
 
+def _should_cleanup_rotated_logs(
+    *, state: str, no_active_students: bool, was_no_active_students: bool
+) -> bool:
+    return (
+        state in ("running", "stopping")
+        and no_active_students
+        and not was_no_active_students
+    )
+
+
 class Agent:
     def __init__(
         self,
