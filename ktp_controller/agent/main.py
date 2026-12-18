@@ -756,6 +756,16 @@ class Agent:
                 "because Abitti2 can block indefinitely if there are no answers."
             )
             return
+        if not _should_download_answers(
+            is_final=bool(is_final),
+            no_active_students=ktp_controller.abitti2.utils.no_active_students(
+                last_status_report
+            ),
+        ):
+            _LOGGER.info(
+                "No students currently in any exam; skipping non-final answers download."
+            )
+            return
         if last_status_report["abitti2"]["answer_count"] > 0:
             await ktp_controller.agent.answers.download_answers_file(
                 exam_package_external_id=current_exam_package["external_id"],
