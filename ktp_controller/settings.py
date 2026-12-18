@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     examomatic_min_status_report_interval_sec: NonNegativeInt = 30
     answer_transfer_interval_sec: PositiveInt = 300
     refresh_exams_interval_sec: PositiveInt = 180
+    disk_space_monitor_interval_sec: PositiveInt = 60
+    disk_space_emergency_free_bytes_threshold: PositiveInt = 1_073_741_824  # 1 GiB
     domain: str
     hostname: str = platform.node()
     id: PositiveInt
