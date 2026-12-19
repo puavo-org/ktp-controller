@@ -125,3 +125,7 @@ clean:
 .PHONY: gitclean
 gitclean:
 	git clean -fdx -- '$(project_root)/'
+
+.PHONY: fix
+fix:
+	uv run ruff check --fix
