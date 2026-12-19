@@ -1,3 +1,13 @@
+# Web UI (WUI) general info
+
+@ktp_controller/wui/
+
+Key technology: Python3, FastAPI, Uvicorn, htmx, Redis
+
+Main responsibilities
+
+- Provide responsive web UI for exam monitoring and controlling tasks.
+
 # WUI conventions
 
 - Every `POST /actions/<name>` endpoint (in `ktp_controller/wui/actions/`)

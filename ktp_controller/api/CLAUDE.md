@@ -1,4 +1,14 @@
-# API coding conventions
+# API general info
+
+Key technology: Python3, FastAPI, Uvicorn, SQLAlchemy, Sqlite3, Alembic, Redis
+
+Main responsibilities:
+
+- Permanent data storage for Agent-driven state machine.
+
+- Async command dispatching to Agent via websockets.
+
+## API coding Conventions
 
 All SQLAlchemy ORM models: @ktp_controller/api/models.py
 

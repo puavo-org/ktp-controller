@@ -28,54 +28,13 @@ is out of your scope. If you encounter a need to run
 `/opt/ktp-controller/ktp-controller` stop and prompt the user.
 
 
-## Component: API
+# Commits
 
-@ktp_controller/api/
-
-Key technology: Python3, FastAPI, Uvicorn, SQLAlchemy, Sqlite3, Alembic, Redis
-
-### Main responsibilities
-
-- Permanent data storage for Agent-driven state machine.
-- Async command dispatching to Agent via websockets.
-
-
-## Component: Agent
-
-@ktp_controller/agent/
-
-Key technology: Python3, asyncio
-
-### Main responsibilities
-
-- Control Abitti2 (external web service) based on the information
-  received from Exam-O-Matic (another external web service).
-
-- Execute commands received from API via websockets.
-
-- Deliver status reports back to Exam-O-Matic.
-
-
-## Component: Web User Interface, WUI
-
-@ktp_controller/wui/
-
-Key technology: Python3, FastAPI, Uvicorn, htmx, Redis
-
-### Main responsibilities
-
-- Provide responsive web UI for exam monitoring and controlling tasks.
-
-### Conventions
-
-See @ktp_controller/wui/CLAUDE.md for WUI-specific conventions.
-
-- When you are trying to run `make test`, but it fails because `make
-  dev-run` is already running, you can stop the `./dev-run` without
-  asking me first and then retry `make test`.
-
-# Git instructions
-
+- Commit work as layered commits: each commit is one logical step, and EVERY commit must pass `make check` and `make test` on its own. Verify each commit independently before moving on.
+- Always stage with explicit pathspecs (`git add <paths>`, `git commit -- <paths>`). Never use bare `git commit` or `git commit -a`. Unrelated pre-existing changes may be in the worktree.
+- The pre-commit hook can pull unstaged changes into a commit. Before committing, check `git status`. If unrelated changes exist, stash them with a named stash (`git stash push -m claude-temp -- <paths>`) and restore exactly that stash afterwards.
+- Never pop, drop or apply a pre-existing stash you did not create.
+- Only commit when asked, or when the task explicitly includes committing.
 - NEVER sign commits.
 - ALWAYS ensure `make check` and `make test` succeeds before committing.
 - Prefer many smaller logical commits than one massive.
@@ -106,6 +65,28 @@ each independently passing `make check`/`make test`:
    diff.
 4. **Tests.** Commit test changes separately from the implementation
    they cover, preferably as their own commit(s).
+
+
+# TODO workflow
+- Work items live in TODO.md as TODOnn. When asked to 'plan TODOnn', explore the code and present a plan via plan mode. Ask clarifying questions before finalizing the plan.
+- After implementation, remove the completed TODOnn entry from TODO.md in its own commit. The commit message must accurately describe that removal.
+- Plans should honestly state how much new coverage or value they add. Do not oversell.
+
+
+# Conventions
+
+- When you are trying to run `make test`, but it fails because `make
+  dev-run` is already running, you can stop the `./dev-run` without
+  asking me first and then retry `make test`.
+
+## CHANGELOG & i18n
+- CHANGELOG entries describe the user-visible effect (what an operator or user can now do or see), not implementation details. Use the existing Added/Changed/Fixed headers. Avoid trailing whitespace.
+- Any user-facing text change must be updated in all three locales: fi, en, sv (.po files and templates).
+- Timestamps are stored and transported as timezone-aware UTC. Display them in browser-local time in the WUI.
+
+## Shell & frontend
+- In shell scripts, parse JSON with `jq`, not inline python3.
+- For WUI layout or CSS changes, check the result against dev-run with screenshots before committing. Make sure new elements match existing spacing and alignment, and that the footer, nav and card layout have not regressed.
 
 
 # Summary instructions
