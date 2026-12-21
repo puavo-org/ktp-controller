@@ -37,9 +37,11 @@ class PeriodStats:
     distinct_files: int
     file_events: int
     releases: int
+    message_length_sum: int
     commits_per_active_day_stdev: float
     lines_per_active_day_stdev: float
     lines_per_commit_stdev: float
+    message_length_stdev: float
 
     @property
     def lines_changed(self) -> int:
@@ -56,6 +58,16 @@ class PeriodStats:
     @property
     def lines_per_commit(self) -> float:
         return self.lines_changed / self.commits if self.commits else 0.0
+
+    @property
+    def total_commits(self) -> int:
+        return self.commits + self.test_only_commits
+
+    @property
+    def message_length_mean(self) -> float:
+        return (
+            self.message_length_sum / self.total_commits if self.total_commits else 0.0
+        )
 
 
 def _git(repo_root: Path, *args: str) -> str:
@@ -85,6 +97,28 @@ def commits_by_author(repo_root: Path, author: str) -> list[tuple[str, str]]:
     )
     pairs = (line.split("|") for line in out.splitlines())
     return [(sha, date) for sha, date in pairs]
+
+
+def commit_message_lengths(repo_root: Path, author: str) -> dict[str, int]:
+    """Return sha -> character length of the trimmed full commit message
+    (subject and body) for the author's non-merge commits."""
+    field_sep = "\x1f"
+    record_sep = "\x1e"
+    out = _git(
+        repo_root,
+        "log",
+        f"--author={author}",
+        "--no-merges",
+        f"--pretty=format:%H{field_sep}%B{record_sep}",
+    )
+    lengths = {}
+    for record in out.split(record_sep):
+        record = record.strip("\n")
+        if not record:
+            continue
+        sha, message = record.split(field_sep, 1)
+        lengths[sha] = len(message.strip())
+    return lengths
 
 
 def real_release_tags(repo_root: Path) -> list[tuple[str, str]]:
@@ -125,6 +159,7 @@ def period_stats(
     exclude_files: tuple[str, ...] = DEFAULT_EXCLUDE_FILES,
     batch_size: int = 200,
     releases: list[tuple[str, str]] | None = None,
+    message_lengths: dict[str, int] | None = None,
 ) -> PeriodStats:
     release_count = sum(1 for _, date in releases or () if start <= date <= end)
 
@@ -133,6 +168,9 @@ def period_stats(
     shas = [sha for sha, _ in in_range]
     active_day_set = {date for _, date in in_range}
     active_days = len(active_day_set)
+
+    message_length_samples = [(message_lengths or {})[sha] for sha in shas]
+    message_length_sum = sum(message_length_samples)
 
     relevant_commits = 0
     file_events = 0
@@ -196,6 +234,7 @@ def period_stats(
         distinct_files=len(distinct_files),
         file_events=file_events,
         releases=release_count,
+        message_length_sum=message_length_sum,
         commits_per_active_day_stdev=(
             statistics.pstdev(commits_per_day.values()) if active_days else 0.0
         ),
@@ -206,6 +245,9 @@ def period_stats(
             statistics.pstdev(lines_per_commit_samples)
             if lines_per_commit_samples
             else 0.0
+        ),
+        message_length_stdev=(
+            statistics.pstdev(message_length_samples) if message_length_samples else 0.0
         ),
     )
 
@@ -237,7 +279,8 @@ def print_table(periods: list[PeriodStats]) -> None:
     header = (
         f"{'Period':6} {'Range':24} {'CalDays':8} {'Active':7} {'Commits':8} "
         f"{'Commits/day':16} {'Lines':8} {'Lines/day':16} {'Lines/commit':16} "
-        f"{'DistinctFiles':14} {'FileEvents':11} {'TestOnly':8} {'Releases':8}"
+        f"{'DistinctFiles':14} {'FileEvents':11} {'TestOnly':8} {'Releases':8} "
+        f"{'MsgLen':16}"
     )
     print(header)
     for i, p in enumerate(periods, start=1):
@@ -248,13 +291,14 @@ def print_table(periods: list[PeriodStats]) -> None:
             f"{p.lines_per_active_day:.1f}±{p.lines_per_active_day_stdev:.1f}"
         )
         lines_per_commit = f"{p.lines_per_commit:.1f}±{p.lines_per_commit_stdev:.1f}"
+        message_length = f"{p.message_length_mean:.1f}±{p.message_length_stdev:.1f}"
         print(
             f"P{i:<5} {p.start}..{p.end:10} {p.calendar_days:>8} {p.active_days:>7} "
             f"{p.commits:>8} {commits_per_day:>16} "
             f"{p.lines_changed:>8} {lines_per_day:>16} "
             f"{lines_per_commit:>16} "
             f"{p.distinct_files:>14} {p.file_events:>11} {p.test_only_commits:>8} "
-            f"{p.releases:>8}"
+            f"{p.releases:>8} {message_length:>16}"
         )
 
 
@@ -324,6 +368,7 @@ def main() -> None:
         commits = [(sha, d) for sha, d in commits if d <= args.until]
 
     releases = real_release_tags(repo_root)
+    message_lengths = commit_message_lengths(repo_root, author)
 
     ranges = split_into_periods(commits, args.periods)
     periods = [
@@ -335,6 +380,7 @@ def main() -> None:
             exclude_dirs,
             exclude_files,
             releases=releases,
+            message_lengths=message_lengths,
         )
         for start, end in ranges
     ]
