@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_EXCLUDE_DIRS = ("tests/", "alembic/", "docs/")
-DEFAULT_EXCLUDE_FILES = ("uv.lock", "poetry.lock")
+DEFAULT_EXCLUDE_FILES = ("uv.lock", "poetry.lock", "words.txt", "words.py")
 
 
 @dataclass
