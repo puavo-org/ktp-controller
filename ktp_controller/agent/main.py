@@ -33,6 +33,7 @@ import ktp_controller.agent.tasks.disk_space_monitor
 import ktp_controller.agent.tasks.file_cleanup
 import ktp_controller.agent.tasks.old_exam_info_cleanup
 import ktp_controller.agent.tasks.refresh_exams
+import ktp_controller.agent.tasks.scheduled_tasks
 import ktp_controller.agent.tasks.status_report
 import ktp_controller.agent.tasks.student_access_code
 import ktp_controller.api.client
@@ -178,6 +179,12 @@ class Agent:
         self.__disk_space_monitor_task = (
             ktp_controller.agent.tasks.disk_space_monitor.DiskSpaceMonitorTask(
                 interval_sec=SETTINGS.disk_space_monitor_interval_sec
+            )
+        )
+        self.__scheduled_tasks_task = (
+            ktp_controller.agent.tasks.scheduled_tasks.ScheduledTasksTask(
+                interval_sec=SETTINGS.scheduled_tasks_poll_interval_sec,
+                get_is_idle=self.is_idle,
             )
         )
         self.__work_on_current_exam_package_lock = asyncio.Lock()
@@ -1728,6 +1735,7 @@ class Agent:
                 tg.create_task(self.__file_cleanup_task.run_ticker())
                 tg.create_task(self.__old_exam_info_cleanup_task.run_ticker())
                 tg.create_task(self.__disk_space_monitor_task.run_ticker())
+                tg.create_task(self.__scheduled_tasks_task.run_ticker())
                 tg.create_task(self.__status_report_task.run_consumer())
 
                 # Keep the main task alive while workers run
