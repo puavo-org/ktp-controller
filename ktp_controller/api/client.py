@@ -6,10 +6,12 @@ import typing
 # Internal imports
 import ktp_controller.abitti2.utils
 import ktp_controller.api.exam.schemas
+import ktp_controller.api.scheduled_task.schemas
 import ktp_controller.api.system.schemas
 import ktp_controller.api.user.schemas
 import ktp_controller.httpx2
 import ktp_controller.messages
+import ktp_controller.scheduled_tasks
 import ktp_controller.schemas
 import ktp_controller.utils
 from ktp_controller import SETTINGS
@@ -21,9 +23,16 @@ __all__ = [
     "get_ui_websock_url",
     # API commands:
     "async_command",
+    "cancel_scheduled_task",
+    "create_scheduled_task",
     "delete_old_exam_info",
     "get_current_exam_package",
+    "get_due_scheduled_tasks",
     "get_locked_exam_packages",
+    "list_scheduled_tasks",
+    "mark_scheduled_task_finished",
+    "mark_scheduled_task_running",
+    "requeue_stale_scheduled_tasks",
     "set_current_exam_package_state",
     "get_role_permissions",
     "get_scheduled_exam",
@@ -308,4 +317,89 @@ async def delete_old_exam_info(*, older_than_days: int, **kwargs: typing.Any) ->
     return typing.cast(
         "None",
         await _post("/api/v1/exam/delete_old_exam_info", **kwargs),
+    )
+
+
+async def create_scheduled_task(
+    payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload,
+    trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger,
+    *,
+    created_by: str | None = None,
+    **kwargs: typing.Any,
+) -> dict[str, typing.Any]:
+    kwargs["json"] = ktp_controller.api.scheduled_task.schemas.CreateScheduledTaskData(
+        payload=payload, trigger=trigger, created_by=created_by
+    ).model_dump()
+
+    return typing.cast(
+        "dict[str, typing.Any]",
+        await _post("/api/v1/scheduled_task/create_task", **kwargs),
+    )
+
+
+async def list_scheduled_tasks(
+    *,
+    state: ktp_controller.scheduled_tasks.ScheduledTaskState | None = None,
+    **kwargs: typing.Any,
+) -> list[dict[str, typing.Any]]:
+    kwargs["json"] = {"state": state}
+
+    return typing.cast(
+        "list[dict[str, typing.Any]]",
+        await _post("/api/v1/scheduled_task/list_tasks", **kwargs),
+    )
+
+
+async def get_due_scheduled_tasks(
+    *, is_idle: bool, **kwargs: typing.Any
+) -> list[dict[str, typing.Any]]:
+    kwargs["json"] = {"is_idle": is_idle}
+
+    return typing.cast(
+        "list[dict[str, typing.Any]]",
+        await _post("/api/v1/scheduled_task/get_due_tasks", **kwargs),
+    )
+
+
+async def mark_scheduled_task_running(
+    dbid: int, **kwargs: typing.Any
+) -> dict[str, typing.Any]:
+    kwargs["json"] = {"dbid": dbid}
+
+    return typing.cast(
+        "dict[str, typing.Any]",
+        await _post("/api/v1/scheduled_task/mark_task_running", **kwargs),
+    )
+
+
+async def mark_scheduled_task_finished(
+    dbid: int,
+    state: ktp_controller.scheduled_tasks.ScheduledTaskState,
+    *,
+    last_error: str | None = None,
+    **kwargs: typing.Any,
+) -> dict[str, typing.Any]:
+    kwargs["json"] = {"dbid": dbid, "state": state, "last_error": last_error}
+
+    return typing.cast(
+        "dict[str, typing.Any]",
+        await _post("/api/v1/scheduled_task/mark_task_finished", **kwargs),
+    )
+
+
+async def cancel_scheduled_task(
+    dbid: int, **kwargs: typing.Any
+) -> dict[str, typing.Any]:
+    kwargs["json"] = {"dbid": dbid}
+
+    return typing.cast(
+        "dict[str, typing.Any]",
+        await _post("/api/v1/scheduled_task/cancel_task", **kwargs),
+    )
+
+
+async def requeue_stale_scheduled_tasks(**kwargs: typing.Any) -> int:
+    return typing.cast(
+        int,
+        await _post("/api/v1/scheduled_task/requeue_stale_running_tasks", **kwargs),
     )
