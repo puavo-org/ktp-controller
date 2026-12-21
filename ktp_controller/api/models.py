@@ -20,6 +20,7 @@ __all__ = [
     "Permission",
     "ScheduledExam",
     "ScheduledExamPackage",
+    "ScheduledTask",
     "StatusReport",
     "UTCDateTime",
 ]
@@ -253,6 +254,87 @@ class ScheduledExamPackage(Base):  # type: ignore
             unique=True,
             sqlite_where=(current == 1),
         ),
+    )
+
+
+class ScheduledTask(Base):  # type: ignore
+    __tablename__ = "scheduled_task"
+
+    dbid: Mapped[int] = mapped_column(
+        sqlalchemy.Integer,
+        nullable=False,
+        primary_key=True,
+        autoincrement=True,
+    )
+    dbrow_created_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime,
+        default=ktp_controller.utils.utcnow,
+        nullable=False,
+        index=True,
+    )
+
+    # The set of valid values is defined solely by
+    # ktp_controller.scheduled_tasks.ScheduledTaskType; this column is
+    # intentionally a plain string, matching how enum-like columns are
+    # done elsewhere (see Permission.role above).
+    task_type: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        nullable=False,
+        index=True,
+    )
+    # ktp_controller.scheduled_tasks.ScheduledTaskPayload, task_type-specific.
+    payload: Mapped[dict[str, typing.Any]] = mapped_column(
+        sqlalchemy.JSON,
+        nullable=False,
+    )
+
+    # ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind, plain string
+    # for the same reason as task_type above.
+    trigger_kind: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        nullable=False,
+        index=True,
+    )
+    # ktp_controller.scheduled_tasks.ScheduledTaskTrigger, full detail.
+    trigger: Mapped[dict[str, typing.Any]] = mapped_column(
+        sqlalchemy.JSON,
+        nullable=False,
+    )
+    # Denormalized out of `trigger` so a due-task query can filter on
+    # it in SQL without parsing JSON per row.
+    not_before: Mapped[datetime.datetime | None] = mapped_column(
+        UTCDateTime,
+        nullable=True,
+        index=True,
+    )
+
+    # ktp_controller.scheduled_tasks.ScheduledTaskState, plain string for
+    # the same reason as task_type above.
+    state: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        nullable=False,
+        index=True,
+    )
+    state_changed_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime,
+        nullable=False,
+    )
+    started_at: Mapped[datetime.datetime | None] = mapped_column(
+        UTCDateTime,
+        nullable=True,
+    )
+    finished_at: Mapped[datetime.datetime | None] = mapped_column(
+        UTCDateTime,
+        nullable=True,
+    )
+    last_error: Mapped[str | None] = mapped_column(
+        sqlalchemy.String,
+        nullable=True,
+    )
+    # Audit only, not enforced against any user/role table.
+    created_by: Mapped[str | None] = mapped_column(
+        sqlalchemy.String,
+        nullable=True,
     )
 
 
