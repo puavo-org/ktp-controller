@@ -1704,6 +1704,19 @@ class Agent:
             loop.add_signal_handler(sig, trigger_shutdown, sig)
 
         try:
+            requeued_count = (
+                await ktp_controller.api.client.requeue_stale_scheduled_tasks()
+            )
+            if requeued_count > 0:
+                _LOGGER.warning(
+                    "Requeued %d scheduled task(s) left running, presumably by a "
+                    "previous crash.",
+                    requeued_count,
+                )
+        except Exception:
+            _LOGGER.exception("Failed to requeue stale running scheduled tasks.")
+
+        try:
             async with asyncio.TaskGroup() as tg:
                 tg.create_task(self.__maintain_websocket_connection_to_api())
                 tg.create_task(self.__maintain_websocket_connection_to_abitti2())
