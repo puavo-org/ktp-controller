@@ -12,10 +12,13 @@ Usage example, splitting the current year into 4 periods:
 
 import argparse
 import datetime
+import re
 import statistics
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+_RELEASE_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 DEFAULT_EXCLUDE_DIRS = ("tests/", "alembic/", "docs/")
 DEFAULT_EXCLUDE_FILES = ("uv.lock", "poetry.lock", "words.txt", "words.py")
@@ -33,6 +36,7 @@ class PeriodStats:
     lines_removed: int
     distinct_files: int
     file_events: int
+    releases: int
     commits_per_active_day_stdev: float
     lines_per_active_day_stdev: float
     lines_per_commit_stdev: float
@@ -83,6 +87,19 @@ def commits_by_author(repo_root: Path, author: str) -> list[tuple[str, str]]:
     return [(sha, date) for sha, date in pairs]
 
 
+def real_release_tags(repo_root: Path) -> list[tuple[str, str]]:
+    """Return (tag, date) pairs for real releases: tags of the form "vX.Y.Z",
+    excluding pre-releases like "vX.Y.Zrc1" or "vX.Y.Za1"."""
+    out = _git(
+        repo_root,
+        "for-each-ref",
+        "--format=%(refname:short)|%(creatordate:short)",
+        "refs/tags/v*",
+    )
+    tags = (line.split("|") for line in out.splitlines() if line)
+    return [(name, date) for name, date in tags if _RELEASE_TAG_RE.match(name)]
+
+
 def is_rename(path: str) -> bool:
     """Detect a numstat rename entry, e.g. "old.py => new.py" or the
     common-prefix form "dir/{old => new}/file.py"."""
@@ -107,7 +124,10 @@ def period_stats(
     exclude_dirs: tuple[str, ...] = DEFAULT_EXCLUDE_DIRS,
     exclude_files: tuple[str, ...] = DEFAULT_EXCLUDE_FILES,
     batch_size: int = 200,
+    releases: list[tuple[str, str]] | None = None,
 ) -> PeriodStats:
+    release_count = sum(1 for _, date in releases or () if start <= date <= end)
+
     in_range = [(sha, date) for sha, date in commits if start <= date <= end]
     sha_to_date = dict(in_range)
     shas = [sha for sha, _ in in_range]
@@ -175,6 +195,7 @@ def period_stats(
         lines_removed=deletions,
         distinct_files=len(distinct_files),
         file_events=file_events,
+        releases=release_count,
         commits_per_active_day_stdev=(
             statistics.pstdev(commits_per_day.values()) if active_days else 0.0
         ),
@@ -216,7 +237,7 @@ def print_table(periods: list[PeriodStats]) -> None:
     header = (
         f"{'Period':6} {'Range':24} {'CalDays':8} {'Active':7} {'Commits':8} "
         f"{'Commits/day':16} {'Lines':8} {'Lines/day':16} {'Lines/commit':16} "
-        f"{'DistinctFiles':14} {'FileEvents':11} {'TestOnly':8}"
+        f"{'DistinctFiles':14} {'FileEvents':11} {'TestOnly':8} {'Releases':8}"
     )
     print(header)
     for i, p in enumerate(periods, start=1):
@@ -232,7 +253,8 @@ def print_table(periods: list[PeriodStats]) -> None:
             f"{p.commits:>8} {commits_per_day:>16} "
             f"{p.lines_changed:>8} {lines_per_day:>16} "
             f"{lines_per_commit:>16} "
-            f"{p.distinct_files:>14} {p.file_events:>11} {p.test_only_commits:>8}"
+            f"{p.distinct_files:>14} {p.file_events:>11} {p.test_only_commits:>8} "
+            f"{p.releases:>8}"
         )
 
 
@@ -301,9 +323,19 @@ def main() -> None:
     if args.until:
         commits = [(sha, d) for sha, d in commits if d <= args.until]
 
+    releases = real_release_tags(repo_root)
+
     ranges = split_into_periods(commits, args.periods)
     periods = [
-        period_stats(repo_root, commits, start, end, exclude_dirs, exclude_files)
+        period_stats(
+            repo_root,
+            commits,
+            start,
+            end,
+            exclude_dirs,
+            exclude_files,
+            releases=releases,
+        )
         for start, end in ranges
     ]
     print_table(periods)
