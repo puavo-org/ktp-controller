@@ -11,6 +11,7 @@ import uvicorn
 # Internal imports
 import ktp_controller.api.database
 import ktp_controller.api.exam.routes
+import ktp_controller.api.scheduled_task.routes
 import ktp_controller.api.system.routes
 import ktp_controller.api.user.routes
 import ktp_controller.api.utils
@@ -58,6 +59,9 @@ APP.state.pubsub_broadcaster = ktp_controller.api.utils.PubSubBroadcaster(
     redis_url=SETTINGS.redis_url
 )
 APP.include_router(ktp_controller.api.exam.routes.router, prefix="/api/v1/exam")
+APP.include_router(
+    ktp_controller.api.scheduled_task.routes.router, prefix="/api/v1/scheduled_task"
+)
 APP.include_router(ktp_controller.api.system.routes.router, prefix="/api/v1/system")
 APP.include_router(ktp_controller.api.user.routes.router, prefix="/api/v1/user")
 
