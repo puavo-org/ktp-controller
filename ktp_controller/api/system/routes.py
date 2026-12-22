@@ -219,7 +219,7 @@ async def _communicate_with_agent(websock: fastapi.WebSocket) -> None:
             command_result_message = (
                 ktp_controller.messages.CommandResultMessage.model_validate(message)
             )
-            if command_result_message.data.command_status.startswith("error_"):
+            if not command_result_message.data.command_status.is_ok:
                 _LOGGER.error(
                     "Agent command %r failed", command_result_message.data.command_uuid
                 )
