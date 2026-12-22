@@ -17,7 +17,6 @@ __all__ = [
     "ScheduledTaskTriggerKind",
     "ScheduledTaskType",
     # Types:
-    "ImmediateTrigger",
     "WhenIdleTrigger",
     "ScheduledTaskTrigger",
     "ScheduledTaskTriggerAdapter",
@@ -42,7 +41,6 @@ class ScheduledTaskState(enum.StrEnum):
 
 
 class ScheduledTaskTriggerKind(enum.StrEnum):
-    IMMEDIATE = "immediate"
     WHEN_IDLE = "when_idle"
 
     def __str__(self) -> str:
@@ -62,12 +60,6 @@ class ScheduledTaskType(enum.StrEnum):
 # Types:
 
 
-class ImmediateTrigger(ktp_controller.pydantic.BaseModel):
-    kind: typing.Literal[ScheduledTaskTriggerKind.IMMEDIATE] = (
-        ScheduledTaskTriggerKind.IMMEDIATE
-    )
-
-
 class WhenIdleTrigger(ktp_controller.pydantic.BaseModel):
     kind: typing.Literal[ScheduledTaskTriggerKind.WHEN_IDLE] = (
         ScheduledTaskTriggerKind.WHEN_IDLE
@@ -75,10 +67,11 @@ class WhenIdleTrigger(ktp_controller.pydantic.BaseModel):
     not_before: ktp_controller.pydantic.UTCDateTime | None = None
 
 
-ScheduledTaskTrigger = typing.Annotated[
-    ImmediateTrigger | WhenIdleTrigger,
-    pydantic.Field(discriminator="kind"),
-]
+# Only one member today. Adding a second trigger turns this into
+# `typing.Annotated[WhenIdleTrigger | NewTrigger, pydantic.Field(discriminator="kind")]`.
+# There is deliberately no immediate trigger: what needs to happen now
+# is a command (see ktp_controller.messages), not a scheduled task.
+ScheduledTaskTrigger = WhenIdleTrigger
 ScheduledTaskTriggerAdapter: pydantic.TypeAdapter[typing.Any] = pydantic.TypeAdapter(
     ScheduledTaskTrigger
 )

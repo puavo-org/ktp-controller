@@ -10,12 +10,12 @@ from .utils import assert_response
 # starts with an empty database.
 
 
-def test_create_task__immediate_trigger(client, testdb, utcnow):
+def test_create_task__when_idle_trigger(client, testdb, utcnow):
     response = client.post(
         "/api/v1/scheduled_task/create_task",
         json={
             "payload": {"type": "noop", "message": "hi"},
-            "trigger": {"kind": "immediate"},
+            "trigger": {"kind": "when_idle"},
             "created_by": "admin1",
         },
     )
@@ -24,14 +24,14 @@ def test_create_task__immediate_trigger(client, testdb, utcnow):
     created = response.json()
     assert created["task_type"] == "noop"
     assert created["payload"] == {"type": "noop", "message": "hi"}
-    assert created["trigger_kind"] == "immediate"
+    assert created["trigger_kind"] == "when_idle"
     assert created["not_before"] is None
     assert created["state"] == "pending"
     assert created["created_by"] == "admin1"
 
     db_task = testdb.query(models.ScheduledTask).one()
     assert db_task.task_type == "noop"
-    assert db_task.trigger_kind == "immediate"
+    assert db_task.trigger_kind == "when_idle"
     assert db_task.not_before is None
     assert db_task.state == "pending"
 
@@ -75,20 +75,13 @@ def test_create_task__invalid_payload(client, testdb, utcnow):
     assert testdb.query(models.ScheduledTask).all() == []
 
 
-def test_get_due_tasks__immediate_is_always_due(client, testdb, utcnow):
+def test_create_task__rejects_immediate_trigger(client, testdb, utcnow):
     response = client.post(
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
     )
-    assert_response(response, expected_status_code=200)
-    dbid = response.json()["dbid"]
-
-    for is_idle in (True, False):
-        response = client.post(
-            "/api/v1/scheduled_task/get_due_tasks", json={"is_idle": is_idle}
-        )
-        assert_response(response, expected_status_code=200)
-        assert [t["dbid"] for t in response.json()] == [dbid]
+    assert_response(response, expected_status_code=422)
+    assert testdb.query(models.ScheduledTask).all() == []
 
 
 def test_get_due_tasks__when_idle_requires_is_idle_and_not_before_passed(

@@ -10,12 +10,6 @@ import ktp_controller.scheduled_tasks
     ("payload", "expected_class", "expected_fields"),
     [
         pytest.param(
-            {"kind": "immediate"},
-            ktp_controller.scheduled_tasks.ImmediateTrigger,
-            {},
-            id="immediate",
-        ),
-        pytest.param(
             {"kind": "when_idle"},
             ktp_controller.scheduled_tasks.WhenIdleTrigger,
             {"not_before": None},
@@ -33,7 +27,7 @@ import ktp_controller.scheduled_tasks
         ),
     ],
 )
-def test_trigger_adapter_discriminates_kind(payload, expected_class, expected_fields):
+def test_trigger_adapter_validates_payload(payload, expected_class, expected_fields):
     trigger = (
         ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
             payload
@@ -49,6 +43,7 @@ def test_trigger_adapter_discriminates_kind(payload, expected_class, expected_fi
     "payload",
     [
         pytest.param({"kind": "not_a_real_kind"}, id="unknown_kind"),
+        pytest.param({"kind": "immediate"}, id="immediate_is_not_a_trigger"),
         pytest.param(
             {"kind": "when_idle", "not_before": "2026-01-01T00:00:00"},
             id="naive_not_before_is_rejected",

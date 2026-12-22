@@ -108,19 +108,13 @@ async def _create_task(
 ) -> dict[str, typing.Any]:
     utcnow = ktp_controller.utils.utcnow()
 
-    not_before = (
-        data.trigger.not_before
-        if isinstance(data.trigger, ktp_controller.scheduled_tasks.WhenIdleTrigger)
-        else None
-    )
-
     db_task = models.ScheduledTask(
         dbid=None,
         task_type=str(data.payload.type),
         payload=data.payload.model_dump(),
         trigger_kind=str(data.trigger.kind),
         trigger=data.trigger.model_dump(),
-        not_before=not_before,
+        not_before=data.trigger.not_before,
         state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
         state_changed_at=utcnow,
         started_at=None,
@@ -171,30 +165,25 @@ async def _get_due_tasks(
     data: schemas.GetDueScheduledTasksData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[dict[str, typing.Any]]:
-    utcnow = ktp_controller.utils.utcnow()
+    if not data.is_idle:
+        return []
 
-    due_conditions = [
-        models.ScheduledTask.trigger_kind
-        == str(ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind.IMMEDIATE)
-    ]
-    if data.is_idle:
-        due_conditions.append(
-            sqlalchemy.and_(
-                models.ScheduledTask.trigger_kind
-                == str(
-                    ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind.WHEN_IDLE
-                ),
-                sqlalchemy.or_(
-                    models.ScheduledTask.not_before.is_(None),
-                    models.ScheduledTask.not_before <= utcnow,
-                ),
-            )
-        )
+    utcnow = ktp_controller.utils.utcnow()
 
     db_tasks = (
         db.query(models.ScheduledTask)
-        .filter_by(state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING))
-        .filter(sqlalchemy.or_(*due_conditions))
+        .filter_by(
+            state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
+            trigger_kind=str(
+                ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind.WHEN_IDLE
+            ),
+        )
+        .filter(
+            sqlalchemy.or_(
+                models.ScheduledTask.not_before.is_(None),
+                models.ScheduledTask.not_before <= utcnow,
+            )
+        )
         .order_by(models.ScheduledTask.dbid.asc())
         .all()
     )
