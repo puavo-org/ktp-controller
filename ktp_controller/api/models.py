@@ -15,6 +15,7 @@ import ktp_controller.utils
 __all__ = [
     # Types:
     "Base",
+    "Event",
     "ExamFileInfo",
     "ExamInfo",
     "Permission",
@@ -335,6 +336,45 @@ class ScheduledTask(Base):  # type: ignore
     created_by: Mapped[str | None] = mapped_column(
         sqlalchemy.String,
         nullable=True,
+    )
+
+
+class Event(Base):  # type: ignore
+    """Append-only history. Rows are never updated, only deleted by age."""
+
+    __tablename__ = "event"
+
+    dbid: Mapped[int] = mapped_column(
+        sqlalchemy.Integer,
+        nullable=False,
+        primary_key=True,
+        autoincrement=True,
+    )
+    dbrow_created_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime,
+        default=ktp_controller.utils.utcnow,
+        nullable=False,
+        index=True,
+    )
+    # ktp_controller.events.EventType
+    type: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        nullable=False,
+        index=True,
+    )
+    # Command UUID or scheduled task dbid, depending on type.
+    subject_id: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        nullable=False,
+        index=True,
+    )
+    actor: Mapped[str | None] = mapped_column(
+        sqlalchemy.String,
+        nullable=True,
+    )
+    data: Mapped[dict[str, typing.Any]] = mapped_column(
+        sqlalchemy.JSON,
+        nullable=False,
     )
 
 
