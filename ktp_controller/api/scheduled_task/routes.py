@@ -9,6 +9,8 @@ import sqlalchemy
 import sqlalchemy.orm
 
 # Internal imports
+import ktp_controller.agent.utils
+import ktp_controller.messages
 import ktp_controller.scheduled_tasks
 import ktp_controller.utils
 from ktp_controller.api import models
@@ -58,6 +60,19 @@ def _get_db_scheduled_task_or_404(
     return db_task
 
 
+async def _ask_agent_to_check_tasks() -> None:
+    try:
+        await ktp_controller.agent.utils.send_command(
+            ktp_controller.messages.SimpleCommandData(
+                command=ktp_controller.messages.Command.CHECK_TASKS
+            )
+        )
+    except Exception:
+        # The task is already committed, failing the request would
+        # invite a duplicate. Agent finds the task by polling.
+        _LOGGER.exception("failed to ask Agent to check scheduled tasks")
+
+
 @router.post(
     "/create_task",
     response_model=schemas.ScheduledTask,
@@ -92,6 +107,9 @@ async def _create_task(
     db.add(db_task)
     db.commit()
     db.refresh(db_task)
+
+    if isinstance(data.trigger, ktp_controller.scheduled_tasks.ImmediateTrigger):
+        await _ask_agent_to_check_tasks()
 
     return _serialize_db_scheduled_task(db_task)
 
