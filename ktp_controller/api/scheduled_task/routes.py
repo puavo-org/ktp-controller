@@ -11,11 +11,13 @@ import sqlalchemy.orm
 
 # Internal imports
 import ktp_controller.agent.utils
+import ktp_controller.events
 import ktp_controller.messages
 import ktp_controller.scheduled_tasks
 import ktp_controller.utils
 from ktp_controller.api import models
 from ktp_controller.api.database import get_db
+from ktp_controller.api.event.log import record_event
 
 # Relative imports
 from . import schemas
@@ -59,6 +61,23 @@ def _get_db_scheduled_task_or_404(
             404, detail=f"scheduled task {dbid} not found"
         )
     return db_task
+
+
+def _record_task_event(
+    db: sqlalchemy.orm.Session,
+    db_task: models.ScheduledTask,
+    event_type: ktp_controller.events.EventType,
+    *,
+    actor: str | None = None,
+    **data: typing.Any,
+) -> None:
+    record_event(
+        db,
+        event_type,
+        str(db_task.dbid),
+        actor=actor,
+        data={"task_type": db_task.task_type, **data},
+    )
 
 
 async def _ask_agent_to_check_tasks() -> None:
@@ -125,6 +144,15 @@ async def _create_task(
         created_by=data.created_by,
     )
     db.add(db_task)
+    db.flush()  # Assigns dbid for the event.
+    _record_task_event(
+        db,
+        db_task,
+        ktp_controller.events.EventType.SCHEDULED_TASK_CREATED,
+        actor=db_task.created_by,
+        payload=db_task.payload,
+        trigger=db_task.trigger,
+    )
     db.commit()
     db.refresh(db_task)
 
@@ -210,6 +238,9 @@ async def _mark_task_running(
         db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING, utcnow
     )
     db_task.started_at = utcnow
+    _record_task_event(
+        db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_RUNNING
+    )
     db.commit()
     db.refresh(db_task)
 
@@ -233,6 +264,14 @@ async def _mark_task_finished(
     _set_state(db_task, data.state, utcnow)
     db_task.finished_at = utcnow
     db_task.last_error = data.last_error
+    _record_task_event(
+        db,
+        db_task,
+        ktp_controller.events.EventType.SCHEDULED_TASK_SUCCEEDED
+        if data.state == ktp_controller.scheduled_tasks.ScheduledTaskState.SUCCEEDED
+        else ktp_controller.events.EventType.SCHEDULED_TASK_FAILED,
+        last_error=data.last_error,
+    )
     db.commit()
     db.refresh(db_task)
 
@@ -257,6 +296,9 @@ async def _cancel_task(
         db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.CANCELLED, utcnow
     )
     db_task.finished_at = utcnow
+    _record_task_event(
+        db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_CANCELLED
+    )
     db.commit()
     db.refresh(db_task)
 
@@ -283,6 +325,9 @@ async def _requeue_stale_running_tasks(
             db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING, utcnow
         )
         db_task.started_at = None
+        _record_task_event(
+            db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_REQUEUED
+        )
 
     db.commit()
 
