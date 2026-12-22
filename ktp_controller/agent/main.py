@@ -141,6 +141,44 @@ def _should_download_answers(*, is_final: bool, no_active_students: bool) -> boo
     return is_final or not no_active_students
 
 
+class _CommandError(Exception):
+    """An expected reason for refusing to execute a command."""
+
+
+async def _run_command(
+    handlers: typing.Mapping[
+        ktp_controller.messages.Command,
+        typing.Callable[
+            [ktp_controller.messages.CommandData],
+            typing.Awaitable[ktp_controller.messages.CommandStatus],
+        ],
+    ],
+    command_uuid: pydantic.UUID4,
+    command_data: ktp_controller.messages.CommandData,
+) -> ktp_controller.messages.CommandResultData:
+    command = command_data.command
+    _LOGGER.info("Executing command %r...", command)
+    error_message = None
+    try:
+        command_status = await handlers[command](command_data)
+    except _CommandError as exc:
+        _LOGGER.error("Refused to execute command %r: %s", command, exc)
+        command_status = ktp_controller.messages.CommandStatus.ERROR
+        error_message = str(exc)
+    except Exception as exc:
+        _LOGGER.exception("Executing command %r failed", command)
+        command_status = ktp_controller.messages.CommandStatus.ERROR
+        error_message = str(exc)
+    else:
+        _LOGGER.info("Executed command %r successfully.", command)
+
+    return ktp_controller.messages.CommandResultData(
+        command_uuid=command_uuid,
+        command_status=command_status,
+        error_message=error_message,
+    )
+
+
 class Agent:
     def __init__(
         self,
@@ -228,46 +266,20 @@ class Agent:
             ktp_controller.agent.stats.ConnectionStats,
         ] = {}
         self.__commands = {
-            str(
-                ktp_controller.messages.Command.ENABLE_AUTO_CONTROL
-            ): self.__command_enable_auto_control,
-            str(
-                ktp_controller.messages.Command.DISABLE_AUTO_CONTROL
-            ): self.__command_disable_auto_control,
-            str(
-                ktp_controller.messages.Command.STOP_CURRENT_EXAM_PACKAGE
-            ): self.__command_change_current_exam_package_state,
-            str(
-                ktp_controller.messages.Command.START_CURRENT_EXAM_PACKAGE
-            ): self.__command_change_current_exam_package_state,
-            str(
-                ktp_controller.messages.Command.ARCHIVE_CURRENT_EXAM_PACKAGE
-            ): self.__command_change_current_exam_package_state,
-            str(
-                ktp_controller.messages.Command.PREPARE_CURRENT_EXAM_PACKAGE
-            ): self.__command_change_current_exam_package_state,
-            str(ktp_controller.messages.Command.CRASH_AGENT): self.__command_crash,
-            str(
-                ktp_controller.messages.Command.CREATE_STATUS_REPORT
-            ): self.__command_create_status_report,
-            str(
-                ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE
-            ): self.__command_change_student_access_code,
-            str(
-                ktp_controller.messages.Command.SET_EXAM_SESSION_PERMISSION_TO_USE_BROWSERS
-            ): self.__command_set_exam_session_permission_to_use_browsers,
-            str(
-                ktp_controller.messages.Command.ALLOW_AUDIO_REPLAY
-            ): self.__command_allow_audio_replay,
-            str(
-                ktp_controller.messages.Command.END_STUDENT_EXAM
-            ): self.__command_end_student_exam,
-            str(
-                ktp_controller.messages.Command.REFRESH_EXAM_INFO
-            ): self.__command_refresh_exam_info,
-            str(
-                ktp_controller.messages.Command.CHECK_TASKS
-            ): self.__command_check_tasks,
+            ktp_controller.messages.Command.ENABLE_AUTO_CONTROL: self.__command_enable_auto_control,
+            ktp_controller.messages.Command.DISABLE_AUTO_CONTROL: self.__command_disable_auto_control,
+            ktp_controller.messages.Command.STOP_CURRENT_EXAM_PACKAGE: self.__command_change_current_exam_package_state,
+            ktp_controller.messages.Command.START_CURRENT_EXAM_PACKAGE: self.__command_change_current_exam_package_state,
+            ktp_controller.messages.Command.ARCHIVE_CURRENT_EXAM_PACKAGE: self.__command_change_current_exam_package_state,
+            ktp_controller.messages.Command.PREPARE_CURRENT_EXAM_PACKAGE: self.__command_change_current_exam_package_state,
+            ktp_controller.messages.Command.CRASH_AGENT: self.__command_crash,
+            ktp_controller.messages.Command.CREATE_STATUS_REPORT: self.__command_create_status_report,
+            ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE: self.__command_change_student_access_code,
+            ktp_controller.messages.Command.SET_EXAM_SESSION_PERMISSION_TO_USE_BROWSERS: self.__command_set_exam_session_permission_to_use_browsers,
+            ktp_controller.messages.Command.ALLOW_AUDIO_REPLAY: self.__command_allow_audio_replay,
+            ktp_controller.messages.Command.END_STUDENT_EXAM: self.__command_end_student_exam,
+            ktp_controller.messages.Command.REFRESH_EXAM_INFO: self.__command_refresh_exam_info,
+            ktp_controller.messages.Command.CHECK_TASKS: self.__command_check_tasks,
         }
 
     @property
@@ -279,184 +291,97 @@ class Agent:
         self.__state.is_auto_control_enabled = value
 
     def __set_auto_control(
-        self,
-        command_uuid: pydantic.UUID4,
-        enabled: bool,
-    ) -> ktp_controller.messages.CommandResultData:
-        changed = enabled is not self.__is_auto_control_enabled
+        self, enabled: bool
+    ) -> ktp_controller.messages.CommandStatus:
+        if enabled is self.__is_auto_control_enabled:
+            return ktp_controller.messages.CommandStatus.OK_NO_CHANGE
 
         self.__is_auto_control_enabled = enabled
-        if changed:
-            _LOGGER.info(
-                "Auto control is now %s.", "enabled" if enabled else "disabled"
-            )
-            command_status = ktp_controller.messages.CommandStatus.OK
-            self.__status_report_task.mark_dirty()
-        else:
-            command_status = ktp_controller.messages.CommandStatus.OK_NO_CHANGE
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid, command_status=command_status
-        )
+        _LOGGER.info("Auto control is now %s.", "enabled" if enabled else "disabled")
+        self.__status_report_task.mark_dirty()
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __command_change_student_access_code(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        try:
-            error_message = None
-            dispatched = await self.__student_access_code_task.request_change()
-            self.__adopt_api_reported_security_code()
-            if dispatched:
-                command_status = ktp_controller.messages.CommandStatus.OK
-            else:
-                command_status = ktp_controller.messages.CommandStatus.OK_NO_CHANGE
-        except Exception as exception:
-            error_message = str(exception)
-            command_status = ktp_controller.messages.CommandStatus.ERROR
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=command_status,
-            error_message=error_message,
-        )
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        dispatched = await self.__student_access_code_task.request_change()
+        self.__adopt_api_reported_security_code()
+        if dispatched:
+            return ktp_controller.messages.CommandStatus.OK
+        return ktp_controller.messages.CommandStatus.OK_NO_CHANGE
 
     async def __command_set_exam_session_permission_to_use_browsers(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
         assert isinstance(
             command_data,
             ktp_controller.messages.SetExamSessionPermissionToUseBrowsersCommandData,
         )
-        try:
-            await ktp_controller.abitti2.client.set_exam_session_permission_to_use_browsers(
-                session_uuid=command_data.session_uuid,
-                is_allowed_to_use_browsers=command_data.allow,
-            )
-            if not command_data.allow:
-                await ktp_controller.abitti2.client.end_student_exam(
-                    session_uuid=command_data.session_uuid,
-                    student_uuid=command_data.student_uuid,
-                )
-            command_status = ktp_controller.messages.CommandStatus.OK
-            error_message = None
-        except Exception as exception:
-            error_message = str(exception)
-            command_status = ktp_controller.messages.CommandStatus.ERROR
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=command_status,
-            error_message=error_message,
+        await ktp_controller.abitti2.client.set_exam_session_permission_to_use_browsers(
+            session_uuid=command_data.session_uuid,
+            is_allowed_to_use_browsers=command_data.allow,
         )
-
-    async def __command_allow_audio_replay(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        assert isinstance(
-            command_data, ktp_controller.messages.AllowAudioReplayCommandData
-        )
-        try:
-            await ktp_controller.abitti2.client.reset_last_audio(
-                student_uuid=command_data.student_uuid,
-            )
-            command_status = ktp_controller.messages.CommandStatus.OK
-            error_message = None
-        except Exception as exception:
-            error_message = str(exception)
-            command_status = ktp_controller.messages.CommandStatus.ERROR
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=command_status,
-            error_message=error_message,
-        )
-
-    async def __command_end_student_exam(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        assert isinstance(
-            command_data, ktp_controller.messages.EndStudentExamCommandData
-        )
-        try:
+        if not command_data.allow:
             await ktp_controller.abitti2.client.end_student_exam(
                 session_uuid=command_data.session_uuid,
                 student_uuid=command_data.student_uuid,
             )
-            command_status = ktp_controller.messages.CommandStatus.OK
-            error_message = None
-        except Exception as exception:
-            error_message = str(exception)
-            command_status = ktp_controller.messages.CommandStatus.ERROR
+        return ktp_controller.messages.CommandStatus.OK
 
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=command_status,
-            error_message=error_message,
+    async def __command_allow_audio_replay(
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        assert isinstance(
+            command_data, ktp_controller.messages.AllowAudioReplayCommandData
         )
+        await ktp_controller.abitti2.client.reset_last_audio(
+            student_uuid=command_data.student_uuid,
+        )
+        return ktp_controller.messages.CommandStatus.OK
+
+    async def __command_end_student_exam(
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        assert isinstance(
+            command_data, ktp_controller.messages.EndStudentExamCommandData
+        )
+        await ktp_controller.abitti2.client.end_student_exam(
+            session_uuid=command_data.session_uuid,
+            student_uuid=command_data.student_uuid,
+        )
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __command_create_status_report(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
         self.__status_report_task.mark_dirty()
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=ktp_controller.messages.CommandStatus.OK,
-        )
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __command_crash(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        if self.__is_testbed_mode:
-            self.__do_crash = True
-            return ktp_controller.messages.CommandResultData(
-                command_uuid=command_uuid,
-                command_status=ktp_controller.messages.CommandStatus.OK,
-            )
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=ktp_controller.messages.CommandStatus.ERROR,
-            error_message="agent is not running in testbed mode",
-        )
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        if not self.__is_testbed_mode:
+            raise _CommandError("agent is not running in testbed mode")
+        self.__do_crash = True
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __command_enable_auto_control(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        return self.__set_auto_control(command_uuid, True)
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        return self.__set_auto_control(True)
 
     async def __command_disable_auto_control(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        return self.__set_auto_control(command_uuid, False)
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        return self.__set_auto_control(False)
 
     async def __command_change_current_exam_package_state(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
         if self.__is_auto_control_enabled:
-            return ktp_controller.messages.CommandResultData(
-                command_uuid=command_uuid,
-                command_status=ktp_controller.messages.CommandStatus.ERROR,
-                error_message=(
-                    "the state of the current exam package cannot be "
-                    "changed manually when auto control is enabled"
-                ),
+            raise _CommandError(
+                "the state of the current exam package cannot be "
+                "changed manually when auto control is enabled"
             )
 
         manual_trigger = {
@@ -466,55 +391,23 @@ class Agent:
             ktp_controller.messages.Command.STOP_CURRENT_EXAM_PACKAGE: Trigger.MANUAL_STOP,
         }[command_data.command]
 
-        try:
-            changed = await self.__work_on_current_exam_package(trigger=manual_trigger)
-        except Exception as exception:
-            return ktp_controller.messages.CommandResultData(
-                command_uuid=command_uuid,
-                command_status=ktp_controller.messages.CommandStatus.ERROR,
-                error_message=str(exception),
-            )
-
-        if changed:
-            command_status = ktp_controller.messages.CommandStatus.OK
-        else:
-            command_status = ktp_controller.messages.CommandStatus.OK_NO_CHANGE
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid, command_status=command_status
-        )
+        if await self.__work_on_current_exam_package(trigger=manual_trigger):
+            return ktp_controller.messages.CommandStatus.OK
+        return ktp_controller.messages.CommandStatus.OK_NO_CHANGE
 
     async def __command_refresh_exam_info(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
-        try:
-            await self.__refresh_exams_task.request_refresh(is_spontaneous=False)
-        except Exception as exception:
-            return ktp_controller.messages.CommandResultData(
-                command_uuid=command_uuid,
-                command_status=ktp_controller.messages.CommandStatus.ERROR,
-                error_message=str(exception),
-            )
-
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=ktp_controller.messages.CommandStatus.OK,
-        )
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
+        await self.__refresh_exams_task.request_refresh(is_spontaneous=False)
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __command_check_tasks(
-        self,
-        command_uuid: pydantic.UUID4,
-        command_data: ktp_controller.messages.CommandData,
-    ) -> ktp_controller.messages.CommandResultData:
+        self, command_data: ktp_controller.messages.CommandData
+    ) -> ktp_controller.messages.CommandStatus:
         # Only wake up the task loop: running tasks here would block
         # handling of other API messages.
         self.__scheduled_tasks_task.mark_dirty()
-        return ktp_controller.messages.CommandResultData(
-            command_uuid=command_uuid,
-            command_status=ktp_controller.messages.CommandStatus.OK,
-        )
+        return ktp_controller.messages.CommandStatus.OK
 
     async def __prepare_current_exam_package(
         self,
@@ -1069,25 +962,9 @@ class Agent:
                             error_message="critical internal error",
                         )
                     else:
-                        _LOGGER.info("Executing command %r...", command_data.command)
-                        try:
-                            command_result = await self.__commands[
-                                command_data.command
-                            ](message["uuid"], command_data)
-                        except Exception:
-                            _LOGGER.exception(
-                                "Executing command %r failed", command_data.command
-                            )
-                            command_result = ktp_controller.messages.CommandResultData(
-                                command_uuid=message["uuid"],
-                                command_status=ktp_controller.messages.CommandStatus.ERROR,
-                                error_message="critical internal error",
-                            )
-                        else:
-                            _LOGGER.info(
-                                "Executed command %r successfully.",
-                                command_data.command,
-                            )
+                        command_result = await _run_command(
+                            self.__commands, message["uuid"], command_data
+                        )
                     await websock.send(
                         ktp_controller.messages.CommandResultMessage(
                             kind=ktp_controller.messages.MessageKind.COMMAND_RESULT,
