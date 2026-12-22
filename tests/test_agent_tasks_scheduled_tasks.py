@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 import ktp_controller.agent.tasks.scheduled_tasks as scheduled_tasks
@@ -134,3 +136,34 @@ async def test_run_due_tasks_skips_task_when_mark_running_fails(mocker):
     await task._ScheduledTasksTask__run_due_tasks()
 
     mark_finished_mock.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_run_ticker_checks_again_when_marked_dirty_during_a_check(mocker):
+    checked_twice = asyncio.Event()
+    call_count = 0
+
+    async def get_is_idle():
+        return True
+
+    task = scheduled_tasks.ScheduledTasksTask(
+        interval_sec=9999, get_is_idle=get_is_idle
+    )
+
+    async def get_due(*, is_idle):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            task.mark_dirty()
+            raise RuntimeError("api down")
+        checked_twice.set()
+        return []
+
+    mocker.patch("ktp_controller.api.client.get_due_scheduled_tasks", get_due)
+
+    ticker = asyncio.create_task(task.run_ticker())
+    try:
+        await asyncio.wait_for(checked_twice.wait(), timeout=5)
+    finally:
+        ticker.cancel()
+        await asyncio.gather(ticker, return_exceptions=True)
