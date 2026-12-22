@@ -1,6 +1,7 @@
 # Standard library imports
 import asyncio
 import collections.abc
+import functools
 import json
 import logging
 import typing
@@ -15,6 +16,7 @@ import sqlalchemy.sql
 
 import ktp_controller.agent.utils
 import ktp_controller.api.utils
+import ktp_controller.events
 import ktp_controller.messages
 import ktp_controller.pydantic
 import ktp_controller.redis
@@ -23,6 +25,7 @@ from ktp_controller.api import models
 
 # Internal imports
 from ktp_controller.api.database import get_db
+from ktp_controller.api.event.log import record_event
 
 # Relative imports
 from . import schemas
@@ -35,6 +38,12 @@ __all__ = [
 ]
 
 router = fastapi.APIRouter(tags=["system"])
+
+# Internal signals, not worth logging.
+_UNLOGGED_COMMANDS = (
+    ktp_controller.messages.Command.CHECK_TASKS,
+    ktp_controller.messages.Command.CREATE_STATUS_REPORT,
+)
 
 
 async def _keep_silent_websocket_alive(websock: fastapi.WebSocket) -> None:
@@ -84,8 +93,69 @@ async def _handle_websocket(
         )
 
 
-async def _send_async_command(command_data: ktp_controller.messages.CommandData) -> str:
-    command_message = await ktp_controller.agent.utils.send_command(command_data)
+def _record_command_sent(
+    db: sqlalchemy.orm.Session,
+    command_message: ktp_controller.messages.CommandMessage,
+) -> None:
+    if command_message.data.command in _UNLOGGED_COMMANDS:
+        return
+    try:
+        record_event(
+            db,
+            ktp_controller.events.EventType.COMMAND_SENT,
+            str(command_message.uuid),
+            data=command_message.data.model_dump(mode="json"),
+        )
+        db.commit()
+    except Exception:
+        # The log must never stop a command from being sent.
+        db.rollback()
+        _LOGGER.exception("Failed to log a sent command")
+
+
+def _record_command_result(
+    db: sqlalchemy.orm.Session,
+    result: ktp_controller.messages.CommandResultData,
+) -> None:
+    subject_id = str(result.command_uuid)
+    try:
+        sent_event = (
+            db.query(models.Event)
+            .filter_by(
+                type=str(ktp_controller.events.EventType.COMMAND_SENT),
+                subject_id=subject_id,
+            )
+            .first()
+        )
+        if sent_event is not None:
+            record_event(
+                db,
+                ktp_controller.events.EventType.COMMAND_FINISHED,
+                subject_id,
+                data={
+                    "command": sent_event.data["command"],
+                    "command_status": str(result.command_status),
+                    "error_message": result.error_message,
+                },
+            )
+        # Also ends the transaction started by the query, which
+        # would otherwise linger as long as the websocket does.
+        db.commit()
+    except Exception:
+        db.rollback()
+        _LOGGER.exception("Failed to log a command result")
+
+
+async def _send_async_command(
+    command_data: ktp_controller.messages.CommandData,
+    *,
+    db: sqlalchemy.orm.Session | None = None,
+) -> str:
+    command_message = ktp_controller.messages.CommandMessage(data=command_data)
+    if db is not None:
+        # Before sending, so that the result cannot be logged first.
+        _record_command_sent(db, command_message)
+    await ktp_controller.agent.utils.send_command_message(command_message)
     await ktp_controller.ui.forward_command_message(command_message)
     return str(command_message.uuid)
 
@@ -100,8 +170,11 @@ Command will be executed soon after the response is sent.
 Return asynchronous message UUID as application/json body.
 """,
 )
-async def _async_command(command_data: ktp_controller.messages.CommandData) -> str:
-    return await _send_async_command(command_data)
+async def _async_command(
+    command_data: ktp_controller.messages.CommandData,
+    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
+) -> str:
+    return await _send_async_command(command_data, db=db)
 
 
 @router.websocket("/ui_websocket")
@@ -204,7 +277,9 @@ async def _get_last_status_report(
         return None
 
 
-async def _communicate_with_agent(websock: fastapi.WebSocket) -> None:
+async def _communicate_with_agent(
+    websock: fastapi.WebSocket, *, db: sqlalchemy.orm.Session
+) -> None:
     async for message in websock.iter_json():
         if message["kind"] == ktp_controller.messages.MessageKind.PING:
             ping_message = ktp_controller.messages.PingMessage.model_validate(message)
@@ -223,6 +298,7 @@ async def _communicate_with_agent(websock: fastapi.WebSocket) -> None:
                 _LOGGER.error(
                     "Agent command %r failed", command_result_message.data.command_uuid
                 )
+            _record_command_result(db, command_result_message.data)
             await ktp_controller.ui.forward_command_result_message(
                 command_result_message
             )
@@ -234,9 +310,10 @@ async def _communicate_with_agent(websock: fastapi.WebSocket) -> None:
 @router.websocket("/agent_websocket")
 async def _agent_websocket(
     websock: fastapi.WebSocket,
+    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> None:
     await _handle_websocket(
-        _communicate_with_agent,
+        functools.partial(_communicate_with_agent, db=db),
         websock=websock,
         channel=ktp_controller.agent.utils.PUBSUB_CHANNEL,
     )
