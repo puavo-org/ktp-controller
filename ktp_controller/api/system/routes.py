@@ -96,6 +96,7 @@ async def _handle_websocket(
 def _record_command_sent(
     db: sqlalchemy.orm.Session,
     command_message: ktp_controller.messages.CommandMessage,
+    actor: str | None,
 ) -> None:
     if command_message.data.command in _UNLOGGED_COMMANDS:
         return
@@ -104,6 +105,7 @@ def _record_command_sent(
             db,
             ktp_controller.events.EventType.COMMAND_SENT,
             str(command_message.uuid),
+            actor=actor,
             data=command_message.data.model_dump(mode="json"),
         )
         db.commit()
@@ -150,11 +152,12 @@ async def _send_async_command(
     command_data: ktp_controller.messages.CommandData,
     *,
     db: sqlalchemy.orm.Session | None = None,
+    actor: str | None = None,
 ) -> str:
     command_message = ktp_controller.messages.CommandMessage(data=command_data)
     if db is not None:
         # Before sending, so that the result cannot be logged first.
-        _record_command_sent(db, command_message)
+        _record_command_sent(db, command_message, actor)
     await ktp_controller.agent.utils.send_command_message(command_message)
     await ktp_controller.ui.forward_command_message(command_message)
     return str(command_message.uuid)
@@ -172,9 +175,10 @@ Return asynchronous message UUID as application/json body.
 )
 async def _async_command(
     command_data: ktp_controller.messages.CommandData,
+    created_by: str | None = None,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> str:
-    return await _send_async_command(command_data, db=db)
+    return await _send_async_command(command_data, db=db, actor=created_by)
 
 
 @router.websocket("/ui_websocket")

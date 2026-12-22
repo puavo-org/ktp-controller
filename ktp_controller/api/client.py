@@ -275,6 +275,7 @@ async def async_command(
     session_uuid: str | None = None,
     student_uuid: str | None = None,
     allow: bool | None = None,
+    created_by: str | None = None,
     **kwargs: typing.Any,
 ) -> str:
     json_body: dict[str, typing.Any] = {"command": command}
@@ -285,6 +286,8 @@ async def async_command(
     if allow is not None:
         json_body["allow"] = allow
     kwargs["json"] = json_body
+    if created_by is not None:
+        kwargs["params"] = {"created_by": created_by}
 
     return typing.cast(str, await _post("/api/v1/system/async_command", **kwargs))
 
