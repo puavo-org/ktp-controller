@@ -260,6 +260,9 @@ class ScheduledExamPackage(Base):  # type: ignore
 
 class ScheduledTask(Base):  # type: ignore
     __tablename__ = "scheduled_task"
+    # A dbid must never be reused: the event log refers to tasks by it,
+    # also after their rows are gone.
+    __table_args__ = ({"sqlite_autoincrement": True},)
 
     dbid: Mapped[int] = mapped_column(
         sqlalchemy.Integer,
