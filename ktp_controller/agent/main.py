@@ -285,7 +285,6 @@ class Agent:
             ktp_controller.messages.Command.ALLOW_AUDIO_REPLAY: self.__command_allow_audio_replay,
             ktp_controller.messages.Command.END_STUDENT_EXAM: self.__command_end_student_exam,
             ktp_controller.messages.Command.REFRESH_EXAM_INFO: self.__command_refresh_exam_info,
-            ktp_controller.messages.Command.CHECK_TASKS: self.__command_check_tasks,
         }
 
     @property
@@ -405,14 +404,6 @@ class Agent:
         self, command_data: ktp_controller.messages.CommandData
     ) -> ktp_controller.messages.CommandStatus:
         await self.__refresh_exams_task.request_refresh(is_spontaneous=False)
-        return ktp_controller.messages.CommandStatus.OK
-
-    async def __command_check_tasks(
-        self, command_data: ktp_controller.messages.CommandData
-    ) -> ktp_controller.messages.CommandStatus:
-        # Only wake up the task loop: running tasks here would block
-        # handling of other API messages.
-        self.__scheduled_tasks_task.mark_dirty()
         return ktp_controller.messages.CommandStatus.OK
 
     async def __prepare_current_exam_package(

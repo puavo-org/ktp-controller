@@ -36,12 +36,14 @@ HANDLERS: dict[
 
 
 class ScheduledTasksTask:
-    """Checks the API for due scheduled tasks and runs them one at a time.
+    """Polls the API for due scheduled tasks and runs them one at a time.
 
-    Tasks are checked every interval_sec, and right away when
-    mark_dirty() is called. A single run_ticker() loop does both, so
-    at most one scheduled task is running at a time; no extra locking
-    required.
+    Built on periodic() rather than the CoalescingQueue producer/
+    consumer pattern used elsewhere in this package: this is a plain
+    "poll on an interval" task with no external trigger, and
+    periodic() already awaits each tick's body before the next one
+    fires, which is exactly the serialization ("at most one scheduled
+    task running at a time") this needs; no extra locking required.
     """
 
     def __init__(
@@ -52,11 +54,6 @@ class ScheduledTasksTask:
     ) -> None:
         self.__interval_sec = interval_sec
         self.__get_is_idle = get_is_idle
-        self.__signal = base.DirtySignal()
-
-    def mark_dirty(self) -> None:
-        """Check for due tasks without waiting for the interval to pass."""
-        self.__signal.mark_dirty()
 
     async def __run_due_tasks(self) -> None:
         is_idle = await self.__get_is_idle()
@@ -122,10 +119,9 @@ class ScheduledTasksTask:
             )
 
     async def run_ticker(self) -> None:
-        async with base.task_guard("scheduled tasks"):
-            while not base.SHUTDOWN_EVENT.is_set():
-                try:
-                    await self.__run_due_tasks()
-                except Exception:
-                    _LOGGER.exception("checking for due scheduled tasks failed")
-                await self.__signal.wait_dirty_or_timeout(self.__interval_sec)
+        await base.periodic(
+            "scheduled tasks",
+            self.__interval_sec,
+            self.__run_due_tasks,
+            on_error_message="polling for due scheduled tasks failed",
+        )

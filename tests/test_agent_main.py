@@ -175,8 +175,8 @@ def test_should_not_download_nonfinal_answers_without_active_students():
     )
 
 
-async def _run_check_tasks_command(handler):
-    command = ktp_controller.messages.Command.CHECK_TASKS
+async def _run_simple_command(handler):
+    command = ktp_controller.messages.Command.CREATE_STATUS_REPORT
     command_uuid = uuid.uuid4()
     result = await agent_main._run_command(
         {command: handler},
@@ -199,7 +199,7 @@ async def test_run_command_reports_status_of_handler(command_status):
     async def handler(command_data):
         return command_status
 
-    assert await _run_check_tasks_command(handler) == (command_status, None)
+    assert await _run_simple_command(handler) == (command_status, None)
 
 
 @pytest.mark.anyio
@@ -210,7 +210,7 @@ async def test_run_command_reports_error_when_handler_raises(exception):
     async def handler(command_data):
         raise exception
 
-    assert await _run_check_tasks_command(handler) == (
+    assert await _run_simple_command(handler) == (
         ktp_controller.messages.CommandStatus.ERROR,
         "boom",
     )

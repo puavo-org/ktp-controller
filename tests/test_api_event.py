@@ -57,11 +57,10 @@ def test_command_and_its_result_are_logged(client, testdb, mocker):
     }
 
 
-@pytest.mark.parametrize("command", ["check_tasks", "create_status_report"])
-def test_internal_signals_are_not_logged(client, testdb, mocker, command):
+def test_internal_signals_are_not_logged(client, testdb, mocker):
     mocker.patch("ktp_controller.agent.utils.send_command_message", return_value=True)
 
-    response = _send_command(client, command)
+    response = _send_command(client, "create_status_report")
     assert_response(response, expected_status_code=202)
 
     assert _list_events(client) == []
@@ -94,10 +93,7 @@ def test_command_fails_when_no_agent_is_connected(client, testdb, mocker):
 @pytest.mark.parametrize(
     ("final_state", "last_error"), [("succeeded", None), ("failed", "boom")]
 )
-def test_scheduled_task_transitions_are_logged(
-    client, testdb, mocker, final_state, last_error
-):
-    mocker.patch("ktp_controller.agent.utils.send_command")
+def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last_error):
     prefix = "/api/v1/scheduled_task"
 
     response = client.post(
@@ -130,8 +126,7 @@ def test_scheduled_task_transitions_are_logged(
     assert events[-1]["data"] == {"task_type": "noop", "last_error": last_error}
 
 
-def test_cancelled_scheduled_task_is_logged(client, testdb, mocker):
-    mocker.patch("ktp_controller.agent.utils.send_command")
+def test_cancelled_scheduled_task_is_logged(client, testdb):
     response = client.post(
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},

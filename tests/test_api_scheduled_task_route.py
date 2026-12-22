@@ -1,8 +1,6 @@
 import datetime
 
 # Internal imports
-import pytest
-
 from ktp_controller.api import models
 
 # Relative imports
@@ -318,36 +316,3 @@ def test_requeue_stale_running_tasks__moves_running_back_to_pending(
     response = client.post("/api/v1/scheduled_task/requeue_stale_running_tasks")
     assert_response(response, expected_status_code=200)
     assert response.json() == 0
-
-
-@pytest.mark.parametrize(
-    ("trigger_kind", "expected_send_count"), [("immediate", 1), ("when_idle", 0)]
-)
-def test_create_task__asks_agent_to_check_only_immediate_tasks(
-    client, testdb, utcnow, mocker, trigger_kind, expected_send_count
-):
-    send_mock = mocker.patch("ktp_controller.agent.utils.send_command")
-
-    response = client.post(
-        "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": trigger_kind}},
-    )
-
-    assert_response(response, expected_status_code=200)
-    assert send_mock.await_count == expected_send_count
-
-
-def test_create_task__succeeds_when_agent_cannot_be_asked(
-    client, testdb, utcnow, mocker
-):
-    mocker.patch(
-        "ktp_controller.agent.utils.send_command",
-        side_effect=RuntimeError("redis down"),
-    )
-
-    response = client.post(
-        "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
-    )
-
-    assert_response(response, expected_status_code=200)

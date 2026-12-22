@@ -40,10 +40,7 @@ __all__ = [
 router = fastapi.APIRouter(tags=["system"])
 
 # Internal signals, not worth logging.
-_UNLOGGED_COMMANDS = (
-    ktp_controller.messages.Command.CHECK_TASKS,
-    ktp_controller.messages.Command.CREATE_STATUS_REPORT,
-)
+_UNLOGGED_COMMANDS = (ktp_controller.messages.Command.CREATE_STATUS_REPORT,)
 
 
 async def _keep_silent_websocket_alive(websock: fastapi.WebSocket) -> None:
