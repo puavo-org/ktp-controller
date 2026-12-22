@@ -58,6 +58,7 @@ class Command(enum.StrEnum):
     ALLOW_AUDIO_REPLAY = "allow_audio_replay"
     END_STUDENT_EXAM = "end_student_exam"
     REFRESH_EXAM_INFO = "refresh_exam_info"
+    CHECK_TASKS = "check_tasks"
 
     def __str__(self) -> str:
         return self.value
@@ -105,6 +106,7 @@ class SimpleCommandData(ktp_controller.pydantic.BaseModel):
         Command.CREATE_STATUS_REPORT,
         Command.CHANGE_STUDENT_ACCESS_CODE,
         Command.REFRESH_EXAM_INFO,
+        Command.CHECK_TASKS,
     ]
 
 
