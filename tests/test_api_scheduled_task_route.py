@@ -217,6 +217,21 @@ def test_mark_task_finished__rejects_invalid_target_state(client, testdb, utcnow
     assert_response(response, expected_status_code=422)
 
 
+def test_mark_task_finished__rejects_last_error_on_success(client, testdb, utcnow):
+    create_response = client.post(
+        "/api/v1/scheduled_task/create_task",
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+    )
+    dbid = create_response.json()["dbid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+
+    response = client.post(
+        "/api/v1/scheduled_task/mark_task_finished",
+        json={"dbid": dbid, "state": "succeeded", "last_error": "boom"},
+    )
+    assert_response(response, expected_status_code=422)
+
+
 def test_mark_task_finished__rejects_non_running_task(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
