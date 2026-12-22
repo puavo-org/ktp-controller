@@ -1,6 +1,10 @@
 import datetime
+import uuid
+
+import pytest
 
 import ktp_controller.agent.main as agent_main
+import ktp_controller.messages
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 _SAMPLE_REPORT: dict = {"v": 4, "created_at": _T0}
@@ -168,4 +172,45 @@ def test_should_download_nonfinal_answers_with_active_students():
 def test_should_not_download_nonfinal_answers_without_active_students():
     assert not agent_main._should_download_answers(
         is_final=False, no_active_students=True
+    )
+
+
+async def _run_check_tasks_command(handler):
+    command = ktp_controller.messages.Command.CHECK_TASKS
+    command_uuid = uuid.uuid4()
+    result = await agent_main._run_command(
+        {command: handler},
+        command_uuid,
+        ktp_controller.messages.SimpleCommandData(command=command),
+    )
+    assert result.command_uuid == command_uuid
+    return result.command_status, result.error_message
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "command_status",
+    [
+        ktp_controller.messages.CommandStatus.OK,
+        ktp_controller.messages.CommandStatus.OK_NO_CHANGE,
+    ],
+)
+async def test_run_command_reports_status_of_handler(command_status):
+    async def handler(command_data):
+        return command_status
+
+    assert await _run_check_tasks_command(handler) == (command_status, None)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "exception", [agent_main._CommandError("boom"), RuntimeError("boom")]
+)
+async def test_run_command_reports_error_when_handler_raises(exception):
+    async def handler(command_data):
+        raise exception
+
+    assert await _run_check_tasks_command(handler) == (
+        ktp_controller.messages.CommandStatus.ERROR,
+        "boom",
     )
