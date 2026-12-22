@@ -10,7 +10,7 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "f=$(jq -r '.tool_input.file_path'); case \"$f\" in *.py) uv ruff check --fix \"$f\" ;; esac; make format"
+                        "command": "f=$(jq -r '.tool_input.file_path'); case \"$f\" in *.py) uv ruff check --fix \"$f\" ;; esac; make -C \"$(git rev-parse --show-toplevel)\" format"
                     }
                 ]
             }
