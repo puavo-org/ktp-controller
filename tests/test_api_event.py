@@ -104,7 +104,7 @@ def test_scheduled_task_transitions_are_logged(
         f"{prefix}/create_task",
         json={
             "payload": {"type": "noop"},
-            "trigger": {"kind": "immediate"},
+            "trigger": {"kind": "when_idle"},
             "created_by": "alice",
         },
     )

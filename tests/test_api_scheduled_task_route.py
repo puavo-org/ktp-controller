@@ -70,7 +70,7 @@ def test_create_task__invalid_payload(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={
             "payload": {"type": "not_a_real_type"},
-            "trigger": {"kind": "immediate"},
+            "trigger": {"kind": "when_idle"},
         },
     )
     assert_response(response, expected_status_code=422)
@@ -137,7 +137,7 @@ def test_get_due_tasks__when_idle_requires_is_idle_and_not_before_passed(
 def test_get_due_tasks__excludes_non_pending(client, testdb, utcnow):
     response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -152,7 +152,7 @@ def test_get_due_tasks__excludes_non_pending(client, testdb, utcnow):
 def test_mark_task_running__transitions_from_pending(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
 
@@ -167,7 +167,7 @@ def test_mark_task_running__transitions_from_pending(client, testdb, utcnow):
 def test_mark_task_running__rejects_already_running(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -189,7 +189,7 @@ def test_mark_task_finished__succeeded_and_failed(client, testdb, utcnow):
     for next_state, last_error in (("succeeded", None), ("failed", "boom")):
         create_response = client.post(
             "/api/v1/scheduled_task/create_task",
-            json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+            json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
         )
         dbid = create_response.json()["dbid"]
         client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -207,7 +207,7 @@ def test_mark_task_finished__succeeded_and_failed(client, testdb, utcnow):
 def test_mark_task_finished__rejects_invalid_target_state(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -222,7 +222,7 @@ def test_mark_task_finished__rejects_invalid_target_state(client, testdb, utcnow
 def test_mark_task_finished__rejects_last_error_on_success(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -237,7 +237,7 @@ def test_mark_task_finished__rejects_last_error_on_success(client, testdb, utcno
 def test_mark_task_finished__rejects_non_running_task(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
 
@@ -251,7 +251,7 @@ def test_mark_task_finished__rejects_non_running_task(client, testdb, utcnow):
 def test_cancel_task__transitions_from_pending(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
 
@@ -263,7 +263,7 @@ def test_cancel_task__transitions_from_pending(client, testdb, utcnow):
 def test_cancel_task__rejects_non_pending_task(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
@@ -275,13 +275,13 @@ def test_cancel_task__rejects_non_pending_task(client, testdb, utcnow):
 def test_list_tasks__filters_by_state(client, testdb, utcnow):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     pending_dbid = create_response.json()["dbid"]
 
     create_response2 = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     running_dbid = create_response2.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": running_dbid})
@@ -302,7 +302,7 @@ def test_requeue_stale_running_tasks__moves_running_back_to_pending(
 ):
     create_response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "immediate"}},
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     dbid = create_response.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
