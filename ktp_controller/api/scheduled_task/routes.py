@@ -1,4 +1,5 @@
 # Standard library imports
+import datetime
 import logging
 import typing
 
@@ -71,6 +72,25 @@ async def _ask_agent_to_check_tasks() -> None:
         # The task is already committed, failing the request would
         # invite a duplicate. Agent finds the task by polling.
         _LOGGER.exception("failed to ask Agent to check scheduled tasks")
+
+
+def _require_state(
+    db_task: models.ScheduledTask,
+    state: ktp_controller.scheduled_tasks.ScheduledTaskState,
+) -> None:
+    if db_task.state != str(state):
+        raise fastapi.exceptions.HTTPException(
+            409, detail=f"scheduled task is not {state} (state={db_task.state!r})"
+        )
+
+
+def _set_state(
+    db_task: models.ScheduledTask,
+    state: ktp_controller.scheduled_tasks.ScheduledTaskState,
+    utcnow: datetime.datetime,
+) -> None:
+    db_task.state = str(state)
+    db_task.state_changed_at = utcnow
 
 
 @router.post(
@@ -183,14 +203,12 @@ async def _mark_task_running(
 ) -> dict[str, typing.Any]:
     db_task = _get_db_scheduled_task_or_404(db, data.dbid)
 
-    if db_task.state != str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING):
-        raise fastapi.exceptions.HTTPException(
-            409, detail=f"scheduled task is not pending (state={db_task.state!r})"
-        )
+    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
 
     utcnow = ktp_controller.utils.utcnow()
-    db_task.state = str(ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING)
-    db_task.state_changed_at = utcnow
+    _set_state(
+        db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING, utcnow
+    )
     db_task.started_at = utcnow
     db.commit()
     db.refresh(db_task)
@@ -209,14 +227,10 @@ async def _mark_task_finished(
 ) -> dict[str, typing.Any]:
     db_task = _get_db_scheduled_task_or_404(db, data.dbid)
 
-    if db_task.state != str(ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING):
-        raise fastapi.exceptions.HTTPException(
-            409, detail=f"scheduled task is not running (state={db_task.state!r})"
-        )
+    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING)
 
     utcnow = ktp_controller.utils.utcnow()
-    db_task.state = str(data.state)
-    db_task.state_changed_at = utcnow
+    _set_state(db_task, data.state, utcnow)
     db_task.finished_at = utcnow
     db_task.last_error = data.last_error
     db.commit()
@@ -236,14 +250,12 @@ async def _cancel_task(
 ) -> dict[str, typing.Any]:
     db_task = _get_db_scheduled_task_or_404(db, data.dbid)
 
-    if db_task.state != str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING):
-        raise fastapi.exceptions.HTTPException(
-            409, detail=f"scheduled task is not pending (state={db_task.state!r})"
-        )
+    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
 
     utcnow = ktp_controller.utils.utcnow()
-    db_task.state = str(ktp_controller.scheduled_tasks.ScheduledTaskState.CANCELLED)
-    db_task.state_changed_at = utcnow
+    _set_state(
+        db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.CANCELLED, utcnow
+    )
     db_task.finished_at = utcnow
     db.commit()
     db.refresh(db_task)
@@ -267,8 +279,9 @@ async def _requeue_stale_running_tasks(
         .all()
     )
     for db_task in db_stale_tasks:
-        db_task.state = str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
-        db_task.state_changed_at = utcnow
+        _set_state(
+            db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING, utcnow
+        )
         db_task.started_at = None
 
     db.commit()
