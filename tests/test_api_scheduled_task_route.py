@@ -309,3 +309,19 @@ def test_requeue_stale_running_tasks__moves_running_back_to_pending(
     response = client.post("/api/v1/scheduled_task/requeue_stale_running_tasks")
     assert_response(response, expected_status_code=200)
     assert response.json() == 0
+
+
+def test_create_task__never_reuses_dbid(client, testdb, utcnow):
+    def create_task():
+        response = client.post(
+            "/api/v1/scheduled_task/create_task",
+            json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+        )
+        assert_response(response, expected_status_code=200)
+        return response.json()["dbid"]
+
+    deleted_dbid = create_task()
+    testdb.query(models.ScheduledTask).delete()
+    testdb.commit()
+
+    assert create_task() > deleted_dbid
