@@ -10,6 +10,7 @@ import uvicorn
 
 # Internal imports
 import ktp_controller.api.database
+import ktp_controller.api.event.routes
 import ktp_controller.api.exam.routes
 import ktp_controller.api.scheduled_task.routes
 import ktp_controller.api.system.routes
@@ -58,6 +59,7 @@ APP = fastapi.FastAPI(lifespan=_lifespan)
 APP.state.pubsub_broadcaster = ktp_controller.api.utils.PubSubBroadcaster(
     redis_url=SETTINGS.redis_url
 )
+APP.include_router(ktp_controller.api.event.routes.router, prefix="/api/v1/event")
 APP.include_router(ktp_controller.api.exam.routes.router, prefix="/api/v1/exam")
 APP.include_router(
     ktp_controller.api.scheduled_task.routes.router, prefix="/api/v1/scheduled_task"

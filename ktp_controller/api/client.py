@@ -25,10 +25,12 @@ __all__ = [
     "async_command",
     "cancel_scheduled_task",
     "create_scheduled_task",
+    "delete_old_events",
     "delete_old_exam_info",
     "get_current_exam_package",
     "get_due_scheduled_tasks",
     "get_locked_exam_packages",
+    "list_events",
     "list_scheduled_tasks",
     "mark_scheduled_task_finished",
     "mark_scheduled_task_running",
@@ -318,6 +320,23 @@ async def delete_old_exam_info(*, older_than_days: int, **kwargs: typing.Any) ->
         "None",
         await _post("/api/v1/exam/delete_old_exam_info", **kwargs),
     )
+
+
+async def list_events(
+    *, limit: int = 100, **kwargs: typing.Any
+) -> list[dict[str, typing.Any]]:
+    kwargs["json"] = {"limit": limit}
+
+    return typing.cast(
+        "list[dict[str, typing.Any]]",
+        await _post("/api/v1/event/list_events", **kwargs),
+    )
+
+
+async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> int:
+    kwargs["json"] = {"older_than_days": older_than_days}
+
+    return typing.cast(int, await _post("/api/v1/event/delete_old_events", **kwargs))
 
 
 async def create_scheduled_task(
