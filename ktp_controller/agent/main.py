@@ -265,6 +265,9 @@ class Agent:
             str(
                 ktp_controller.messages.Command.REFRESH_EXAM_INFO
             ): self.__command_refresh_exam_info,
+            str(
+                ktp_controller.messages.Command.CHECK_TASKS
+            ): self.__command_check_tasks,
         }
 
     @property
@@ -495,6 +498,19 @@ class Agent:
                 error_message=str(exception),
             )
 
+        return ktp_controller.messages.CommandResultData(
+            command_uuid=command_uuid,
+            command_status=ktp_controller.messages.CommandStatus.OK,
+        )
+
+    async def __command_check_tasks(
+        self,
+        command_uuid: pydantic.UUID4,
+        command_data: ktp_controller.messages.CommandData,
+    ) -> ktp_controller.messages.CommandResultData:
+        # Only wake up the task loop: running tasks here would block
+        # handling of other API messages.
+        self.__scheduled_tasks_task.mark_dirty()
         return ktp_controller.messages.CommandResultData(
             command_uuid=command_uuid,
             command_status=ktp_controller.messages.CommandStatus.OK,
