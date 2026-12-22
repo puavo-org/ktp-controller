@@ -74,6 +74,15 @@ class MarkScheduledTaskFinishedData(ktp_controller.pydantic.BaseModel):
             raise ValueError("state must be succeeded or failed", self.state)
         return self
 
+    @pydantic.model_validator(mode="after")
+    def check_last_error(self) -> Self:
+        if (
+            self.last_error is not None
+            and self.state != ktp_controller.scheduled_tasks.ScheduledTaskState.FAILED
+        ):
+            raise ValueError("last_error is allowed only in failed state", self.state)
+        return self
+
 
 class CancelScheduledTaskData(ktp_controller.pydantic.BaseModel):
     dbid: int
