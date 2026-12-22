@@ -148,17 +148,41 @@ def _record_command_result(
         _LOGGER.exception("Failed to log a command result")
 
 
+def _record_command_undelivered(
+    db: sqlalchemy.orm.Session,
+    command_message: ktp_controller.messages.CommandMessage,
+) -> None:
+    if command_message.data.command in _UNLOGGED_COMMANDS:
+        return
+    try:
+        record_event(
+            db,
+            ktp_controller.events.EventType.COMMAND_UNDELIVERED,
+            str(command_message.uuid),
+            data={"command": str(command_message.data.command)},
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        _LOGGER.exception("Failed to log an undelivered command")
+
+
 async def _send_async_command(
     command_data: ktp_controller.messages.CommandData,
     *,
     db: sqlalchemy.orm.Session | None = None,
     actor: str | None = None,
-) -> str:
+) -> str | None:
+    """Returns the UUID of the command message, or None if it could not
+    be delivered to Agent."""
     command_message = ktp_controller.messages.CommandMessage(data=command_data)
     if db is not None:
         # Before sending, so that the result cannot be logged first.
         _record_command_sent(db, command_message, actor)
-    await ktp_controller.agent.utils.send_command_message(command_message)
+    if not await ktp_controller.agent.utils.send_command_message(command_message):
+        if db is not None:
+            _record_command_undelivered(db, command_message)
+        return None
     await ktp_controller.ui.forward_command_message(command_message)
     return str(command_message.uuid)
 
@@ -178,7 +202,10 @@ async def _async_command(
     created_by: str | None = None,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> str:
-    return await _send_async_command(command_data, db=db, actor=created_by)
+    command_uuid = await _send_async_command(command_data, db=db, actor=created_by)
+    if command_uuid is None:
+        raise fastapi.exceptions.HTTPException(503, detail="Agent is not connected")
+    return command_uuid
 
 
 @router.websocket("/ui_websocket")

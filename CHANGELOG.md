@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
+### Added
+
+- API: keep a 30-day event log of commands, their results and
+  scheduled tasks, including which Web UI user sent a command. It can
+  be read with `/api/v1/event/list_events`.
+
+### Changed
+
+- A command sent while the agent is not connected now fails at once
+  with "Agent is not connected", instead of being silently lost and
+  leaving the CLI waiting.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

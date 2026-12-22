@@ -28,10 +28,11 @@ __all__ = [
 # Utils:
 
 
-async def pubsub_send(message: ktp_controller.messages.Message, channel: str) -> str:
+async def pubsub_send(message: ktp_controller.messages.Message, channel: str) -> int:
+    """Publishes message and returns the number of subscribers that got it."""
     message_dict = json.loads(message.model_dump_json())
     async with redis.from_url(SETTINGS.redis_url) as redis_client:
-        await redis_client.publish(
+        return await redis_client.publish(
             channel,
             json.dumps(
                 message_dict,
@@ -39,7 +40,6 @@ async def pubsub_send(message: ktp_controller.messages.Message, channel: str) ->
                 separators=(",", ":"),
             ).encode("ascii"),
         )
-    return typing.cast(str, message_dict["uuid"])
 
 
 @contextlib.asynccontextmanager

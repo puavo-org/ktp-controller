@@ -205,6 +205,7 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
 
 async def _dispatch_command(args: argparse.Namespace) -> int:
     # Lazily imported here to avoid long start-up time of this script.
+    import httpx2
     import websockets
 
     import ktp_controller.api.client
@@ -248,6 +249,13 @@ async def _dispatch_command(args: argparse.Namespace) -> int:
                     if str(command_result_data.command_uuid) != command_uuid:
                         continue
                     break
+    except httpx2.HTTPStatusError as http_error:
+        try:
+            detail = http_error.response.json()["detail"]
+        except (ValueError, KeyError):
+            detail = str(http_error)
+        print(f"ERROR: {args.COMMAND} failed: {detail}", file=sys.stderr)
+        return 1
     except ConnectionRefusedError:
         print(
             f"ERROR: {args.COMMAND} failed: failed to connect to the API at {ui_websock_url!r}: connection refused",

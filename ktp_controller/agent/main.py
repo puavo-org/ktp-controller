@@ -1033,19 +1033,22 @@ class Agent:
                             "Keycode cannot be changed by Exam-O-Matic, because auto control is not enabled."
                         )
                         continue
-                    await ktp_controller.api.client.async_command(
-                        ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE
-                    )
+                    command = ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE
                 elif message["type"] == "refresh_exams":
-                    await ktp_controller.api.client.async_command(
-                        ktp_controller.messages.Command.REFRESH_EXAM_INFO
-                    )
+                    command = ktp_controller.messages.Command.REFRESH_EXAM_INFO
                 else:
                     _LOGGER.error(
                         "received message of unknown type %r from Exam-O-Matic",
                         message["type"],
                     )
                     continue  # Unknown requests are not acked
+
+                try:
+                    await ktp_controller.api.client.async_command(command)
+                except Exception:
+                    # Not acked, because it was not carried out.
+                    _LOGGER.exception("failed to send command %r", command)
+                    continue
 
                 await ktp_controller.examomatic.client.websock_ack(websock, message)
 

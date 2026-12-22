@@ -25,19 +25,17 @@ PUBSUB_CHANNEL = f"ktp-controller__ui_messages__{uuid.uuid4()!s}"
 
 async def forward_command_message(
     command_message: ktp_controller.messages.CommandMessage,
-) -> str:
-    return await ktp_controller.redis.pubsub_send(command_message, PUBSUB_CHANNEL)
+) -> None:
+    await ktp_controller.redis.pubsub_send(command_message, PUBSUB_CHANNEL)
 
 
 async def forward_command_result_message(
     command_result_message: ktp_controller.messages.CommandResultMessage,
-) -> str:
-    return await ktp_controller.redis.pubsub_send(
-        command_result_message, PUBSUB_CHANNEL
-    )
+) -> None:
+    await ktp_controller.redis.pubsub_send(command_result_message, PUBSUB_CHANNEL)
 
 
-async def broadcast_status_report(status_report_dict: dict[str, typing.Any]) -> str:
+async def broadcast_status_report(status_report_dict: dict[str, typing.Any]) -> None:
     status_report = ktp_controller.schemas.StatusReport.model_validate(
         status_report_dict
     )
@@ -48,12 +46,12 @@ async def broadcast_status_report(status_report_dict: dict[str, typing.Any]) -> 
         data=status_report_data
     )
 
-    return await ktp_controller.redis.pubsub_send(status_report_message, PUBSUB_CHANNEL)
+    await ktp_controller.redis.pubsub_send(status_report_message, PUBSUB_CHANNEL)
 
 
-async def broadcast_abitti2_stats_changed() -> str:
+async def broadcast_abitti2_stats_changed() -> None:
     abitti2_stats_changed_message = ktp_controller.messages.Abitti2StatsChangedMessage()
 
-    return await ktp_controller.redis.pubsub_send(
+    await ktp_controller.redis.pubsub_send(
         abitti2_stats_changed_message, PUBSUB_CHANNEL
     )
