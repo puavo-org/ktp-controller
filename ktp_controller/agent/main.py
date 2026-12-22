@@ -31,6 +31,7 @@ import ktp_controller.agent.tasks.answers_upload
 import ktp_controller.agent.tasks.base
 import ktp_controller.agent.tasks.disk_space_monitor
 import ktp_controller.agent.tasks.file_cleanup
+import ktp_controller.agent.tasks.old_event_cleanup
 import ktp_controller.agent.tasks.old_exam_info_cleanup
 import ktp_controller.agent.tasks.refresh_exams
 import ktp_controller.agent.tasks.scheduled_tasks
@@ -212,6 +213,11 @@ class Agent:
         self.__old_exam_info_cleanup_task = (
             ktp_controller.agent.tasks.old_exam_info_cleanup.OldExamInfoCleanupTask(
                 interval_sec=3600, older_than_days=14
+            )
+        )
+        self.__old_event_cleanup_task = (
+            ktp_controller.agent.tasks.old_event_cleanup.OldEventCleanupTask(
+                interval_sec=3600, older_than_days=30
             )
         )
         self.__disk_space_monitor_task = (
@@ -1627,6 +1633,7 @@ class Agent:
                 tg.create_task(self.__answers_upload_task.run_ticker())
                 tg.create_task(self.__file_cleanup_task.run_ticker())
                 tg.create_task(self.__old_exam_info_cleanup_task.run_ticker())
+                tg.create_task(self.__old_event_cleanup_task.run_ticker())
                 tg.create_task(self.__disk_space_monitor_task.run_ticker())
                 tg.create_task(self.__scheduled_tasks_task.run_ticker())
                 tg.create_task(self.__status_report_task.run_consumer())

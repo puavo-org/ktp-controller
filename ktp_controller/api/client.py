@@ -333,10 +333,10 @@ async def list_events(
     )
 
 
-async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> int:
+async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> None:
     kwargs["json"] = {"older_than_days": older_than_days}
 
-    return typing.cast(int, await _post("/api/v1/event/delete_old_events", **kwargs))
+    await _post("/api/v1/event/delete_old_events", **kwargs)
 
 
 async def create_scheduled_task(
