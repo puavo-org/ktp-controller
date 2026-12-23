@@ -227,6 +227,20 @@ async def _command_list_scheduled_tasks(
     )
 
 
+async def _command_event_log(args: argparse.Namespace, ui_websock: typing.Any) -> None:
+    import ktp_controller.api.client
+
+    _print_as_yaml(await ktp_controller.api.client.list_events(limit=args.limit))
+
+
+def _event_limit(value: str) -> int:
+    # The API accepts this range, see
+    # ktp_controller.api.event.schemas.ListEventsData.
+    if not value.isdecimal() or not 1 <= int(value) <= 1000:
+        raise argparse.ArgumentTypeError(f"not a number from 1 to 1000: {value!r}")
+    return int(value)
+
+
 def _abitti2_version(value: str) -> str:
     # Checked here too, to fail without a traceback. See
     # ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload.
@@ -269,6 +283,7 @@ _COMMANDS: dict[
     "create_scheduled_task": _command_create_scheduled_task,
     "cancel_scheduled_task": _command_cancel_scheduled_task,
     "list_scheduled_tasks": _command_list_scheduled_tasks,
+    "event-log": _command_event_log,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
@@ -318,6 +333,16 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
             {
                 "help": "list only tasks in this state",
                 "choices": ("pending", "running", "succeeded", "failed", "cancelled"),
+            },
+        ),
+    ],
+    "event-log": [
+        (
+            ("--limit",),
+            {
+                "help": "number of events to show, newest first, at most 1000",
+                "type": _event_limit,
+                "default": 100,
             },
         ),
     ],
