@@ -19,16 +19,13 @@ __all__ = [
 def record_event(
     db: sqlalchemy.orm.Session,
     event_type: ktp_controller.events.EventType,
-    subject_id: str,
-    *,
-    data: dict[str, typing.Any] | None = None,
+    data: dict[str, typing.Any],
 ) -> None:
     """Adds an event to the session. Committing is up to the caller, so
     that an event can share the transaction of the change it describes."""
     db.add(
         models.Event(
             type=str(event_type),
-            subject_id=subject_id,
-            data={} if data is None else data,
+            data=data,
         )
     )

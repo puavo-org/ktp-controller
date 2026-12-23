@@ -38,13 +38,14 @@ def test_command_and_its_result_are_logged(client, testdb, mocker):
     )
 
     sent, finished = _list_events(client)
-    assert (sent["type"], sent["subject_id"]) == ("command_sent", command_uuid)
-    assert sent["data"] == {"command": "enable_auto_control"}
-    assert (finished["type"], finished["subject_id"]) == (
-        "command_finished",
-        command_uuid,
-    )
+    assert sent["type"] == "command_sent"
+    assert sent["data"] == {
+        "command_uuid": command_uuid,
+        "command": "enable_auto_control",
+    }
+    assert finished["type"] == "command_finished"
     assert finished["data"] == {
+        "command_uuid": command_uuid,
         "command": "enable_auto_control",
         "command_status": "error",
         "error_message": "boom",
@@ -114,8 +115,12 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
         "scheduled_task_running",
         f"scheduled_task_{final_state}",
     ]
-    assert {event["subject_id"] for event in events} == {uuid}
-    assert events[-1]["data"] == {"task_type": "noop", "last_error": last_error}
+    assert {event["data"]["task_uuid"] for event in events} == {uuid}
+    assert events[-1]["data"] == {
+        "task_uuid": uuid,
+        "task_type": "noop",
+        "last_error": last_error,
+    }
 
 
 def test_cancelled_scheduled_task_is_logged(client, testdb):
@@ -132,13 +137,12 @@ def test_cancelled_scheduled_task_is_logged(client, testdb):
 
 def test_delete_old_events(client, testdb):
     utcnow = ktp_controller.utils.utcnow()
-    for subject_id, age_days in (("old", 31), ("new", 29)):
+    for task_uuid, age_days in (("old", 31), ("new", 29)):
         testdb.add(
             models.Event(
                 dbrow_created_at=utcnow - datetime.timedelta(days=age_days),
                 type="command_sent",
-                subject_id=subject_id,
-                data={},
+                data={"task_uuid": task_uuid},
             )
         )
     testdb.commit()
@@ -148,7 +152,7 @@ def test_delete_old_events(client, testdb):
     )
     assert_response(response, expected_status_code=200)
     assert response.json() == 1
-    assert [event["subject_id"] for event in _list_events(client)] == ["new"]
+    assert [event["data"]["task_uuid"] for event in _list_events(client)] == ["new"]
 
 
 def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
@@ -163,4 +167,4 @@ def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
         assert uuid.UUID(item["uuid"])
         assert "dbid" not in item
     assert events[0]["uuid"] != task["uuid"]
-    assert events[0]["subject_id"] == task["uuid"]
+    assert events[0]["data"]["task_uuid"] == task["uuid"]

@@ -43,7 +43,6 @@ async def _list_events(
             "uuid": db_event.uuid,
             "dbrow_created_at": db_event.dbrow_created_at,
             "type": db_event.type,
-            "subject_id": db_event.subject_id,
             "data": db_event.data,
         }
         for db_event in db_events

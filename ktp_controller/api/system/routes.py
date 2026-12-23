@@ -100,8 +100,10 @@ def _record_command_sent(
         record_event(
             db,
             ktp_controller.events.EventType.COMMAND_SENT,
-            str(command_message.uuid),
-            data=command_message.data.model_dump(mode="json"),
+            data={
+                "command_uuid": str(command_message.uuid),
+                **command_message.data.model_dump(mode="json"),
+            },
         )
         db.commit()
     except Exception:
@@ -114,13 +116,13 @@ def _record_command_result(
     db: sqlalchemy.orm.Session,
     result: ktp_controller.messages.CommandResultData,
 ) -> None:
-    subject_id = str(result.command_uuid)
+    command_uuid = str(result.command_uuid)
     try:
         sent_event = (
             db.query(models.Event)
-            .filter_by(
-                type=str(ktp_controller.events.EventType.COMMAND_SENT),
-                subject_id=subject_id,
+            .filter(
+                models.Event.type == str(ktp_controller.events.EventType.COMMAND_SENT),
+                models.Event.data["command_uuid"].as_string() == command_uuid,
             )
             .first()
         )
@@ -128,8 +130,8 @@ def _record_command_result(
             record_event(
                 db,
                 ktp_controller.events.EventType.COMMAND_FINISHED,
-                subject_id,
                 data={
+                    "command_uuid": command_uuid,
                     "command": sent_event.data["command"],
                     "command_status": str(result.command_status),
                     "error_message": result.error_message,
@@ -153,8 +155,10 @@ def _record_command_undelivered(
         record_event(
             db,
             ktp_controller.events.EventType.COMMAND_UNDELIVERED,
-            str(command_message.uuid),
-            data={"command": str(command_message.data.command)},
+            data={
+                "command_uuid": str(command_message.uuid),
+                "command": str(command_message.data.command),
+            },
         )
         db.commit()
     except Exception:
