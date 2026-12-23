@@ -46,6 +46,9 @@ class _FakeHangingUIWebsocket:
         yield "unreachable"
 
 
+TASK_UUID = "5f0c6a52-8f0e-4d0a-9b43-3f4a0f7c2a11"
+
+
 @pytest.mark.anyio
 async def test_wait_for_fresh_status_report_returns_matching_report(
     make_v4_status_report,
@@ -132,7 +135,7 @@ def test_run_create_scheduled_task(
     mocker.patch.object(websockets, "connect")
     mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
     post_mock = mocker.patch(
-        "ktp_controller.api.client._post", return_value={"dbid": 1}
+        "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
     mocker.patch("sys.argv", ["ktp-controller-cli", "create_scheduled_task", *argv])
 
@@ -146,7 +149,7 @@ def test_run_create_scheduled_task(
             "created_by": "alice",
         },
     )
-    assert capsys.readouterr().out.strip() == "dbid: 1"
+    assert capsys.readouterr().out.strip() == f"uuid: {TASK_UUID}"
 
 
 @pytest.mark.parametrize("not_before", ["tomorrow", "2030-01-31T18:00"])
@@ -172,7 +175,7 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
     mocker.patch.object(websockets, "connect")
     mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
     post_mock = mocker.patch(
-        "ktp_controller.api.client._post", return_value={"dbid": 1}
+        "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
     mocker.patch(
         "sys.argv",
@@ -241,16 +244,16 @@ def test_run_cancel_scheduled_task(mocker, capsys):
 
     mocker.patch.object(websockets, "connect")
     post_mock = mocker.patch(
-        "ktp_controller.api.client._post", return_value={"dbid": 7}
+        "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", "7"])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", TASK_UUID])
 
     assert ktp_controller.cli.main.run() == 0
 
     post_mock.assert_awaited_once_with(
-        "/api/v1/scheduled_task/cancel_task", json={"dbid": 7}
+        "/api/v1/scheduled_task/cancel_task", json={"uuid": TASK_UUID}
     )
-    assert capsys.readouterr().out.strip() == "dbid: 7"
+    assert capsys.readouterr().out.strip() == f"uuid: {TASK_UUID}"
 
 
 @pytest.mark.parametrize("status_code", [404, 409])
@@ -267,7 +270,7 @@ def test_run_cancel_scheduled_task_reports_refusal(mocker, status_code):
             response=httpx2.Response(status_code, json={"detail": "no can do"}),
         ),
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", "7"])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", TASK_UUID])
 
     with pytest.raises(SystemExit, match="cancel_scheduled_task failed: no can do"):
         ktp_controller.cli.main.run()
@@ -282,7 +285,7 @@ def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
     mocker.patch.object(websockets, "connect")
     post_mock = mocker.patch(
         "ktp_controller.api.client._post",
-        return_value=[{"dbid": 7, "last_error": "boom"}],
+        return_value=[{"uuid": TASK_UUID, "last_error": "boom"}],
     )
     mocker.patch("sys.argv", ["ktp-controller-cli", "list_scheduled_tasks", *argv])
 
@@ -292,5 +295,5 @@ def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
         "/api/v1/scheduled_task/list_tasks", json={"state": expected_state}
     )
     out = capsys.readouterr().out
-    assert "dbid: 7" in out
+    assert f"uuid: {TASK_UUID}" in out
     assert "last_error: boom" in out

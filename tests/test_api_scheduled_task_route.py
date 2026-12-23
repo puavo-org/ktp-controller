@@ -101,7 +101,7 @@ def test_get_due_tasks__when_idle_requires_is_idle_and_not_before_passed(
         },
     )
     assert_response(past_response, expected_status_code=200)
-    past_dbid = past_response.json()["dbid"]
+    past_uuid = past_response.json()["uuid"]
 
     future_response = client.post(
         "/api/v1/scheduled_task/create_task",
@@ -125,7 +125,7 @@ def test_get_due_tasks__when_idle_requires_is_idle_and_not_before_passed(
         "/api/v1/scheduled_task/get_due_tasks", json={"is_idle": True}
     )
     assert_response(response, expected_status_code=200)
-    assert [t["dbid"] for t in response.json()] == [past_dbid]
+    assert [t["uuid"] for t in response.json()] == [past_uuid]
 
 
 def test_get_due_tasks__excludes_non_pending(client, testdb, utcnow):
@@ -133,8 +133,8 @@ def test_get_due_tasks__excludes_non_pending(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = client.post(
         "/api/v1/scheduled_task/get_due_tasks", json={"is_idle": True}
@@ -148,10 +148,10 @@ def test_mark_task_running__transitions_from_pending(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
+    uuid = create_response.json()["uuid"]
 
     response = client.post(
-        "/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid}
+        "/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid}
     )
     assert_response(response, expected_status_code=200)
     assert response.json()["state"] == "running"
@@ -163,18 +163,19 @@ def test_mark_task_running__rejects_already_running(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = create_response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = client.post(
-        "/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid}
+        "/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid}
     )
     assert_response(response, expected_status_code=409)
 
 
-def test_mark_task_running__unknown_dbid_is_404(client, testdb, utcnow):
+def test_mark_task_running__unknown_uuid_is_404(client, testdb, utcnow):
     response = client.post(
-        "/api/v1/scheduled_task/mark_task_running", json={"dbid": 999}
+        "/api/v1/scheduled_task/mark_task_running",
+        json={"uuid": "5f0c6a52-8f0e-4d0a-9b43-3f4a0f7c2a11"},
     )
     assert_response(response, expected_status_code=404)
 
@@ -185,12 +186,12 @@ def test_mark_task_finished__succeeded_and_failed(client, testdb, utcnow):
             "/api/v1/scheduled_task/create_task",
             json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
         )
-        dbid = create_response.json()["dbid"]
-        client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+        uuid = create_response.json()["uuid"]
+        client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
         response = client.post(
             "/api/v1/scheduled_task/mark_task_finished",
-            json={"dbid": dbid, "state": next_state, "last_error": last_error},
+            json={"uuid": uuid, "state": next_state, "last_error": last_error},
         )
         assert_response(response, expected_status_code=200)
         assert response.json()["state"] == next_state
@@ -203,12 +204,12 @@ def test_mark_task_finished__rejects_invalid_target_state(client, testdb, utcnow
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = create_response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = client.post(
         "/api/v1/scheduled_task/mark_task_finished",
-        json={"dbid": dbid, "state": "pending"},
+        json={"uuid": uuid, "state": "pending"},
     )
     assert_response(response, expected_status_code=422)
 
@@ -218,12 +219,12 @@ def test_mark_task_finished__rejects_last_error_on_success(client, testdb, utcno
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = create_response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = client.post(
         "/api/v1/scheduled_task/mark_task_finished",
-        json={"dbid": dbid, "state": "succeeded", "last_error": "boom"},
+        json={"uuid": uuid, "state": "succeeded", "last_error": "boom"},
     )
     assert_response(response, expected_status_code=422)
 
@@ -233,11 +234,11 @@ def test_mark_task_finished__rejects_non_running_task(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
+    uuid = create_response.json()["uuid"]
 
     response = client.post(
         "/api/v1/scheduled_task/mark_task_finished",
-        json={"dbid": dbid, "state": "succeeded"},
+        json={"uuid": uuid, "state": "succeeded"},
     )
     assert_response(response, expected_status_code=409)
 
@@ -247,9 +248,9 @@ def test_cancel_task__transitions_from_pending(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
+    uuid = create_response.json()["uuid"]
 
-    response = client.post("/api/v1/scheduled_task/cancel_task", json={"dbid": dbid})
+    response = client.post("/api/v1/scheduled_task/cancel_task", json={"uuid": uuid})
     assert_response(response, expected_status_code=200)
     assert response.json()["state"] == "cancelled"
 
@@ -259,10 +260,10 @@ def test_cancel_task__rejects_non_pending_task(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = create_response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
-    response = client.post("/api/v1/scheduled_task/cancel_task", json={"dbid": dbid})
+    response = client.post("/api/v1/scheduled_task/cancel_task", json={"uuid": uuid})
     assert_response(response, expected_status_code=409)
 
 
@@ -271,7 +272,7 @@ def test_list_tasks__filters_by_state(client, testdb, utcnow):
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    pending_dbid = create_response.json()["dbid"]
+    pending_uuid = create_response.json()["uuid"]
 
     create_response2 = client.post(
         "/api/v1/scheduled_task/create_task",
@@ -280,18 +281,18 @@ def test_list_tasks__filters_by_state(client, testdb, utcnow):
             "trigger": {"kind": "when_idle"},
         },
     )
-    running_dbid = create_response2.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": running_dbid})
+    running_uuid = create_response2.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": running_uuid})
 
     response = client.post("/api/v1/scheduled_task/list_tasks", json={})
     assert_response(response, expected_status_code=200)
-    assert {t["dbid"] for t in response.json()} == {pending_dbid, running_dbid}
+    assert {t["uuid"] for t in response.json()} == {pending_uuid, running_uuid}
 
     response = client.post(
         "/api/v1/scheduled_task/list_tasks", json={"state": "pending"}
     )
     assert_response(response, expected_status_code=200)
-    assert [t["dbid"] for t in response.json()] == [pending_dbid]
+    assert [t["uuid"] for t in response.json()] == [pending_uuid]
 
 
 def test_requeue_stale_running_tasks__moves_running_back_to_pending(
@@ -301,36 +302,20 @@ def test_requeue_stale_running_tasks__moves_running_back_to_pending(
         "/api/v1/scheduled_task/create_task",
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
-    dbid = create_response.json()["dbid"]
-    client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+    uuid = create_response.json()["uuid"]
+    client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = client.post("/api/v1/scheduled_task/requeue_stale_running_tasks")
     assert_response(response, expected_status_code=200)
     assert response.json() == 1
 
-    db_task = testdb.query(models.ScheduledTask).filter_by(dbid=dbid).one()
+    db_task = testdb.query(models.ScheduledTask).filter_by(uuid=uuid).one()
     assert db_task.state == "pending"
     assert db_task.started_at is None
 
     response = client.post("/api/v1/scheduled_task/requeue_stale_running_tasks")
     assert_response(response, expected_status_code=200)
     assert response.json() == 0
-
-
-def test_create_task__never_reuses_dbid(client, testdb, utcnow):
-    def create_task():
-        response = client.post(
-            "/api/v1/scheduled_task/create_task",
-            json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
-        )
-        assert_response(response, expected_status_code=200)
-        return response.json()["dbid"]
-
-    deleted_dbid = create_task()
-    testdb.query(models.ScheduledTask).delete()
-    testdb.commit()
-
-    assert create_task() > deleted_dbid
 
 
 def _create_noop_task(client):
@@ -344,22 +329,22 @@ def _create_noop_task(client):
 def test_create_task__rejects_second_active_task_of_same_type(
     client, testdb, utcnow, state
 ):
-    dbid = _create_noop_task(client).json()["dbid"]
+    uuid = _create_noop_task(client).json()["uuid"]
     if state == "running":
-        client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+        client.post("/api/v1/scheduled_task/mark_task_running", json={"uuid": uuid})
 
     response = _create_noop_task(client)
 
     assert_response(response, expected_status_code=409)
     assert response.json()["detail"] == (
-        f"scheduled task {dbid} of type 'noop' is already {state}"
+        f"scheduled task {uuid} of type 'noop' is already {state}"
     )
     assert testdb.query(models.ScheduledTask).count() == 1
 
 
 def test_create_task__allows_new_task_after_previous_one_ended(client, testdb, utcnow):
-    dbid = _create_noop_task(client).json()["dbid"]
-    client.post("/api/v1/scheduled_task/cancel_task", json={"dbid": dbid})
+    uuid = _create_noop_task(client).json()["uuid"]
+    client.post("/api/v1/scheduled_task/cancel_task", json={"uuid": uuid})
 
     assert_response(_create_noop_task(client), expected_status_code=200)
 

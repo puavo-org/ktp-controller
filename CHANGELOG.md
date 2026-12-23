@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only one pending or running task of each type.
 
 - CLI: `list_scheduled_tasks` shows scheduled tasks, their states and
-  error messages, and `cancel_scheduled_task` cancels a pending one.
+  error messages, and `cancel_scheduled_task <uuid>` cancels a pending
+  one.
 
 - CLI: `create_scheduled_task install-abitti2 --version latest` (or a
   version number) updates Abitti2 when KTP Controller is idle. If the

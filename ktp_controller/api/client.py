@@ -384,9 +384,9 @@ async def get_due_scheduled_tasks(
 
 
 async def mark_scheduled_task_running(
-    dbid: int, **kwargs: typing.Any
+    task_uuid: str, **kwargs: typing.Any
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"dbid": dbid}
+    kwargs["json"] = {"uuid": task_uuid}
 
     return typing.cast(
         "dict[str, typing.Any]",
@@ -395,13 +395,13 @@ async def mark_scheduled_task_running(
 
 
 async def mark_scheduled_task_finished(
-    dbid: int,
+    task_uuid: str,
     state: ktp_controller.scheduled_tasks.ScheduledTaskState,
     *,
     last_error: str | None = None,
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"dbid": dbid, "state": state, "last_error": last_error}
+    kwargs["json"] = {"uuid": task_uuid, "state": state, "last_error": last_error}
 
     return typing.cast(
         "dict[str, typing.Any]",
@@ -410,9 +410,9 @@ async def mark_scheduled_task_finished(
 
 
 async def cancel_scheduled_task(
-    dbid: int, **kwargs: typing.Any
+    task_uuid: str, **kwargs: typing.Any
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"dbid": dbid}
+    kwargs["json"] = {"uuid": task_uuid}
 
     return typing.cast(
         "dict[str, typing.Any]",

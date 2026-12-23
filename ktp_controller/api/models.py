@@ -261,8 +261,6 @@ class ScheduledExamPackage(Base):  # type: ignore
 
 class ScheduledTask(Base):  # type: ignore
     __tablename__ = "scheduled_task"
-    # A dbid must never be reused: the event log refers to tasks by it,
-    # also after their rows are gone.
     __table_args__ = (
         # There can be only one pending or running task of each type.
         sqlalchemy.Index(
@@ -389,7 +387,7 @@ class Event(Base):  # type: ignore
         nullable=False,
         index=True,
     )
-    # Command UUID or scheduled task dbid, depending on type.
+    # Command UUID or scheduled task UUID, depending on type.
     subject_id: Mapped[str] = mapped_column(
         sqlalchemy.String,
         nullable=False,
