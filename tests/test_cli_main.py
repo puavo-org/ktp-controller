@@ -234,3 +234,40 @@ def test_run_create_scheduled_task_reports_already_active_task(mocker):
 
     with pytest.raises(SystemExit, match="create_scheduled_task failed: already"):
         ktp_controller.cli.main.run()
+
+
+def test_run_cancel_scheduled_task(mocker, capsys):
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    post_mock = mocker.patch(
+        "ktp_controller.api.client._post", return_value={"dbid": 7}
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", "7"])
+
+    assert ktp_controller.cli.main.run() == 0
+
+    post_mock.assert_awaited_once_with(
+        "/api/v1/scheduled_task/cancel_task", json={"dbid": 7}
+    )
+    assert capsys.readouterr().out.strip() == "dbid: 7"
+
+
+@pytest.mark.parametrize("status_code", [404, 409])
+def test_run_cancel_scheduled_task_reports_refusal(mocker, status_code):
+    import httpx2
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    mocker.patch(
+        "ktp_controller.api.client._post",
+        side_effect=httpx2.HTTPStatusError(
+            "refused",
+            request=httpx2.Request("POST", "http://localhost"),
+            response=httpx2.Response(status_code, json={"detail": "no can do"}),
+        ),
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", "7"])
+
+    with pytest.raises(SystemExit, match="cancel_scheduled_task failed: no can do"):
+        ktp_controller.cli.main.run()
