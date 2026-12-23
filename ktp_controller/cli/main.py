@@ -216,6 +216,16 @@ async def _command_cancel_scheduled_task(
     _print_as_yaml(scheduled_task)
 
 
+async def _command_list_scheduled_tasks(
+    args: argparse.Namespace, ui_websock: typing.Any
+) -> None:
+    import ktp_controller.api.client
+
+    _print_as_yaml(
+        await ktp_controller.api.client.list_scheduled_tasks(state=args.state)
+    )
+
+
 def _abitti2_version(value: str) -> str:
     # Checked here too, to fail without a traceback. See
     # ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload.
@@ -250,6 +260,7 @@ _COMMANDS: dict[
     "rescue": _command_rescue,
     "create_scheduled_task": _command_create_scheduled_task,
     "cancel_scheduled_task": _command_cancel_scheduled_task,
+    "list_scheduled_tasks": _command_list_scheduled_tasks,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
@@ -290,6 +301,16 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
         (
             ("dbid",),
             {"help": "dbid of a pending task", "type": int},
+        ),
+    ],
+    "list_scheduled_tasks": [
+        (
+            ("--state",),
+            # Literal choices, see ktp_controller.scheduled_tasks.ScheduledTaskState.
+            {
+                "help": "list only tasks in this state",
+                "choices": ("pending", "running", "succeeded", "failed", "cancelled"),
+            },
         ),
     ],
     "status": [
