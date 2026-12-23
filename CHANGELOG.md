@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Controller is idle, optionally not before a given time. There can be
   only one pending or running task of each type.
 
+- CLI: `cancel_scheduled_task` cancels a pending scheduled task.
+
 - CLI: `create_scheduled_task install-abitti2 --version latest` (or a
   version number) updates Abitti2 when KTP Controller is idle. If the
   installation fails, the previous version is installed back. Note

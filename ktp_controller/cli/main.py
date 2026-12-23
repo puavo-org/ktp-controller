@@ -194,6 +194,28 @@ async def _command_create_scheduled_task(
     _print_as_yaml(scheduled_task)
 
 
+async def _command_cancel_scheduled_task(
+    args: argparse.Namespace, ui_websock: typing.Any
+) -> None:
+    import httpx2
+
+    import ktp_controller.api.client
+
+    try:
+        scheduled_task = await ktp_controller.api.client.cancel_scheduled_task(
+            args.dbid
+        )
+    except httpx2.HTTPStatusError as http_status_error:
+        # Unknown task, or not pending anymore.
+        if http_status_error.response.status_code not in (404, 409):
+            raise
+        sys.exit(
+            f"ERROR: {args.COMMAND} failed: "
+            f"{http_status_error.response.json()['detail']}"
+        )
+    _print_as_yaml(scheduled_task)
+
+
 def _abitti2_version(value: str) -> str:
     # Checked here too, to fail without a traceback. See
     # ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload.
@@ -227,6 +249,7 @@ _COMMANDS: dict[
     "change_student_access_code": _command_api_async_command,
     "rescue": _command_rescue,
     "create_scheduled_task": _command_create_scheduled_task,
+    "cancel_scheduled_task": _command_cancel_scheduled_task,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
@@ -261,6 +284,12 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
                 ),
                 "type": _aware_datetime,
             },
+        ),
+    ],
+    "cancel_scheduled_task": [
+        (
+            ("dbid",),
+            {"help": "dbid of a pending task", "type": int},
         ),
     ],
     "status": [
