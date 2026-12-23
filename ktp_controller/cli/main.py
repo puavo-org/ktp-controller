@@ -163,6 +163,8 @@ async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> N
 async def _command_create_scheduled_task(
     args: argparse.Namespace, ui_websock: typing.Any
 ) -> None:
+    import httpx2
+
     import ktp_controller.api.client
     import ktp_controller.os
     import ktp_controller.scheduled_tasks
@@ -172,15 +174,23 @@ async def _command_create_scheduled_task(
     else:
         payload = {"type": args.task_type, "message": args.message}
 
-    scheduled_task = await ktp_controller.api.client.create_scheduled_task(
-        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            payload
-        ),
-        ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
-            {"not_before": args.not_before}
-        ),
-        created_by=ktp_controller.os.get_login_user(),
-    )
+    try:
+        scheduled_task = await ktp_controller.api.client.create_scheduled_task(
+            ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
+                payload
+            ),
+            ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
+                {"not_before": args.not_before}
+            ),
+            created_by=ktp_controller.os.get_login_user(),
+        )
+    except httpx2.HTTPStatusError as http_status_error:
+        if http_status_error.response.status_code != 409:
+            raise
+        sys.exit(
+            f"ERROR: {args.COMMAND} failed: "
+            f"{http_status_error.response.json()['detail']}"
+        )
     _print_as_yaml(scheduled_task)
 
 
