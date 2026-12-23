@@ -26,7 +26,6 @@ class Event(ktp_controller.pydantic.BaseModel):
     uuid: pydantic.UUID4
     dbrow_created_at: ktp_controller.pydantic.DateTime
     type: ktp_controller.events.EventType
-    subject_id: str
     data: dict[str, typing.Any]
 
 

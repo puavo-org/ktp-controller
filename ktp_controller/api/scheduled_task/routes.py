@@ -72,8 +72,7 @@ def _record_task_event(
     record_event(
         db,
         event_type,
-        db_task.uuid,
-        data={"task_type": db_task.task_type, **data},
+        data={"task_uuid": db_task.uuid, "task_type": db_task.task_type, **data},
     )
 
 

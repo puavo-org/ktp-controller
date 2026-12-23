@@ -382,12 +382,6 @@ class Event(Base):  # type: ignore
         nullable=False,
         index=True,
     )
-    # Command UUID or scheduled task UUID, depending on type.
-    subject_id: Mapped[str] = mapped_column(
-        sqlalchemy.String,
-        nullable=False,
-        index=True,
-    )
     data: Mapped[dict[str, typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
