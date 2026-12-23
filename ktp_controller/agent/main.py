@@ -22,6 +22,7 @@ import ktp_controller.abitti2.client
 import ktp_controller.abitti2.naksu2
 import ktp_controller.abitti2.schemas
 import ktp_controller.abitti2.utils
+import ktp_controller.agent.abitti2_install
 import ktp_controller.agent.answers
 import ktp_controller.agent.exam_package
 import ktp_controller.agent.files
@@ -51,6 +52,7 @@ from ktp_controller import SETTINGS, VERSION
 _LOGGER = logging.getLogger(__name__)
 
 _SHUTDOWN_EVENT = ktp_controller.agent.tasks.base.SHUTDOWN_EVENT
+_ABITTI2_INSTALL_RECOVERY_INTERVAL_SEC = 5 * 60
 _task = ktp_controller.agent.tasks.base.task_guard
 _UnexpectedCancel = ktp_controller.agent.tasks.base.UnexpectedCancel
 
@@ -1630,6 +1632,14 @@ class Agent:
                 tg.create_task(self.__old_event_cleanup_task.run_ticker())
                 tg.create_task(self.__disk_space_monitor_task.run_ticker())
                 tg.create_task(self.__scheduled_tasks_task.run_ticker())
+                tg.create_task(
+                    ktp_controller.agent.tasks.base.periodic(
+                        "Abitti2 installation recovery",
+                        _ABITTI2_INSTALL_RECOVERY_INTERVAL_SEC,
+                        ktp_controller.agent.abitti2_install.recover,
+                        on_error_message="failed to recover Abitti2 installation",
+                    )
+                )
                 tg.create_task(self.__status_report_task.run_consumer())
 
                 # Keep the main task alive while workers run
