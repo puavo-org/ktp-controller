@@ -308,7 +308,7 @@ def test_run_event_log(mocker, capsys, argv, expected_limit):
         "ktp_controller.api.client._post",
         return_value=[{"uuid": TASK_UUID, "type": "command_sent"}],
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "event-log", *argv])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "event_log", *argv])
 
     assert ktp_controller.cli.main.run() == 0
 
@@ -320,7 +320,7 @@ def test_run_event_log(mocker, capsys, argv, expected_limit):
 
 @pytest.mark.parametrize("limit", ["0", "1001", "many"])
 def test_run_event_log_rejects_bad_limit(mocker, limit):
-    mocker.patch("sys.argv", ["ktp-controller-cli", "event-log", "--limit", limit])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "event_log", "--limit", limit])
 
     with pytest.raises(SystemExit):
         ktp_controller.cli.main.run()

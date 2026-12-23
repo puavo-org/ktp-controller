@@ -283,7 +283,7 @@ _COMMANDS: dict[
     "create_scheduled_task": _command_create_scheduled_task,
     "cancel_scheduled_task": _command_cancel_scheduled_task,
     "list_scheduled_tasks": _command_list_scheduled_tasks,
-    "event-log": _command_event_log,
+    "event_log": _command_event_log,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
@@ -336,7 +336,7 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
             },
         ),
     ],
-    "event-log": [
+    "event_log": [
         (
             ("--limit",),
             {
