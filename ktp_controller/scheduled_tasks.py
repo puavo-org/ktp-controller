@@ -21,6 +21,7 @@ __all__ = [
     "ScheduledTaskTrigger",
     "ScheduledTaskTriggerAdapter",
     "NoopTaskPayload",
+    "InstallAbitti2TaskPayload",
     "ScheduledTaskPayload",
     "ScheduledTaskPayloadAdapter",
 ]
@@ -52,6 +53,7 @@ class ScheduledTaskType(enum.StrEnum):
     an Agent-side handler in agent/tasks/scheduled_tasks.py."""
 
     NOOP = "noop"
+    INSTALL_ABITTI2 = "install-abitti2"
 
     def __str__(self) -> str:
         return self.value
@@ -84,9 +86,27 @@ class NoopTaskPayload(ktp_controller.pydantic.BaseModel):
     message: str = ""
 
 
-# Only one member today. Adding a second task type turns this into
-# `typing.Annotated[NoopTaskPayload | NewPayload, pydantic.Field(discriminator="type")]`.
-ScheduledTaskPayload = NoopTaskPayload
+class InstallAbitti2TaskPayload(ktp_controller.pydantic.BaseModel):
+    """Installs a version of Abitti2. Destroys all data of the server."""
+
+    type: typing.Literal[ScheduledTaskType.INSTALL_ABITTI2] = (
+        ScheduledTaskType.INSTALL_ABITTI2
+    )
+    # "latest" or a version like "v1.42.0". "1.42.0" is accepted too.
+    version: str = pydantic.Field(pattern=r"^(latest|v?\d+\.\d+\.\d+)$")
+
+    @pydantic.field_validator("version")
+    @classmethod
+    def add_version_prefix(cls, version: str) -> str:
+        if version == "latest" or version.startswith("v"):
+            return version
+        return f"v{version}"
+
+
+ScheduledTaskPayload = typing.Annotated[
+    NoopTaskPayload | InstallAbitti2TaskPayload,
+    pydantic.Field(discriminator="type"),
+]
 ScheduledTaskPayloadAdapter: pydantic.TypeAdapter[typing.Any] = pydantic.TypeAdapter(
     ScheduledTaskPayload
 )
