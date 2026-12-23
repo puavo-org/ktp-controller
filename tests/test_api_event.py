@@ -104,13 +104,13 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
             "created_by": "alice",
         },
     )
-    dbid = response.json()["dbid"]
-    client.post(f"{prefix}/mark_task_running", json={"dbid": dbid})
+    uuid = response.json()["uuid"]
+    client.post(f"{prefix}/mark_task_running", json={"uuid": uuid})
     client.post(f"{prefix}/requeue_stale_running_tasks")
-    client.post(f"{prefix}/mark_task_running", json={"dbid": dbid})
+    client.post(f"{prefix}/mark_task_running", json={"uuid": uuid})
     client.post(
         f"{prefix}/mark_task_finished",
-        json={"dbid": dbid, "state": final_state, "last_error": last_error},
+        json={"uuid": uuid, "state": final_state, "last_error": last_error},
     )
 
     events = _list_events(client)
@@ -121,7 +121,7 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
         "scheduled_task_running",
         f"scheduled_task_{final_state}",
     ]
-    assert {event["subject_id"] for event in events} == {str(dbid)}
+    assert {event["subject_id"] for event in events} == {uuid}
     assert events[0]["actor"] == "alice"
     assert events[-1]["data"] == {"task_type": "noop", "last_error": last_error}
 
@@ -132,7 +132,7 @@ def test_cancelled_scheduled_task_is_logged(client, testdb):
         json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
     )
     client.post(
-        "/api/v1/scheduled_task/cancel_task", json={"dbid": response.json()["dbid"]}
+        "/api/v1/scheduled_task/cancel_task", json={"uuid": response.json()["uuid"]}
     )
 
     assert _list_events(client)[-1]["type"] == "scheduled_task_cancelled"

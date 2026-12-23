@@ -33,7 +33,7 @@ class CreateScheduledTaskData(ktp_controller.pydantic.BaseModel):
 
 
 class ScheduledTask(ktp_controller.pydantic.BaseModel):
-    dbid: int
+    uuid: pydantic.UUID4
     dbrow_created_at: ktp_controller.pydantic.DateTime
     task_type: ktp_controller.scheduled_tasks.ScheduledTaskType
     payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload
@@ -57,11 +57,11 @@ class GetDueScheduledTasksData(ktp_controller.pydantic.BaseModel):
 
 
 class MarkScheduledTaskRunningData(ktp_controller.pydantic.BaseModel):
-    dbid: int
+    uuid: pydantic.UUID4
 
 
 class MarkScheduledTaskFinishedData(ktp_controller.pydantic.BaseModel):
-    dbid: int
+    uuid: pydantic.UUID4
     state: ktp_controller.scheduled_tasks.ScheduledTaskState
     last_error: str | None = None
 
@@ -85,4 +85,4 @@ class MarkScheduledTaskFinishedData(ktp_controller.pydantic.BaseModel):
 
 
 class CancelScheduledTaskData(ktp_controller.pydantic.BaseModel):
-    dbid: int
+    uuid: pydantic.UUID4

@@ -77,7 +77,7 @@ class ScheduledTasksTask:
             await self.__run_task(due_task)
 
     async def __run_task(self, due_task: dict[str, typing.Any]) -> None:
-        dbid = due_task["dbid"]
+        task_uuid = due_task["uuid"]
 
         try:
             task_type = ktp_controller.scheduled_tasks.ScheduledTaskType(
@@ -89,19 +89,20 @@ class ScheduledTasksTask:
         handler = HANDLERS.get(task_type) if task_type is not None else None
         if handler is None:
             _LOGGER.error(
-                "No handler registered for scheduled task %d (task_type=%r).",
-                dbid,
+                "No handler registered for scheduled task %s (task_type=%r).",
+                task_uuid,
                 due_task["task_type"],
             )
             return
 
         try:
             running_task = await ktp_controller.api.client.mark_scheduled_task_running(
-                dbid
+                task_uuid
             )
         except Exception:
             _LOGGER.exception(
-                "Failed to mark scheduled task %d running; will retry next tick.", dbid
+                "Failed to mark scheduled task %s running; will retry next tick.",
+                task_uuid,
             )
             return
 
@@ -115,17 +116,19 @@ class ScheduledTasksTask:
             await handler(payload)
         except Exception as exc:
             _LOGGER.exception(
-                "Scheduled task %d (task_type=%r) failed.", dbid, task_type
+                "Scheduled task %s (task_type=%r) failed.", task_uuid, task_type
             )
             await ktp_controller.api.client.mark_scheduled_task_finished(
-                dbid,
+                task_uuid,
                 ktp_controller.scheduled_tasks.ScheduledTaskState.FAILED,
                 last_error=str(exc),
             )
         else:
-            _LOGGER.info("Scheduled task %d (task_type=%r) succeeded.", dbid, task_type)
+            _LOGGER.info(
+                "Scheduled task %s (task_type=%r) succeeded.", task_uuid, task_type
+            )
             await ktp_controller.api.client.mark_scheduled_task_finished(
-                dbid, ktp_controller.scheduled_tasks.ScheduledTaskState.SUCCEEDED
+                task_uuid, ktp_controller.scheduled_tasks.ScheduledTaskState.SUCCEEDED
             )
 
     async def run_ticker(self) -> None:

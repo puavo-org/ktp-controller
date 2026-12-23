@@ -6,6 +6,7 @@ import typing
 # Third-party imports
 import fastapi
 import fastapi.exceptions
+import pydantic
 import sqlalchemy
 import sqlalchemy.orm
 
@@ -34,7 +35,7 @@ def _serialize_db_scheduled_task(
     db_task: models.ScheduledTask,
 ) -> dict[str, typing.Any]:
     return {
-        "dbid": db_task.dbid,
+        "uuid": db_task.uuid,
         "dbrow_created_at": db_task.dbrow_created_at,
         "task_type": db_task.task_type,
         "payload": db_task.payload,
@@ -51,12 +52,14 @@ def _serialize_db_scheduled_task(
 
 
 def _get_db_scheduled_task_or_404(
-    db: sqlalchemy.orm.Session, dbid: int
+    db: sqlalchemy.orm.Session, task_uuid: pydantic.UUID4
 ) -> models.ScheduledTask:
-    db_task = db.get(models.ScheduledTask, dbid)
+    db_task = (
+        db.query(models.ScheduledTask).filter_by(uuid=str(task_uuid)).one_or_none()
+    )
     if db_task is None:
         raise fastapi.exceptions.HTTPException(
-            404, detail=f"scheduled task {dbid} not found"
+            404, detail=f"scheduled task {task_uuid} not found"
         )
     return db_task
 
@@ -72,7 +75,7 @@ def _record_task_event(
     record_event(
         db,
         event_type,
-        str(db_task.dbid),
+        db_task.uuid,
         actor=actor,
         data={"task_type": db_task.task_type, **data},
     )
@@ -126,7 +129,7 @@ async def _create_task(
         raise fastapi.exceptions.HTTPException(
             409,
             detail=(
-                f"scheduled task {db_active_task.dbid} of type "
+                f"scheduled task {db_active_task.uuid} of type "
                 f"{db_active_task.task_type!r} is already {db_active_task.state}"
             ),
         )
@@ -146,7 +149,7 @@ async def _create_task(
         created_by=data.created_by,
     )
     db.add(db_task)
-    db.flush()  # Assigns dbid for the event.
+    db.flush()  # Assigns uuid for the event.
     _record_task_event(
         db,
         db_task,
@@ -223,7 +226,7 @@ async def _mark_task_running(
     data: schemas.MarkScheduledTaskRunningData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.dbid)
+    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
 
     _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
 
@@ -250,7 +253,7 @@ async def _mark_task_finished(
     data: schemas.MarkScheduledTaskFinishedData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.dbid)
+    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
 
     _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING)
 
@@ -281,7 +284,7 @@ async def _cancel_task(
     data: schemas.CancelScheduledTaskData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.dbid)
+    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
 
     _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
 

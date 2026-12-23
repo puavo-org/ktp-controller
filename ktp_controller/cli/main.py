@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import typing
+import uuid
 
 # Third-party imports
 import yaml
@@ -203,7 +204,7 @@ async def _command_cancel_scheduled_task(
 
     try:
         scheduled_task = await ktp_controller.api.client.cancel_scheduled_task(
-            args.dbid
+            args.uuid
         )
     except httpx2.HTTPStatusError as http_status_error:
         # Unknown task, or not pending anymore.
@@ -232,6 +233,13 @@ def _abitti2_version(value: str) -> str:
     if not re.fullmatch(r"latest|v?\d+\.\d+\.\d+", value):
         raise argparse.ArgumentTypeError(f"not latest or a version: {value!r}")
     return value
+
+
+def _uuid(value: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError as value_error:
+        raise argparse.ArgumentTypeError(f"not a uuid: {value!r}") from value_error
 
 
 def _aware_datetime(value: str) -> datetime.datetime:
@@ -299,8 +307,8 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
     ],
     "cancel_scheduled_task": [
         (
-            ("dbid",),
-            {"help": "dbid of a pending task", "type": int},
+            ("uuid",),
+            {"help": "uuid of a pending task", "type": _uuid},
         ),
     ],
     "list_scheduled_tasks": [
