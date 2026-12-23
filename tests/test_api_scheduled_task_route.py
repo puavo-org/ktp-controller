@@ -1,5 +1,8 @@
 import datetime
 
+import pytest
+import sqlalchemy.exc
+
 # Internal imports
 from ktp_controller.api import models
 
@@ -328,3 +331,52 @@ def test_create_task__never_reuses_dbid(client, testdb, utcnow):
     testdb.commit()
 
     assert create_task() > deleted_dbid
+
+
+def _create_noop_task(client):
+    return client.post(
+        "/api/v1/scheduled_task/create_task",
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+    )
+
+
+@pytest.mark.parametrize("state", ["pending", "running"])
+def test_create_task__rejects_second_active_task_of_same_type(
+    client, testdb, utcnow, state
+):
+    dbid = _create_noop_task(client).json()["dbid"]
+    if state == "running":
+        client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": dbid})
+
+    response = _create_noop_task(client)
+
+    assert_response(response, expected_status_code=409)
+    assert response.json()["detail"] == (
+        f"scheduled task {dbid} of type 'noop' is already {state}"
+    )
+    assert testdb.query(models.ScheduledTask).count() == 1
+
+
+def test_create_task__allows_new_task_after_previous_one_ended(client, testdb, utcnow):
+    dbid = _create_noop_task(client).json()["dbid"]
+    client.post("/api/v1/scheduled_task/cancel_task", json={"dbid": dbid})
+
+    assert_response(_create_noop_task(client), expected_status_code=200)
+
+
+def test_database_rejects_second_active_task_of_same_type(client, testdb, utcnow):
+    _create_noop_task(client)
+    db_task = testdb.query(models.ScheduledTask).one()
+    testdb.add(
+        models.ScheduledTask(
+            task_type=db_task.task_type,
+            payload=db_task.payload,
+            trigger_kind=db_task.trigger_kind,
+            trigger=db_task.trigger,
+            state="running",
+            state_changed_at=utcnow,
+        )
+    )
+
+    with pytest.raises(sqlalchemy.exc.IntegrityError):
+        testdb.commit()
