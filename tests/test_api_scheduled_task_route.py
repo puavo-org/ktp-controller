@@ -103,7 +103,7 @@ def test_get_due_tasks__when_idle_requires_is_idle_and_not_before_passed(
     future_response = client.post(
         "/api/v1/scheduled_task/create_task",
         json={
-            "payload": {"type": "noop"},
+            "payload": {"type": "install-abitti2", "version": "latest"},
             "trigger": {
                 "kind": "when_idle",
                 "not_before": (utcnow + datetime.timedelta(hours=1)).isoformat(),
@@ -272,7 +272,10 @@ def test_list_tasks__filters_by_state(client, testdb, utcnow):
 
     create_response2 = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+        json={
+            "payload": {"type": "install-abitti2", "version": "latest"},
+            "trigger": {"kind": "when_idle"},
+        },
     )
     running_dbid = create_response2.json()["dbid"]
     client.post("/api/v1/scheduled_task/mark_task_running", json={"dbid": running_dbid})
