@@ -94,8 +94,8 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
     response = client.post(
         f"{prefix}/create_task",
         json={
-            "payload": {"type": "noop"},
-            "trigger": {"kind": "when_idle"},
+            "task": {"type": "noop"},
+            "when": [{"idle": True}],
         },
     )
     uuid = response.json()["uuid"]
@@ -126,7 +126,7 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
 def test_cancelled_scheduled_task_is_logged(client, testdb):
     response = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+        json={"task": {"type": "noop"}, "when": [{"idle": True}]},
     )
     client.post(
         "/api/v1/scheduled_task/cancel_task", json={"uuid": response.json()["uuid"]}
@@ -158,7 +158,7 @@ def test_delete_old_events(client, testdb):
 def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
     task = client.post(
         "/api/v1/scheduled_task/create_task",
-        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+        json={"task": {"type": "noop"}, "when": [{"idle": True}]},
     ).json()
     tasks = client.post("/api/v1/scheduled_task/list_tasks", json={}).json()
     events = _list_events(client)

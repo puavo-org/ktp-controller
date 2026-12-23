@@ -117,18 +117,18 @@ async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
 
 
 @pytest.mark.parametrize(
-    ("argv", "expected_message", "expected_not_before"),
+    ("argv", "expected_message", "expected_when"),
     [
-        (["noop"], "", None),
+        (["noop"], "", []),
         (
             ["noop", "--message", "hello", "--not-before", "2030-01-31T18:00+02:00"],
             "hello",
-            "2030-01-31T16:00:00.000+0000",
+            ["AND", {"not_before": "2030-01-31T16:00:00.000+0000"}],
         ),
     ],
 )
 def test_run_create_scheduled_task(
-    mocker, capsys, argv, expected_message, expected_not_before
+    mocker, capsys, argv, expected_message, expected_when
 ):
     import websockets
 
@@ -143,8 +143,8 @@ def test_run_create_scheduled_task(
     post_mock.assert_awaited_once_with(
         "/api/v1/scheduled_task/create_task",
         json={
-            "payload": {"type": "noop", "message": expected_message},
-            "trigger": {"kind": "when_idle", "not_before": expected_not_before},
+            "task": {"type": "noop", "args": {"message": expected_message}},
+            "when": [{"idle": True}, *expected_when],
         },
     )
     assert capsys.readouterr().out.strip() == f"uuid: {TASK_UUID}"
@@ -190,8 +190,8 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
     post_mock.assert_awaited_once_with(
         "/api/v1/scheduled_task/create_task",
         json={
-            "payload": {"type": "install-abitti2", "version": "v1.42.0"},
-            "trigger": {"kind": "when_idle", "not_before": None},
+            "task": {"type": "install-abitti2", "args": {"version": "v1.42.0"}},
+            "when": [{"idle": True}],
         },
     )
 

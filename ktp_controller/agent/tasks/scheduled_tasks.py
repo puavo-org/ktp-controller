@@ -21,14 +21,14 @@ __all__ = [
 ScheduledTaskHandler = typing.Callable[[typing.Any], typing.Awaitable[None]]
 
 
-async def _handle_noop(payload: ktp_controller.scheduled_tasks.NoopTaskPayload) -> None:
-    _LOGGER.info("Running noop scheduled task (message=%r).", payload.message)
+async def _handle_noop(args: ktp_controller.scheduled_tasks.NoopTaskArgs) -> None:
+    _LOGGER.info("Running noop scheduled task (message=%r).", args.message)
 
 
 async def _handle_install_abitti2(
-    payload: ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload,
+    args: ktp_controller.scheduled_tasks.InstallAbitti2TaskArgs,
 ) -> None:
-    await ktp_controller.agent.abitti2_install.install(payload.version)
+    await ktp_controller.agent.abitti2_install.install(args.version)
 
 
 # The extension point: a new task type is dispatched by adding one
@@ -81,7 +81,7 @@ class ScheduledTasksTask:
 
         try:
             task_type = ktp_controller.scheduled_tasks.ScheduledTaskType(
-                due_task["task_type"]
+                due_task["task"]["type"]
             )
         except ValueError:
             task_type = None
@@ -91,7 +91,7 @@ class ScheduledTasksTask:
             _LOGGER.error(
                 "No handler registered for scheduled task %s (task_type=%r).",
                 task_uuid,
-                due_task["task_type"],
+                due_task["task"]["type"],
             )
             return
 
@@ -106,14 +106,12 @@ class ScheduledTasksTask:
             )
             return
 
-        payload = (
-            ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-                running_task["payload"]
-            )
+        task = ktp_controller.scheduled_tasks.TaskAdapter.validate_python(
+            running_task["task"]
         )
 
         try:
-            await handler(payload)
+            await handler(task.args)
         except Exception as exc:
             _LOGGER.exception(
                 "Scheduled task %s (task_type=%r) failed.", task_uuid, task_type

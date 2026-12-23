@@ -340,12 +340,12 @@ async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> No
 
 
 async def create_scheduled_task(
-    payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload,
-    trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger,
+    task: ktp_controller.scheduled_tasks.Task,
+    when: ktp_controller.scheduled_tasks.When,
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
     kwargs["json"] = ktp_controller.api.scheduled_task.schemas.CreateScheduledTaskData(
-        payload=payload, trigger=trigger
+        task=task, when=when
     ).model_dump()
 
     return typing.cast(

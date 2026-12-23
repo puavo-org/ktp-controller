@@ -3,97 +3,82 @@ import datetime
 import pydantic
 import pytest
 
-import ktp_controller.scheduled_tasks
+import ktp_controller.scheduled_tasks as scheduled_tasks
+
+
+def test_when_normalizes_not_before_to_utc():
+    when = scheduled_tasks.WhenAdapter.validate_python(
+        [{"idle": True}, "AND", {"not_before": "2026-01-01T00:00:00+02:00"}]
+    )
+
+    assert scheduled_tasks.requires_idle(when)
+    assert scheduled_tasks.get_not_before(when) == datetime.datetime(
+        2025, 12, 31, 22, 0, 0, tzinfo=datetime.UTC
+    )
+
+
+def test_when_without_idle():
+    when = scheduled_tasks.WhenAdapter.validate_python(
+        [{"not_before": "2026-01-01T00:00:00Z"}]
+    )
+
+    assert not scheduled_tasks.requires_idle(when)
 
 
 @pytest.mark.parametrize(
-    ("payload", "expected_class", "expected_fields"),
+    "when",
     [
-        pytest.param(
-            {"kind": "when_idle"},
-            ktp_controller.scheduled_tasks.WhenIdleTrigger,
-            {"not_before": None},
-            id="when_idle_without_not_before",
-        ),
-        pytest.param(
-            {"kind": "when_idle", "not_before": "2026-01-01T00:00:00+02:00"},
-            ktp_controller.scheduled_tasks.WhenIdleTrigger,
-            {
-                "not_before": datetime.datetime(
-                    2025, 12, 31, 22, 0, 0, tzinfo=datetime.UTC
-                )
-            },
-            id="when_idle_with_not_before_normalized_to_utc",
-        ),
+        [],
+        ["AND"],
+        [{"idle": False}],
+        [{"idle": True}, "OR", {"not_before": "2026-01-01T00:00:00Z"}],
+        [{"idle": True}, {"not_before": "2026-01-01T00:00:00Z"}],
+        [{"idle": True}, "AND"],
+        [{"idle": True}, "AND", {"idle": True}],
+        [{"not_before": "2026-01-01T00:00:00"}],
+        [{"idle": True, "not_before": "2026-01-01T00:00:00Z"}],
     ],
 )
-def test_trigger_adapter_validates_payload(payload, expected_class, expected_fields):
-    trigger = (
-        ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
-            payload
-        )
-    )
+def test_when_rejects_invalid_conditions(when):
+    with pytest.raises(pydantic.ValidationError):
+        scheduled_tasks.WhenAdapter.validate_python(when)
 
-    assert isinstance(trigger, expected_class)
-    for field, value in expected_fields.items():
-        assert getattr(trigger, field) == value
+
+def test_noop_task_defaults_to_empty_message():
+    task = scheduled_tasks.TaskAdapter.validate_python({"type": "noop"})
+
+    assert task.args.message == ""
 
 
 @pytest.mark.parametrize(
-    "payload",
+    "task",
     [
-        pytest.param({"kind": "not_a_real_kind"}, id="unknown_kind"),
-        pytest.param({"kind": "immediate"}, id="immediate_is_not_a_trigger"),
-        pytest.param(
-            {"kind": "when_idle", "not_before": "2026-01-01T00:00:00"},
-            id="naive_not_before_is_rejected",
-        ),
+        {"type": "not_a_real_type"},
+        {"args": {}},
+        {"type": "install-abitti2"},
+        {"type": "noop", "args": {"version": "latest"}},
     ],
 )
-def test_trigger_adapter_rejects_invalid_payload(payload):
+def test_task_adapter_rejects_invalid_task(task):
     with pytest.raises(pydantic.ValidationError):
-        ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
-            payload
-        )
-
-
-def test_noop_task_payload_defaults_to_empty_message():
-    payload = (
-        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            {"type": "noop"}
-        )
-    )
-
-    assert payload.type == ktp_controller.scheduled_tasks.ScheduledTaskType.NOOP
-    assert payload.message == ""
-
-
-def test_payload_adapter_rejects_unknown_type():
-    with pytest.raises(pydantic.ValidationError):
-        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            {"type": "not_a_real_type"}
-        )
+        scheduled_tasks.TaskAdapter.validate_python(task)
 
 
 @pytest.mark.parametrize(
     ("version", "expected_version"),
     [("latest", "latest"), ("1.42.0", "v1.42.0"), ("v1.42.0", "v1.42.0")],
 )
-def test_install_abitti2_payload(version, expected_version):
-    payload = (
-        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            {"type": "install-abitti2", "version": version}
-        )
+def test_install_abitti2_task(version, expected_version):
+    task = scheduled_tasks.TaskAdapter.validate_python(
+        {"type": "install-abitti2", "args": {"version": version}}
     )
 
-    assert payload == ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload(
-        version=expected_version
-    )
+    assert task.args.version == expected_version
 
 
 @pytest.mark.parametrize("version", ["", "newest", "1.42", "v1.42.0 --force"])
-def test_install_abitti2_payload_rejects_bad_version(version):
+def test_install_abitti2_task_rejects_bad_version(version):
     with pytest.raises(pydantic.ValidationError):
-        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            {"type": "install-abitti2", "version": version}
+        scheduled_tasks.TaskAdapter.validate_python(
+            {"type": "install-abitti2", "args": {"version": version}}
         )

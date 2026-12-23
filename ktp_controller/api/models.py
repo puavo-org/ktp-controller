@@ -301,26 +301,23 @@ class ScheduledTask(Base):  # type: ignore
         nullable=False,
         index=True,
     )
-    # ktp_controller.scheduled_tasks.ScheduledTaskPayload, task_type-specific.
-    payload: Mapped[dict[str, typing.Any]] = mapped_column(
+    # Arguments of the task, task_type-specific.
+    args: Mapped[dict[str, typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
     )
 
-    # ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind, plain string
-    # for the same reason as task_type above.
-    trigger_kind: Mapped[str] = mapped_column(
-        sqlalchemy.String,
-        nullable=False,
-        index=True,
-    )
-    # ktp_controller.scheduled_tasks.ScheduledTaskTrigger, full detail.
-    trigger: Mapped[dict[str, typing.Any]] = mapped_column(
+    # ktp_controller.scheduled_tasks.When
+    conditions: Mapped[list[typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
     )
-    # Denormalized out of `trigger` so a due-task query can filter on
-    # it in SQL without parsing JSON per row.
+    # Denormalized out of `conditions` so a due-task query can filter
+    # on them in SQL without parsing JSON per row.
+    requires_idle: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+    )
     not_before: Mapped[datetime.datetime | None] = mapped_column(
         UTCDateTime,
         nullable=True,
