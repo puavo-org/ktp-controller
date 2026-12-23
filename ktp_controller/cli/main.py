@@ -1,6 +1,7 @@
 # Standard library imports
 import argparse
 import asyncio
+import datetime
 import json
 import sys
 import typing
@@ -158,6 +159,35 @@ async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> N
     return
 
 
+async def _command_create_scheduled_task(
+    args: argparse.Namespace, ui_websock: typing.Any
+) -> None:
+    import ktp_controller.api.client
+    import ktp_controller.os
+    import ktp_controller.scheduled_tasks
+
+    scheduled_task = await ktp_controller.api.client.create_scheduled_task(
+        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
+            {"type": args.task_type, "message": args.message}
+        ),
+        ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
+            {"not_before": args.not_before}
+        ),
+        created_by=ktp_controller.os.get_login_user(),
+    )
+    _print_as_yaml(scheduled_task)
+
+
+def _aware_datetime(value: str) -> datetime.datetime:
+    try:
+        parsed = datetime.datetime.fromisoformat(value)
+    except ValueError as value_error:
+        raise argparse.ArgumentTypeError(str(value_error)) from value_error
+    if parsed.tzinfo is None:
+        raise argparse.ArgumentTypeError(f"timezone is missing: {value!r}")
+    return parsed
+
+
 _COMMANDS: dict[
     str,
     typing.Callable[[argparse.Namespace, typing.Any], typing.Awaitable[str | None]],
@@ -172,9 +202,32 @@ _COMMANDS: dict[
     "status": _command_status,
     "change_student_access_code": _command_api_async_command,
     "rescue": _command_rescue,
+    "create_scheduled_task": _command_create_scheduled_task,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
+    "create_scheduled_task": [
+        (
+            ("task_type",),
+            # Literal choices to keep the CLI start-up fast, see
+            # ktp_controller.scheduled_tasks.ScheduledTaskType.
+            {"help": "type of the task", "choices": ("noop",)},
+        ),
+        (
+            ("--message",),
+            {"help": "message of a noop task", "default": ""},
+        ),
+        (
+            ("--not-before",),
+            {
+                "help": (
+                    "do not run the task before this ISO 8601 time with a "
+                    "timezone, e.g. 2030-01-31T18:00+02:00"
+                ),
+                "type": _aware_datetime,
+            },
+        ),
+    ],
     "status": [
         (
             ("--show-cached-files",),
