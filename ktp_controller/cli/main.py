@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import datetime
 import json
+import re
 import sys
 import typing
 
@@ -166,9 +167,14 @@ async def _command_create_scheduled_task(
     import ktp_controller.os
     import ktp_controller.scheduled_tasks
 
+    if args.task_type == "install-abitti2":
+        payload = {"type": args.task_type, "version": args.version}
+    else:
+        payload = {"type": args.task_type, "message": args.message}
+
     scheduled_task = await ktp_controller.api.client.create_scheduled_task(
         ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-            {"type": args.task_type, "message": args.message}
+            payload
         ),
         ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
             {"not_before": args.not_before}
@@ -176,6 +182,14 @@ async def _command_create_scheduled_task(
         created_by=ktp_controller.os.get_login_user(),
     )
     _print_as_yaml(scheduled_task)
+
+
+def _abitti2_version(value: str) -> str:
+    # Checked here too, to fail without a traceback. See
+    # ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload.
+    if not re.fullmatch(r"latest|v?\d+\.\d+\.\d+", value):
+        raise argparse.ArgumentTypeError(f"not latest or a version: {value!r}")
+    return value
 
 
 def _aware_datetime(value: str) -> datetime.datetime:
@@ -211,11 +225,22 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
             ("task_type",),
             # Literal choices to keep the CLI start-up fast, see
             # ktp_controller.scheduled_tasks.ScheduledTaskType.
-            {"help": "type of the task", "choices": ("noop",)},
+            {"help": "type of the task", "choices": ("noop", "install-abitti2")},
         ),
         (
             ("--message",),
             {"help": "message of a noop task", "default": ""},
+        ),
+        (
+            ("--version",),
+            {
+                "help": (
+                    "version to install with install-abitti2, latest or e.g. "
+                    "1.42.0. Installing destroys all data of the Abitti2 server, "
+                    "including exam answers"
+                ),
+                "type": _abitti2_version,
+            },
         ),
         (
             ("--not-before",),
@@ -341,5 +366,8 @@ def run() -> int:
             subparser.add_argument(*cmd_args, **cmd_kwargs)
 
     args = parser.parse_args()
+
+    if getattr(args, "task_type", None) == "install-abitti2" and args.version is None:
+        parser.error("install-abitti2 requires --version")
 
     return run_command(args)

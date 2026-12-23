@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI: `create_scheduled_task` creates a task which is run when KTP
   Controller is idle, optionally not before a given time.
 
+- CLI: `create_scheduled_task install-abitti2 --version latest` (or a
+  version number) updates Abitti2 when KTP Controller is idle. If the
+  installation fails, the previous version is installed back. Note
+  that installing destroys all data of the Abitti2 server, including
+  exam answers.
+
 ### Changed
 
 - A command sent while the agent is not connected now fails at once
