@@ -3,6 +3,7 @@ from __future__ import annotations
 # Standard library imports
 import datetime
 import typing
+import uuid
 
 # Third-party imports
 import sqlalchemy
@@ -279,6 +280,13 @@ class ScheduledTask(Base):  # type: ignore
         primary_key=True,
         autoincrement=True,
     )
+    uuid: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        default=lambda: str(uuid.uuid4()),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
     dbrow_created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime,
         default=ktp_controller.utils.utcnow,
@@ -361,6 +369,13 @@ class Event(Base):  # type: ignore
         nullable=False,
         primary_key=True,
         autoincrement=True,
+    )
+    uuid: Mapped[str] = mapped_column(
+        sqlalchemy.String,
+        default=lambda: str(uuid.uuid4()),
+        nullable=False,
+        unique=True,
+        index=True,
     )
     dbrow_created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime,
