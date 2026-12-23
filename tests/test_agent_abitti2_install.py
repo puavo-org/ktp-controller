@@ -1,0 +1,205 @@
+import json
+
+import pytest
+
+import ktp_controller.abitti2.ktp as ktp
+import ktp_controller.agent.abitti2_install as abitti2_install
+
+
+class FakeKtp:
+    """Stands in for ktp_controller.abitti2.ktp."""
+
+    def __init__(self):
+        self.installed = "v1.0.0"
+        self.state = "running"
+        self.calls = []
+        # Versions for which install or start fails.
+        self.broken_installs = set()
+        self.broken_starts = set()
+        self.is_stop_broken = False
+
+    async def get_versions(self):
+        return ktp.Versions(
+            installed=self.installed, available=["v1.10.0", "v1.9.0", "v1.0.0"]
+        )
+
+    async def get_status(self):
+        return ktp.Status(state=self.state, installed=self.installed)
+
+    async def stop(self):
+        self.calls.append("stop")
+        if self.is_stop_broken:
+            raise ktp.KtpError("stop failed")
+        self.state = "stopped"
+
+    async def install(self, version):
+        self.calls.append(f"install {version}")
+        self.installed = None
+        if version in self.broken_installs:
+            raise ktp.KtpError("install failed")
+        self.installed = version
+
+    async def start(self):
+        self.calls.append("start")
+        if self.installed is None or self.installed in self.broken_starts:
+            raise ktp.KtpError("start failed")
+        self.state = "running"
+
+
+@pytest.fixture
+def state_path(tmp_path, mocker):
+    path = tmp_path / "data" / "state.json"
+    mocker.patch.object(abitti2_install, "_STATE_FILEPATH", str(path))
+    mocker.patch.object(abitti2_install, "_START_RETRY_DELAY_SEC", 0)
+    return path
+
+
+@pytest.fixture
+def fake_ktp(state_path, mocker):
+    fake = FakeKtp()
+    for name in ("get_versions", "get_status", "stop", "install", "start"):
+        mocker.patch.object(ktp, name, getattr(fake, name))
+    return fake
+
+
+def write_state(state_path, *, was_running=True):
+    state_path.parent.mkdir()
+    state_path.write_text(
+        json.dumps(
+            {
+                "old_version": "v1.0.0",
+                "target_version": "v1.9.0",
+                "was_running": was_running,
+            }
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("version", "expected_version"), [("latest", "v1.10.0"), ("v1.9.0", "v1.9.0")]
+)
+@pytest.mark.anyio
+async def test_install(fake_ktp, state_path, version, expected_version):
+    await abitti2_install.install(version)
+
+    assert fake_ktp.calls == ["stop", f"install {expected_version}", "start"]
+    assert fake_ktp.state == "running"
+    assert not state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_install_leaves_stopped_server_stopped(fake_ktp):
+    fake_ktp.state = "stopped"
+
+    await abitti2_install.install("v1.9.0")
+
+    assert fake_ktp.calls == ["stop", "install v1.9.0"]
+    assert fake_ktp.state == "stopped"
+
+
+@pytest.mark.anyio
+async def test_install_of_installed_version_does_nothing(fake_ktp):
+    await abitti2_install.install("v1.0.0")
+
+    assert fake_ktp.calls == []
+
+
+@pytest.mark.anyio
+async def test_install_of_unavailable_version(fake_ktp):
+    with pytest.raises(
+        abitti2_install.Abitti2InstallError,
+        match=r"Available versions: v1\.10\.0, v1\.9\.0, v1\.0\.0",
+    ):
+        await abitti2_install.install("v2.0.0")
+
+    assert fake_ktp.calls == []
+
+
+@pytest.mark.parametrize("broken", ["broken_installs", "broken_starts"])
+@pytest.mark.anyio
+async def test_install_restores_old_version(fake_ktp, state_path, broken):
+    getattr(fake_ktp, broken).add("v1.9.0")
+
+    with pytest.raises(
+        abitti2_install.Abitti2InstallError,
+        match=r"restored the previous version v1\.0\.0",
+    ):
+        await abitti2_install.install("v1.9.0")
+
+    assert (fake_ktp.installed, fake_ktp.state) == ("v1.0.0", "running")
+    assert not state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_install_does_not_reinstall_when_stop_fails(fake_ktp, state_path):
+    fake_ktp.is_stop_broken = True
+
+    with pytest.raises(
+        abitti2_install.Abitti2InstallError, match="nothing was installed"
+    ):
+        await abitti2_install.install("v1.9.0")
+
+    assert fake_ktp.calls == ["stop", "start"]
+    assert not state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_failed_restoring_is_recovered_later(fake_ktp, state_path):
+    fake_ktp.broken_installs.update({"v1.9.0", "v1.0.0"})
+
+    with pytest.raises(abitti2_install.Abitti2InstallError, match="failed too"):
+        await abitti2_install.install("v1.9.0")
+
+    assert state_path.exists()
+
+    fake_ktp.broken_installs.clear()
+    await abitti2_install.recover()
+
+    assert (fake_ktp.installed, fake_ktp.state) == ("v1.0.0", "running")
+    assert not state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_recover_without_state_file_does_nothing(fake_ktp):
+    await abitti2_install.recover()
+
+    assert fake_ktp.calls == []
+
+
+@pytest.mark.parametrize("installed", ["v1.0.0", "v1.9.0"])
+@pytest.mark.anyio
+async def test_recover_starts_server(fake_ktp, state_path, installed):
+    write_state(state_path)
+    fake_ktp.installed = installed
+    fake_ktp.state = "stopped"
+
+    await abitti2_install.recover()
+
+    assert fake_ktp.calls == ["start"]
+    assert not state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_recover_keeps_old_version_which_fails_to_start(fake_ktp, state_path):
+    write_state(state_path)
+    fake_ktp.state = "stopped"
+    fake_ktp.broken_starts.add("v1.0.0")
+
+    with pytest.raises(ktp.KtpError):
+        await abitti2_install.recover()
+
+    assert fake_ktp.calls == ["start", "start", "start"]
+    assert state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_recover_replaces_new_version_which_fails_to_start(fake_ktp, state_path):
+    write_state(state_path)
+    fake_ktp.installed = "v1.9.0"
+    fake_ktp.state = "stopped"
+    fake_ktp.broken_starts.add("v1.9.0")
+
+    await abitti2_install.recover()
+
+    assert (fake_ktp.installed, fake_ktp.state) == ("v1.0.0", "running")
+    assert not state_path.exists()
