@@ -271,3 +271,26 @@ def test_run_cancel_scheduled_task_reports_refusal(mocker, status_code):
 
     with pytest.raises(SystemExit, match="cancel_scheduled_task failed: no can do"):
         ktp_controller.cli.main.run()
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected_state"), [([], None), (["--state", "failed"], "failed")]
+)
+def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    post_mock = mocker.patch(
+        "ktp_controller.api.client._post",
+        return_value=[{"dbid": 7, "last_error": "boom"}],
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "list_scheduled_tasks", *argv])
+
+    assert ktp_controller.cli.main.run() == 0
+
+    post_mock.assert_awaited_once_with(
+        "/api/v1/scheduled_task/list_tasks", json={"state": expected_state}
+    )
+    out = capsys.readouterr().out
+    assert "dbid: 7" in out
+    assert "last_error: boom" in out
