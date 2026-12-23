@@ -73,3 +73,27 @@ def test_payload_adapter_rejects_unknown_type():
         ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
             {"type": "not_a_real_type"}
         )
+
+
+@pytest.mark.parametrize(
+    ("version", "expected_version"),
+    [("latest", "latest"), ("1.42.0", "v1.42.0"), ("v1.42.0", "v1.42.0")],
+)
+def test_install_abitti2_payload(version, expected_version):
+    payload = (
+        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
+            {"type": "install-abitti2", "version": version}
+        )
+    )
+
+    assert payload == ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload(
+        version=expected_version
+    )
+
+
+@pytest.mark.parametrize("version", ["", "newest", "1.42", "v1.42.0 --force"])
+def test_install_abitti2_payload_rejects_bad_version(version):
+    with pytest.raises(pydantic.ValidationError):
+        ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
+            {"type": "install-abitti2", "version": version}
+        )

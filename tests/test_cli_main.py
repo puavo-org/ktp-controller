@@ -164,3 +164,52 @@ def test_run_create_scheduled_task_rejects_bad_not_before(mocker, not_before):
 
     with pytest.raises(SystemExit):
         ktp_controller.cli.main.run()
+
+
+def test_run_create_install_abitti2_scheduled_task(mocker):
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
+    post_mock = mocker.patch(
+        "ktp_controller.api.client._post", return_value={"dbid": 1}
+    )
+    mocker.patch(
+        "sys.argv",
+        [
+            "ktp-controller-cli",
+            "create_scheduled_task",
+            "install-abitti2",
+            "--version",
+            "1.42.0",
+        ],
+    )
+
+    assert ktp_controller.cli.main.run() == 0
+
+    post_mock.assert_awaited_once_with(
+        "/api/v1/scheduled_task/create_task",
+        json={
+            "payload": {"type": "install-abitti2", "version": "v1.42.0"},
+            "trigger": {"kind": "when_idle", "not_before": None},
+            "created_by": "alice",
+        },
+    )
+
+
+@pytest.mark.parametrize("version_args", [[], ["--version", "newest"]])
+def test_run_create_install_abitti2_scheduled_task_rejects_bad_version(
+    mocker, version_args
+):
+    mocker.patch(
+        "sys.argv",
+        [
+            "ktp-controller-cli",
+            "create_scheduled_task",
+            "install-abitti2",
+            *version_args,
+        ],
+    )
+
+    with pytest.raises(SystemExit):
+        ktp_controller.cli.main.run()
