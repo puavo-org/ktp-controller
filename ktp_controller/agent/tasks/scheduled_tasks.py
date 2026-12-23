@@ -3,6 +3,7 @@ import logging
 import typing
 
 # Internal imports
+import ktp_controller.agent.abitti2_install
 import ktp_controller.agent.tasks.base as base
 import ktp_controller.api.client
 import ktp_controller.scheduled_tasks
@@ -24,6 +25,12 @@ async def _handle_noop(payload: ktp_controller.scheduled_tasks.NoopTaskPayload) 
     _LOGGER.info("Running noop scheduled task (message=%r).", payload.message)
 
 
+async def _handle_install_abitti2(
+    payload: ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload,
+) -> None:
+    await ktp_controller.agent.abitti2_install.install(payload.version)
+
+
 # The extension point: a new task type is dispatched by adding one
 # entry here, pointing at a new handler; nothing else in this module
 # (or in the API, which only knows task_type as an opaque string)
@@ -32,6 +39,9 @@ HANDLERS: dict[
     ktp_controller.scheduled_tasks.ScheduledTaskType, ScheduledTaskHandler
 ] = {
     ktp_controller.scheduled_tasks.ScheduledTaskType.NOOP: _handle_noop,
+    ktp_controller.scheduled_tasks.ScheduledTaskType.INSTALL_ABITTI2: (
+        _handle_install_abitti2
+    ),
 }
 
 
