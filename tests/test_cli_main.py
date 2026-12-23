@@ -111,3 +111,56 @@ async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
     assert result == 0
     connect_mock.assert_not_called()
     run_mock.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected_message", "expected_not_before"),
+    [
+        (["noop"], "", None),
+        (
+            ["noop", "--message", "hello", "--not-before", "2030-01-31T18:00+02:00"],
+            "hello",
+            "2030-01-31T16:00:00.000+0000",
+        ),
+    ],
+)
+def test_run_create_scheduled_task(
+    mocker, capsys, argv, expected_message, expected_not_before
+):
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
+    post_mock = mocker.patch(
+        "ktp_controller.api.client._post", return_value={"dbid": 1}
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "create_scheduled_task", *argv])
+
+    assert ktp_controller.cli.main.run() == 0
+
+    post_mock.assert_awaited_once_with(
+        "/api/v1/scheduled_task/create_task",
+        json={
+            "payload": {"type": "noop", "message": expected_message},
+            "trigger": {"kind": "when_idle", "not_before": expected_not_before},
+            "created_by": "alice",
+        },
+    )
+    assert capsys.readouterr().out.strip() == "dbid: 1"
+
+
+@pytest.mark.parametrize("not_before", ["tomorrow", "2030-01-31T18:00"])
+def test_run_create_scheduled_task_rejects_bad_not_before(mocker, not_before):
+    mocker.patch(
+        "sys.argv",
+        [
+            "ktp-controller-cli",
+            "create_scheduled_task",
+            "noop",
+            "--not-before",
+            not_before,
+        ],
+    )
+
+    with pytest.raises(SystemExit):
+        ktp_controller.cli.main.run()
