@@ -213,3 +213,24 @@ def test_run_create_install_abitti2_scheduled_task_rejects_bad_version(
 
     with pytest.raises(SystemExit):
         ktp_controller.cli.main.run()
+
+
+def test_run_create_scheduled_task_reports_already_active_task(mocker):
+    import httpx2
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
+    response = httpx2.Response(409, json={"detail": "already pending"})
+    mocker.patch(
+        "ktp_controller.api.client._post",
+        side_effect=httpx2.HTTPStatusError(
+            "conflict",
+            request=httpx2.Request("POST", "http://localhost"),
+            response=response,
+        ),
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "create_scheduled_task", "noop"])
+
+    with pytest.raises(SystemExit, match="create_scheduled_task failed: already"):
+        ktp_controller.cli.main.run()
