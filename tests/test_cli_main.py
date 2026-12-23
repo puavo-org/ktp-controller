@@ -297,3 +297,30 @@ def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
     out = capsys.readouterr().out
     assert f"uuid: {TASK_UUID}" in out
     assert "last_error: boom" in out
+
+
+@pytest.mark.parametrize(("argv", "expected_limit"), [([], 100), (["--limit", "5"], 5)])
+def test_run_event_log(mocker, capsys, argv, expected_limit):
+    import websockets
+
+    mocker.patch.object(websockets, "connect")
+    post_mock = mocker.patch(
+        "ktp_controller.api.client._post",
+        return_value=[{"uuid": TASK_UUID, "type": "command_sent"}],
+    )
+    mocker.patch("sys.argv", ["ktp-controller-cli", "event-log", *argv])
+
+    assert ktp_controller.cli.main.run() == 0
+
+    post_mock.assert_awaited_once_with(
+        "/api/v1/event/list_events", json={"limit": expected_limit}
+    )
+    assert "type: command_sent" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("limit", ["0", "1001", "many"])
+def test_run_event_log_rejects_bad_limit(mocker, limit):
+    mocker.patch("sys.argv", ["ktp-controller-cli", "event-log", "--limit", limit])
+
+    with pytest.raises(SystemExit):
+        ktp_controller.cli.main.run()
