@@ -262,7 +262,16 @@ class ScheduledTask(Base):  # type: ignore
     __tablename__ = "scheduled_task"
     # A dbid must never be reused: the event log refers to tasks by it,
     # also after their rows are gone.
-    __table_args__ = ({"sqlite_autoincrement": True},)
+    __table_args__ = (
+        # There can be only one pending or running task of each type.
+        sqlalchemy.Index(
+            "ix_scheduled_task_one_active_per_type",
+            "task_type",
+            unique=True,
+            sqlite_where=sqlalchemy.text("state IN ('pending', 'running')"),
+        ),
+        {"sqlite_autoincrement": True},
+    )
 
     dbid: Mapped[int] = mapped_column(
         sqlalchemy.Integer,

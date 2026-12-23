@@ -108,6 +108,29 @@ async def _create_task(
 ) -> dict[str, typing.Any]:
     utcnow = ktp_controller.utils.utcnow()
 
+    # Only for a readable error, the database enforces this too.
+    db_active_task = (
+        db.query(models.ScheduledTask)
+        .filter(
+            models.ScheduledTask.task_type == str(data.payload.type),
+            models.ScheduledTask.state.in_(
+                [
+                    str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
+                    str(ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING),
+                ]
+            ),
+        )
+        .first()
+    )
+    if db_active_task is not None:
+        raise fastapi.exceptions.HTTPException(
+            409,
+            detail=(
+                f"scheduled task {db_active_task.dbid} of type "
+                f"{db_active_task.task_type!r} is already {db_active_task.state}"
+            ),
+        )
+
     db_task = models.ScheduledTask(
         dbid=None,
         task_type=str(data.payload.type),
