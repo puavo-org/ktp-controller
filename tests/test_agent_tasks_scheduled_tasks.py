@@ -11,14 +11,16 @@ async def test_run_due_tasks_calls_handler_and_reports_success(mocker):
         return_value=[
             {
                 "uuid": "uuid-1",
-                "task_type": "noop",
-                "payload": {"type": "noop", "message": "hi"},
+                "task": {"type": "noop", "args": {"message": "hi"}},
             }
         ],
     )
     mark_running_mock = mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_running",
-        return_value={"uuid": "uuid-1", "payload": {"type": "noop", "message": "hi"}},
+        return_value={
+            "uuid": "uuid-1",
+            "task": {"type": "noop", "args": {"message": "hi"}},
+        },
     )
     mark_finished_mock = mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_finished"
@@ -51,13 +53,11 @@ async def test_run_due_tasks_calls_handler_and_reports_success(mocker):
 async def test_run_due_tasks_reports_failure_when_handler_raises(mocker):
     mocker.patch(
         "ktp_controller.api.client.get_due_scheduled_tasks",
-        return_value=[
-            {"uuid": "uuid-2", "task_type": "noop", "payload": {"type": "noop"}}
-        ],
+        return_value=[{"uuid": "uuid-2", "task": {"type": "noop"}}],
     )
     mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_running",
-        return_value={"uuid": "uuid-2", "payload": {"type": "noop"}},
+        return_value={"uuid": "uuid-2", "task": {"type": "noop"}},
     )
     mark_finished_mock = mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_finished"
@@ -91,9 +91,7 @@ async def test_run_due_tasks_reports_failure_when_handler_raises(mocker):
 async def test_run_due_tasks_skips_unknown_task_type_without_raising(mocker):
     mocker.patch(
         "ktp_controller.api.client.get_due_scheduled_tasks",
-        return_value=[
-            {"uuid": "uuid-3", "task_type": "not_a_real_type", "payload": {}}
-        ],
+        return_value=[{"uuid": "uuid-3", "task": {"type": "not_a_real_type"}}],
     )
     mark_running_mock = mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_running"
@@ -117,9 +115,7 @@ async def test_run_due_tasks_skips_unknown_task_type_without_raising(mocker):
 async def test_run_due_tasks_skips_task_when_mark_running_fails(mocker):
     mocker.patch(
         "ktp_controller.api.client.get_due_scheduled_tasks",
-        return_value=[
-            {"uuid": "uuid-4", "task_type": "noop", "payload": {"type": "noop"}}
-        ],
+        return_value=[{"uuid": "uuid-4", "task": {"type": "noop"}}],
     )
     mocker.patch(
         "ktp_controller.api.client.mark_scheduled_task_running",
@@ -150,7 +146,7 @@ async def test_install_abitti2_handler_installs_requested_version(mocker):
     ]
 
     await handler(
-        ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload(version="1.42.0")
+        ktp_controller.scheduled_tasks.InstallAbitti2TaskArgs(version="1.42.0")
     )
 
     install_mock.assert_awaited_once_with("v1.42.0")

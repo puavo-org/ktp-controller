@@ -27,18 +27,26 @@ __all__ = [
 
 
 class CreateScheduledTaskData(ktp_controller.pydantic.BaseModel):
-    payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload
-    trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger
+    task: ktp_controller.scheduled_tasks.Task
+    when: ktp_controller.scheduled_tasks.When
+
+    @pydantic.model_validator(mode="after")
+    def check_install_requires_idle(self) -> Self:
+        # Installing wipes the server, which must not happen during exams.
+        if (
+            self.task.type
+            == ktp_controller.scheduled_tasks.ScheduledTaskType.INSTALL_ABITTI2
+            and not ktp_controller.scheduled_tasks.requires_idle(self.when)
+        ):
+            raise ValueError(f'{self.task.type} requires {{"idle": true}} in "when"')
+        return self
 
 
 class ScheduledTask(ktp_controller.pydantic.BaseModel):
     uuid: pydantic.UUID4
     dbrow_created_at: ktp_controller.pydantic.DateTime
-    task_type: ktp_controller.scheduled_tasks.ScheduledTaskType
-    payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload
-    trigger_kind: ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind
-    trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger
-    not_before: ktp_controller.pydantic.UTCDateTime | None
+    task: ktp_controller.scheduled_tasks.Task
+    when: ktp_controller.scheduled_tasks.When
     state: ktp_controller.scheduled_tasks.ScheduledTaskState
     state_changed_at: ktp_controller.pydantic.DateTime
     started_at: ktp_controller.pydantic.DateTime | None

@@ -37,11 +37,8 @@ def _serialize_db_scheduled_task(
     return {
         "uuid": db_task.uuid,
         "dbrow_created_at": db_task.dbrow_created_at,
-        "task_type": db_task.task_type,
-        "payload": db_task.payload,
-        "trigger_kind": db_task.trigger_kind,
-        "trigger": db_task.trigger,
-        "not_before": db_task.not_before,
+        "task": {"type": db_task.task_type, "args": db_task.args},
+        "when": db_task.conditions,
         "state": db_task.state,
         "state_changed_at": db_task.state_changed_at,
         "started_at": db_task.started_at,
@@ -110,7 +107,7 @@ async def _create_task(
     db_active_task = (
         db.query(models.ScheduledTask)
         .filter(
-            models.ScheduledTask.task_type == str(data.payload.type),
+            models.ScheduledTask.task_type == str(data.task.type),
             models.ScheduledTask.state.in_(
                 [
                     str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
@@ -131,11 +128,11 @@ async def _create_task(
 
     db_task = models.ScheduledTask(
         dbid=None,
-        task_type=str(data.payload.type),
-        payload=data.payload.model_dump(),
-        trigger_kind=str(data.trigger.kind),
-        trigger=data.trigger.model_dump(),
-        not_before=data.trigger.not_before,
+        task_type=str(data.task.type),
+        args=data.task.args.model_dump(),
+        conditions=ktp_controller.scheduled_tasks.WhenAdapter.dump_python(data.when),
+        requires_idle=ktp_controller.scheduled_tasks.requires_idle(data.when),
+        not_before=ktp_controller.scheduled_tasks.get_not_before(data.when),
         state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
         state_changed_at=utcnow,
         started_at=None,
@@ -148,8 +145,8 @@ async def _create_task(
         db,
         db_task,
         ktp_controller.events.EventType.SCHEDULED_TASK_CREATED,
-        payload=db_task.payload,
-        trigger=db_task.trigger,
+        args=db_task.args,
+        when=db_task.conditions,
     )
     db.commit()
     db.refresh(db_task)
@@ -184,28 +181,22 @@ async def _get_due_tasks(
     data: schemas.GetDueScheduledTasksData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[dict[str, typing.Any]]:
-    if not data.is_idle:
-        return []
-
     utcnow = ktp_controller.utils.utcnow()
 
-    db_tasks = (
+    query = (
         db.query(models.ScheduledTask)
-        .filter_by(
-            state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
-            trigger_kind=str(
-                ktp_controller.scheduled_tasks.ScheduledTaskTriggerKind.WHEN_IDLE
-            ),
-        )
+        .filter_by(state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING))
         .filter(
             sqlalchemy.or_(
                 models.ScheduledTask.not_before.is_(None),
                 models.ScheduledTask.not_before <= utcnow,
             )
         )
-        .order_by(models.ScheduledTask.dbid.asc())
-        .all()
     )
+    if not data.is_idle:
+        query = query.filter(models.ScheduledTask.requires_idle.is_(False))
+
+    db_tasks = query.order_by(models.ScheduledTask.dbid.asc()).all()
 
     return [_serialize_db_scheduled_task(db_task) for db_task in db_tasks]
 

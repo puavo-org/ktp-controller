@@ -170,18 +170,20 @@ async def _command_create_scheduled_task(
     import ktp_controller.scheduled_tasks
 
     if args.task_type == "install-abitti2":
-        payload = {"type": args.task_type, "version": args.version}
+        task_args = {"version": args.version}
     else:
-        payload = {"type": args.task_type, "message": args.message}
+        task_args = {"message": args.message}
+
+    when: list[typing.Any] = [{"idle": True}]
+    if args.not_before is not None:
+        when += ["AND", {"not_before": args.not_before}]
 
     try:
         scheduled_task = await ktp_controller.api.client.create_scheduled_task(
-            ktp_controller.scheduled_tasks.ScheduledTaskPayloadAdapter.validate_python(
-                payload
+            ktp_controller.scheduled_tasks.TaskAdapter.validate_python(
+                {"type": args.task_type, "args": task_args}
             ),
-            ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
-                {"not_before": args.not_before}
-            ),
+            ktp_controller.scheduled_tasks.WhenAdapter.validate_python(when),
         )
     except httpx2.HTTPStatusError as http_status_error:
         if http_status_error.response.status_code != 409:
@@ -241,7 +243,7 @@ def _event_limit(value: str) -> int:
 
 def _abitti2_version(value: str) -> str:
     # Checked here too, to fail without a traceback. See
-    # ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload.
+    # ktp_controller.scheduled_tasks.InstallAbitti2TaskArgs.
     if not re.fullmatch(r"latest|v?\d+\.\d+\.\d+", value):
         raise argparse.ArgumentTypeError(f"not latest or a version: {value!r}")
     return value
