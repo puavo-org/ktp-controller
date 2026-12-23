@@ -1,5 +1,6 @@
 # Standard library imports
 import logging
+import os
 import time
 import typing
 
@@ -136,6 +137,20 @@ def get_puavo_os_image_release() -> str | None:
         return ktp_controller.utils.readfirstline("/etc/puavo-image/release")
     except Exception:
         _LOGGER.exception("Failed to read Puavo OS image release")
+        return None
+
+
+def get_login_user() -> str | None:
+    """Return the name of the user who logged in to the current session.
+
+    This survives su and sudo: after "ssh alice@host" followed by "sudo
+    su - bob", the result is still "alice". Return None if there is no
+    login session, for example in a system service.
+    """
+    try:
+        return os.getlogin()
+    except OSError as os_error:
+        _LOGGER.error("Failed to get the login user: %s", os_error)
         return None
 
 
