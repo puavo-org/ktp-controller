@@ -21,7 +21,6 @@ def record_event(
     event_type: ktp_controller.events.EventType,
     subject_id: str,
     *,
-    actor: str | None = None,
     data: dict[str, typing.Any] | None = None,
 ) -> None:
     """Adds an event to the session. Committing is up to the caller, so
@@ -30,7 +29,6 @@ def record_event(
         models.Event(
             type=str(event_type),
             subject_id=subject_id,
-            actor=actor,
             data={} if data is None else data,
         )
     )

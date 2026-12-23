@@ -19,7 +19,6 @@ def test_create_task__when_idle_trigger(client, testdb, utcnow):
         json={
             "payload": {"type": "noop", "message": "hi"},
             "trigger": {"kind": "when_idle"},
-            "created_by": "admin1",
         },
     )
     assert_response(response, expected_status_code=200)
@@ -30,7 +29,6 @@ def test_create_task__when_idle_trigger(client, testdb, utcnow):
     assert created["trigger_kind"] == "when_idle"
     assert created["not_before"] is None
     assert created["state"] == "pending"
-    assert created["created_by"] == "admin1"
 
     db_task = testdb.query(models.ScheduledTask).one()
     assert db_task.task_type == "noop"

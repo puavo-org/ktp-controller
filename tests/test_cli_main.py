@@ -133,7 +133,6 @@ def test_run_create_scheduled_task(
     import websockets
 
     mocker.patch.object(websockets, "connect")
-    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
     post_mock = mocker.patch(
         "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
@@ -146,7 +145,6 @@ def test_run_create_scheduled_task(
         json={
             "payload": {"type": "noop", "message": expected_message},
             "trigger": {"kind": "when_idle", "not_before": expected_not_before},
-            "created_by": "alice",
         },
     )
     assert capsys.readouterr().out.strip() == f"uuid: {TASK_UUID}"
@@ -173,7 +171,6 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
     import websockets
 
     mocker.patch.object(websockets, "connect")
-    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
     post_mock = mocker.patch(
         "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
@@ -195,7 +192,6 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
         json={
             "payload": {"type": "install-abitti2", "version": "v1.42.0"},
             "trigger": {"kind": "when_idle", "not_before": None},
-            "created_by": "alice",
         },
     )
 
@@ -223,7 +219,6 @@ def test_run_create_scheduled_task_reports_already_active_task(mocker):
     import websockets
 
     mocker.patch.object(websockets, "connect")
-    mocker.patch("ktp_controller.os.get_login_user", return_value="alice")
     response = httpx2.Response(409, json={"detail": "already pending"})
     mocker.patch(
         "ktp_controller.api.client._post",

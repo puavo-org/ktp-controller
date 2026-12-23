@@ -167,7 +167,6 @@ async def _command_create_scheduled_task(
     import httpx2
 
     import ktp_controller.api.client
-    import ktp_controller.os
     import ktp_controller.scheduled_tasks
 
     if args.task_type == "install-abitti2":
@@ -183,7 +182,6 @@ async def _command_create_scheduled_task(
             ktp_controller.scheduled_tasks.ScheduledTaskTriggerAdapter.validate_python(
                 {"not_before": args.not_before}
             ),
-            created_by=ktp_controller.os.get_login_user(),
         )
     except httpx2.HTTPStatusError as http_status_error:
         if http_status_error.response.status_code != 409:

@@ -17,16 +17,14 @@ def _list_events(client):
     return list(reversed(response.json()))  # Oldest first.
 
 
-def _send_command(client, command, **params):
-    return client.post(
-        "/api/v1/system/async_command", json={"command": command}, params=params
-    )
+def _send_command(client, command):
+    return client.post("/api/v1/system/async_command", json={"command": command})
 
 
 def test_command_and_its_result_are_logged(client, testdb, mocker):
     mocker.patch("ktp_controller.agent.utils.send_command_message", return_value=True)
 
-    response = _send_command(client, "enable_auto_control", created_by="alice")
+    response = _send_command(client, "enable_auto_control")
     assert_response(response, expected_status_code=202)
     command_uuid = response.json()
 
@@ -40,11 +38,7 @@ def test_command_and_its_result_are_logged(client, testdb, mocker):
     )
 
     sent, finished = _list_events(client)
-    assert (sent["type"], sent["subject_id"], sent["actor"]) == (
-        "command_sent",
-        command_uuid,
-        "alice",
-    )
+    assert (sent["type"], sent["subject_id"]) == ("command_sent", command_uuid)
     assert sent["data"] == {"command": "enable_auto_control"}
     assert (finished["type"], finished["subject_id"]) == (
         "command_finished",
@@ -101,7 +95,6 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
         json={
             "payload": {"type": "noop"},
             "trigger": {"kind": "when_idle"},
-            "created_by": "alice",
         },
     )
     uuid = response.json()["uuid"]
@@ -122,7 +115,6 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
         f"scheduled_task_{final_state}",
     ]
     assert {event["subject_id"] for event in events} == {uuid}
-    assert events[0]["actor"] == "alice"
     assert events[-1]["data"] == {"task_type": "noop", "last_error": last_error}
 
 

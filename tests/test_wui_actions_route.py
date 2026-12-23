@@ -131,9 +131,7 @@ def test_action_calls_api(wui_client, override_session, mocker, action):
 
     assert response.status_code == 202
     assert response.content == b""
-    async_command_mock.assert_awaited_once_with(
-        action.command, **action.command_kwargs, created_by="alice"
-    )
+    async_command_mock.assert_awaited_once_with(action.command, **action.command_kwargs)
 
 
 @pytest.mark.parametrize(
@@ -220,5 +218,4 @@ def test_set_exam_session_permission_to_use_browsers_unchecked_means_disallow(
         session_uuid=_SESSION_UUID,
         student_uuid=_STUDENT_UUID,
         allow=False,
-        created_by="alice",
     )

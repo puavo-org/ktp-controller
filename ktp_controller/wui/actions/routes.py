@@ -34,7 +34,6 @@ async def _end_student_exam(
             ktp_controller.messages.Command.END_STUDENT_EXAM,
             session_uuid=session_uuid,
             student_uuid=student_uuid,
-            created_by=username,
         )
     except Exception:
         # Runs after the response has been sent, so there is nobody to
@@ -78,7 +77,6 @@ async def _change_student_access_code(*, username: str) -> None:
     try:
         await ktp_controller.api.client.async_command(
             ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE,
-            created_by=username,
         )
     except Exception:
         # Runs after the response has been sent, so there is nobody to
@@ -121,7 +119,6 @@ async def _set_exam_session_permission_to_use_browsers(
             session_uuid=session_uuid,
             student_uuid=student_uuid,
             allow=allow,
-            created_by=username,
         )
     except Exception:
         # Runs after the response has been sent, so there is nobody to
@@ -175,7 +172,6 @@ async def _allow_audio_replay(*, student_uuid: str, username: str) -> None:
         await ktp_controller.api.client.async_command(
             ktp_controller.messages.Command.ALLOW_AUDIO_REPLAY,
             student_uuid=student_uuid,
-            created_by=username,
         )
     except Exception:
         # Runs after the response has been sent, so there is nobody to
