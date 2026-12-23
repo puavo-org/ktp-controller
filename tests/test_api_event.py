@@ -157,3 +157,18 @@ def test_delete_old_events(client, testdb):
     assert_response(response, expected_status_code=200)
     assert response.json() == 1
     assert [event["subject_id"] for event in _list_events(client)] == ["new"]
+
+
+def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
+    task = client.post(
+        "/api/v1/scheduled_task/create_task",
+        json={"payload": {"type": "noop"}, "trigger": {"kind": "when_idle"}},
+    ).json()
+    tasks = client.post("/api/v1/scheduled_task/list_tasks", json={}).json()
+    events = _list_events(client)
+
+    for item in [task, *tasks, *events]:
+        assert uuid.UUID(item["uuid"])
+        assert "dbid" not in item
+    assert events[0]["uuid"] != task["uuid"]
+    assert events[0]["subject_id"] == task["uuid"]
