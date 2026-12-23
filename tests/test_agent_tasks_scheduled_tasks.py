@@ -134,3 +134,17 @@ async def test_run_due_tasks_skips_task_when_mark_running_fails(mocker):
     await task._ScheduledTasksTask__run_due_tasks()
 
     mark_finished_mock.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_install_abitti2_handler_installs_requested_version(mocker):
+    install_mock = mocker.patch("ktp_controller.agent.abitti2_install.install")
+    handler = scheduled_tasks.HANDLERS[
+        ktp_controller.scheduled_tasks.ScheduledTaskType.INSTALL_ABITTI2
+    ]
+
+    await handler(
+        ktp_controller.scheduled_tasks.InstallAbitti2TaskPayload(version="1.42.0")
+    )
+
+    install_mock.assert_awaited_once_with("v1.42.0")
