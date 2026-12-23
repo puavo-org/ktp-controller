@@ -27,7 +27,6 @@ class Event(ktp_controller.pydantic.BaseModel):
     dbrow_created_at: ktp_controller.pydantic.DateTime
     type: ktp_controller.events.EventType
     subject_id: str
-    actor: str | None
     data: dict[str, typing.Any]
 
 

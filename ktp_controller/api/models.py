@@ -350,11 +350,6 @@ class ScheduledTask(Base):  # type: ignore
         sqlalchemy.String,
         nullable=True,
     )
-    # Audit only, not enforced against any user/role table.
-    created_by: Mapped[str | None] = mapped_column(
-        sqlalchemy.String,
-        nullable=True,
-    )
 
 
 class Event(Base):  # type: ignore
@@ -392,10 +387,6 @@ class Event(Base):  # type: ignore
         sqlalchemy.String,
         nullable=False,
         index=True,
-    )
-    actor: Mapped[str | None] = mapped_column(
-        sqlalchemy.String,
-        nullable=True,
     )
     data: Mapped[dict[str, typing.Any]] = mapped_column(
         sqlalchemy.JSON,

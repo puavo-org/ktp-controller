@@ -47,7 +47,6 @@ def _serialize_db_scheduled_task(
         "started_at": db_task.started_at,
         "finished_at": db_task.finished_at,
         "last_error": db_task.last_error,
-        "created_by": db_task.created_by,
     }
 
 
@@ -68,15 +67,12 @@ def _record_task_event(
     db: sqlalchemy.orm.Session,
     db_task: models.ScheduledTask,
     event_type: ktp_controller.events.EventType,
-    *,
-    actor: str | None = None,
     **data: typing.Any,
 ) -> None:
     record_event(
         db,
         event_type,
         db_task.uuid,
-        actor=actor,
         data={"task_type": db_task.task_type, **data},
     )
 
@@ -146,7 +142,6 @@ async def _create_task(
         started_at=None,
         finished_at=None,
         last_error=None,
-        created_by=data.created_by,
     )
     db.add(db_task)
     db.flush()  # Assigns uuid for the event.
@@ -154,7 +149,6 @@ async def _create_task(
         db,
         db_task,
         ktp_controller.events.EventType.SCHEDULED_TASK_CREATED,
-        actor=db_task.created_by,
         payload=db_task.payload,
         trigger=db_task.trigger,
     )

@@ -29,7 +29,6 @@ __all__ = [
 class CreateScheduledTaskData(ktp_controller.pydantic.BaseModel):
     payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload
     trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger
-    created_by: str | None = None
 
 
 class ScheduledTask(ktp_controller.pydantic.BaseModel):
@@ -45,7 +44,6 @@ class ScheduledTask(ktp_controller.pydantic.BaseModel):
     started_at: ktp_controller.pydantic.DateTime | None
     finished_at: ktp_controller.pydantic.DateTime | None
     last_error: str | None
-    created_by: str | None
 
 
 class ListScheduledTasksData(ktp_controller.pydantic.BaseModel):

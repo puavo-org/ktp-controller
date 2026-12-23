@@ -10,9 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - API: keep a 30-day event log of commands, their results and
-  scheduled tasks, including which Web UI user sent a command. It can
-  be read with `/api/v1/event/list_events` or with the CLI command
-  `event_log`.
+  scheduled tasks. It can be read with `/api/v1/event/list_events` or
+  with the CLI command `event_log`.
 
 - CLI: `create_scheduled_task` creates a task which is run when KTP
   Controller is idle, optionally not before a given time. There can be

@@ -93,7 +93,6 @@ async def _handle_websocket(
 def _record_command_sent(
     db: sqlalchemy.orm.Session,
     command_message: ktp_controller.messages.CommandMessage,
-    actor: str | None,
 ) -> None:
     if command_message.data.command in _UNLOGGED_COMMANDS:
         return
@@ -102,7 +101,6 @@ def _record_command_sent(
             db,
             ktp_controller.events.EventType.COMMAND_SENT,
             str(command_message.uuid),
-            actor=actor,
             data=command_message.data.model_dump(mode="json"),
         )
         db.commit()
@@ -168,14 +166,13 @@ async def _send_async_command(
     command_data: ktp_controller.messages.CommandData,
     *,
     db: sqlalchemy.orm.Session | None = None,
-    actor: str | None = None,
 ) -> str | None:
     """Returns the UUID of the command message, or None if it could not
     be delivered to Agent."""
     command_message = ktp_controller.messages.CommandMessage(data=command_data)
     if db is not None:
         # Before sending, so that the result cannot be logged first.
-        _record_command_sent(db, command_message, actor)
+        _record_command_sent(db, command_message)
     if not await ktp_controller.agent.utils.send_command_message(command_message):
         if db is not None:
             _record_command_undelivered(db, command_message)
@@ -196,10 +193,9 @@ Return asynchronous message UUID as application/json body.
 )
 async def _async_command(
     command_data: ktp_controller.messages.CommandData,
-    created_by: str | None = None,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> str:
-    command_uuid = await _send_async_command(command_data, db=db, actor=created_by)
+    command_uuid = await _send_async_command(command_data, db=db)
     if command_uuid is None:
         raise fastapi.exceptions.HTTPException(503, detail="Agent is not connected")
     return command_uuid

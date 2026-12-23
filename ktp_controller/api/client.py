@@ -275,7 +275,6 @@ async def async_command(
     session_uuid: str | None = None,
     student_uuid: str | None = None,
     allow: bool | None = None,
-    created_by: str | None = None,
     **kwargs: typing.Any,
 ) -> str:
     json_body: dict[str, typing.Any] = {"command": command}
@@ -286,8 +285,6 @@ async def async_command(
     if allow is not None:
         json_body["allow"] = allow
     kwargs["json"] = json_body
-    if created_by is not None:
-        kwargs["params"] = {"created_by": created_by}
 
     return typing.cast(str, await _post("/api/v1/system/async_command", **kwargs))
 
@@ -345,12 +342,10 @@ async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> No
 async def create_scheduled_task(
     payload: ktp_controller.scheduled_tasks.ScheduledTaskPayload,
     trigger: ktp_controller.scheduled_tasks.ScheduledTaskTrigger,
-    *,
-    created_by: str | None = None,
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
     kwargs["json"] = ktp_controller.api.scheduled_task.schemas.CreateScheduledTaskData(
-        payload=payload, trigger=trigger, created_by=created_by
+        payload=payload, trigger=trigger
     ).model_dump()
 
     return typing.cast(
