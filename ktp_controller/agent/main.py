@@ -228,7 +228,7 @@ class Agent:
             )
         )
         self.__background_jobs_task = (
-            ktp_controller.agent.tasks.background_jobs.BackgroundJobsTask(
+            ktp_controller.agent.tasks.background_jobs.BackgroundJobExecutionTask(
                 interval_sec=SETTINGS.background_jobs_poll_interval_sec,
                 get_is_idle=self.is_idle,
             )

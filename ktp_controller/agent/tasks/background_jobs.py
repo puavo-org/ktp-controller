@@ -14,7 +14,7 @@ _LOGGER = logging.getLogger(__name__)
 __all__ = [
     "BackgroundJobHandler",
     "HANDLERS",
-    "BackgroundJobsTask",
+    "BackgroundJobExecutionTask",
 ]
 
 
@@ -45,7 +45,7 @@ HANDLERS: dict[
 }
 
 
-class BackgroundJobsTask:
+class BackgroundJobExecutionTask:
     """Polls the API for due background jobs and runs them one at a time.
 
     Built on periodic() rather than the CoalescingQueue producer/
