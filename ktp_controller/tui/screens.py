@@ -375,7 +375,8 @@ class MainScreen(_PollingScreen):
     DEFAULT_CSS = """
     #actions {
       height: auto;
-      margin-bottom: 1;
+      border: round $accent;
+      padding: 0 1;
     }
 
     #actions Button {
