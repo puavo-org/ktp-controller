@@ -10,9 +10,10 @@ import pydantic
 import sqlalchemy
 import sqlalchemy.orm
 
+import ktp_controller.background_tasks
+
 # Internal imports
 import ktp_controller.events
-import ktp_controller.scheduled_tasks
 import ktp_controller.utils
 from ktp_controller.api import models
 from ktp_controller.api.database import get_db
@@ -28,11 +29,11 @@ __all__ = [
     "router",
 ]
 
-router = fastapi.APIRouter(tags=["scheduled_task"])
+router = fastapi.APIRouter(tags=["background_task"])
 
 
-def _serialize_db_scheduled_task(
-    db_task: models.ScheduledTask,
+def _serialize_db_background_task(
+    db_task: models.BackgroundTask,
 ) -> dict[str, typing.Any]:
     return {
         "uuid": db_task.uuid,
@@ -47,22 +48,22 @@ def _serialize_db_scheduled_task(
     }
 
 
-def _get_db_scheduled_task_or_404(
+def _get_db_background_task_or_404(
     db: sqlalchemy.orm.Session, task_uuid: pydantic.UUID4
-) -> models.ScheduledTask:
+) -> models.BackgroundTask:
     db_task = (
-        db.query(models.ScheduledTask).filter_by(uuid=str(task_uuid)).one_or_none()
+        db.query(models.BackgroundTask).filter_by(uuid=str(task_uuid)).one_or_none()
     )
     if db_task is None:
         raise fastapi.exceptions.HTTPException(
-            404, detail=f"scheduled task {task_uuid} not found"
+            404, detail=f"background task {task_uuid} not found"
         )
     return db_task
 
 
 def _record_task_event(
     db: sqlalchemy.orm.Session,
-    db_task: models.ScheduledTask,
+    db_task: models.BackgroundTask,
     event_type: ktp_controller.events.EventType,
     **data: typing.Any,
 ) -> None:
@@ -74,18 +75,18 @@ def _record_task_event(
 
 
 def _require_state(
-    db_task: models.ScheduledTask,
-    state: ktp_controller.scheduled_tasks.ScheduledTaskState,
+    db_task: models.BackgroundTask,
+    state: ktp_controller.background_tasks.BackgroundTaskState,
 ) -> None:
     if db_task.state != str(state):
         raise fastapi.exceptions.HTTPException(
-            409, detail=f"scheduled task is not {state} (state={db_task.state!r})"
+            409, detail=f"background task is not {state} (state={db_task.state!r})"
         )
 
 
 def _set_state(
-    db_task: models.ScheduledTask,
-    state: ktp_controller.scheduled_tasks.ScheduledTaskState,
+    db_task: models.BackgroundTask,
+    state: ktp_controller.background_tasks.BackgroundTaskState,
     utcnow: datetime.datetime,
 ) -> None:
     db_task.state = str(state)
@@ -94,24 +95,24 @@ def _set_state(
 
 @router.post(
     "/create_task",
-    response_model=schemas.ScheduledTask,
-    summary="Create a scheduled task",
+    response_model=schemas.BackgroundTask,
+    summary="Create a background task",
 )
 async def _create_task(
-    data: schemas.CreateScheduledTaskData,
+    data: schemas.CreateBackgroundTaskData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
     utcnow = ktp_controller.utils.utcnow()
 
     # Only for a readable error, the database enforces this too.
     db_active_task = (
-        db.query(models.ScheduledTask)
+        db.query(models.BackgroundTask)
         .filter(
-            models.ScheduledTask.task_type == str(data.task.type),
-            models.ScheduledTask.state.in_(
+            models.BackgroundTask.task_type == str(data.task.type),
+            models.BackgroundTask.state.in_(
                 [
-                    str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
-                    str(ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING),
+                    str(ktp_controller.background_tasks.BackgroundTaskState.PENDING),
+                    str(ktp_controller.background_tasks.BackgroundTaskState.RUNNING),
                 ]
             ),
         )
@@ -121,19 +122,19 @@ async def _create_task(
         raise fastapi.exceptions.HTTPException(
             409,
             detail=(
-                f"scheduled task {db_active_task.uuid} of type "
+                f"background task {db_active_task.uuid} of type "
                 f"{db_active_task.task_type!r} is already {db_active_task.state}"
             ),
         )
 
-    db_task = models.ScheduledTask(
+    db_task = models.BackgroundTask(
         dbid=None,
         task_type=str(data.task.type),
         args=data.task.args.model_dump(),
-        conditions=ktp_controller.scheduled_tasks.WhenAdapter.dump_python(data.when),
-        requires_idle=ktp_controller.scheduled_tasks.requires_idle(data.when),
-        not_before=ktp_controller.scheduled_tasks.get_not_before(data.when),
-        state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING),
+        conditions=ktp_controller.background_tasks.WhenAdapter.dump_python(data.when),
+        requires_idle=ktp_controller.background_tasks.requires_idle(data.when),
+        not_before=ktp_controller.background_tasks.get_not_before(data.when),
+        state=str(ktp_controller.background_tasks.BackgroundTaskState.PENDING),
         state_changed_at=utcnow,
         started_at=None,
         finished_at=None,
@@ -144,102 +145,104 @@ async def _create_task(
     _record_task_event(
         db,
         db_task,
-        ktp_controller.events.EventType.SCHEDULED_TASK_CREATED,
+        ktp_controller.events.EventType.BACKGROUND_TASK_CREATED,
         args=db_task.args,
         when=db_task.conditions,
     )
     db.commit()
     db.refresh(db_task)
 
-    return _serialize_db_scheduled_task(db_task)
+    return _serialize_db_background_task(db_task)
 
 
 @router.post(
     "/list_tasks",
-    response_model=list[schemas.ScheduledTask],
-    summary="List scheduled tasks",
+    response_model=list[schemas.BackgroundTask],
+    summary="List background tasks",
 )
 async def _list_tasks(
-    data: schemas.ListScheduledTasksData,
+    data: schemas.ListBackgroundTasksData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[dict[str, typing.Any]]:
-    query = db.query(models.ScheduledTask)
+    query = db.query(models.BackgroundTask)
     if data.state is not None:
         query = query.filter_by(state=str(data.state))
 
-    db_tasks = query.order_by(models.ScheduledTask.dbid.asc()).all()
+    db_tasks = query.order_by(models.BackgroundTask.dbid.asc()).all()
 
-    return [_serialize_db_scheduled_task(db_task) for db_task in db_tasks]
+    return [_serialize_db_background_task(db_task) for db_task in db_tasks]
 
 
 @router.post(
     "/get_due_tasks",
-    response_model=list[schemas.ScheduledTask],
-    summary="Get scheduled tasks due to run now",
+    response_model=list[schemas.BackgroundTask],
+    summary="Get background tasks due to run now",
 )
 async def _get_due_tasks(
-    data: schemas.GetDueScheduledTasksData,
+    data: schemas.GetDueBackgroundTasksData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[dict[str, typing.Any]]:
     utcnow = ktp_controller.utils.utcnow()
 
     query = (
-        db.query(models.ScheduledTask)
-        .filter_by(state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING))
+        db.query(models.BackgroundTask)
+        .filter_by(
+            state=str(ktp_controller.background_tasks.BackgroundTaskState.PENDING)
+        )
         .filter(
             sqlalchemy.or_(
-                models.ScheduledTask.not_before.is_(None),
-                models.ScheduledTask.not_before <= utcnow,
+                models.BackgroundTask.not_before.is_(None),
+                models.BackgroundTask.not_before <= utcnow,
             )
         )
     )
     if not data.is_idle:
-        query = query.filter(models.ScheduledTask.requires_idle.is_(False))
+        query = query.filter(models.BackgroundTask.requires_idle.is_(False))
 
-    db_tasks = query.order_by(models.ScheduledTask.dbid.asc()).all()
+    db_tasks = query.order_by(models.BackgroundTask.dbid.asc()).all()
 
-    return [_serialize_db_scheduled_task(db_task) for db_task in db_tasks]
+    return [_serialize_db_background_task(db_task) for db_task in db_tasks]
 
 
 @router.post(
     "/mark_task_running",
-    response_model=schemas.ScheduledTask,
-    summary="Mark a pending scheduled task running",
+    response_model=schemas.BackgroundTask,
+    summary="Mark a pending background task running",
 )
 async def _mark_task_running(
-    data: schemas.MarkScheduledTaskRunningData,
+    data: schemas.MarkBackgroundTaskRunningData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
+    db_task = _get_db_background_task_or_404(db, data.uuid)
 
-    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
+    _require_state(db_task, ktp_controller.background_tasks.BackgroundTaskState.PENDING)
 
     utcnow = ktp_controller.utils.utcnow()
     _set_state(
-        db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING, utcnow
+        db_task, ktp_controller.background_tasks.BackgroundTaskState.RUNNING, utcnow
     )
     db_task.started_at = utcnow
     _record_task_event(
-        db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_RUNNING
+        db, db_task, ktp_controller.events.EventType.BACKGROUND_TASK_RUNNING
     )
     db.commit()
     db.refresh(db_task)
 
-    return _serialize_db_scheduled_task(db_task)
+    return _serialize_db_background_task(db_task)
 
 
 @router.post(
     "/mark_task_finished",
-    response_model=schemas.ScheduledTask,
-    summary="Mark a running scheduled task succeeded or failed",
+    response_model=schemas.BackgroundTask,
+    summary="Mark a running background task succeeded or failed",
 )
 async def _mark_task_finished(
-    data: schemas.MarkScheduledTaskFinishedData,
+    data: schemas.MarkBackgroundTaskFinishedData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
+    db_task = _get_db_background_task_or_404(db, data.uuid)
 
-    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING)
+    _require_state(db_task, ktp_controller.background_tasks.BackgroundTaskState.RUNNING)
 
     utcnow = ktp_controller.utils.utcnow()
     _set_state(db_task, data.state, utcnow)
@@ -248,48 +251,48 @@ async def _mark_task_finished(
     _record_task_event(
         db,
         db_task,
-        ktp_controller.events.EventType.SCHEDULED_TASK_SUCCEEDED
-        if data.state == ktp_controller.scheduled_tasks.ScheduledTaskState.SUCCEEDED
-        else ktp_controller.events.EventType.SCHEDULED_TASK_FAILED,
+        ktp_controller.events.EventType.BACKGROUND_TASK_SUCCEEDED
+        if data.state == ktp_controller.background_tasks.BackgroundTaskState.SUCCEEDED
+        else ktp_controller.events.EventType.BACKGROUND_TASK_FAILED,
         last_error=data.last_error,
     )
     db.commit()
     db.refresh(db_task)
 
-    return _serialize_db_scheduled_task(db_task)
+    return _serialize_db_background_task(db_task)
 
 
 @router.post(
     "/cancel_task",
-    response_model=schemas.ScheduledTask,
-    summary="Cancel a pending scheduled task",
+    response_model=schemas.BackgroundTask,
+    summary="Cancel a pending background task",
 )
 async def _cancel_task(
-    data: schemas.CancelScheduledTaskData,
+    data: schemas.CancelBackgroundTaskData,
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any]:
-    db_task = _get_db_scheduled_task_or_404(db, data.uuid)
+    db_task = _get_db_background_task_or_404(db, data.uuid)
 
-    _require_state(db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING)
+    _require_state(db_task, ktp_controller.background_tasks.BackgroundTaskState.PENDING)
 
     utcnow = ktp_controller.utils.utcnow()
     _set_state(
-        db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.CANCELLED, utcnow
+        db_task, ktp_controller.background_tasks.BackgroundTaskState.CANCELLED, utcnow
     )
     db_task.finished_at = utcnow
     _record_task_event(
-        db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_CANCELLED
+        db, db_task, ktp_controller.events.EventType.BACKGROUND_TASK_CANCELLED
     )
     db.commit()
     db.refresh(db_task)
 
-    return _serialize_db_scheduled_task(db_task)
+    return _serialize_db_background_task(db_task)
 
 
 @router.post(
     "/requeue_stale_running_tasks",
     response_model=int,
-    summary="Requeue scheduled tasks left running after an Agent restart",
+    summary="Requeue background tasks left running after an Agent restart",
 )
 async def _requeue_stale_running_tasks(
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
@@ -297,17 +300,19 @@ async def _requeue_stale_running_tasks(
     utcnow = ktp_controller.utils.utcnow()
 
     db_stale_tasks = (
-        db.query(models.ScheduledTask)
-        .filter_by(state=str(ktp_controller.scheduled_tasks.ScheduledTaskState.RUNNING))
+        db.query(models.BackgroundTask)
+        .filter_by(
+            state=str(ktp_controller.background_tasks.BackgroundTaskState.RUNNING)
+        )
         .all()
     )
     for db_task in db_stale_tasks:
         _set_state(
-            db_task, ktp_controller.scheduled_tasks.ScheduledTaskState.PENDING, utcnow
+            db_task, ktp_controller.background_tasks.BackgroundTaskState.PENDING, utcnow
         )
         db_task.started_at = None
         _record_task_event(
-            db, db_task, ktp_controller.events.EventType.SCHEDULED_TASK_REQUEUED
+            db, db_task, ktp_controller.events.EventType.BACKGROUND_TASK_REQUEUED
         )
 
     db.commit()

@@ -14,8 +14,8 @@ import ktp_controller.pydantic
 
 __all__ = [
     # Enums:
-    "ScheduledTaskState",
-    "ScheduledTaskType",
+    "BackgroundTaskState",
+    "BackgroundTaskType",
     # Types:
     "NoopTaskArgs",
     "NoopTask",
@@ -36,7 +36,7 @@ __all__ = [
 # Enums:
 
 
-class ScheduledTaskState(enum.StrEnum):
+class BackgroundTaskState(enum.StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -47,9 +47,9 @@ class ScheduledTaskState(enum.StrEnum):
         return self.value
 
 
-class ScheduledTaskType(enum.StrEnum):
+class BackgroundTaskType(enum.StrEnum):
     """A new task type is added here, with args and task classes below
-    and an Agent-side handler in agent/tasks/scheduled_tasks.py."""
+    and an Agent-side handler in agent/tasks/background_tasks.py."""
 
     NOOP = "noop"
     INSTALL_ABITTI2 = "install-abitti2"
@@ -66,9 +66,9 @@ class NoopTaskArgs(ktp_controller.pydantic.BaseModel):
 
 
 class NoopTask(ktp_controller.pydantic.BaseModel):
-    """Does nothing; proves the scheduling pipeline end-to-end."""
+    """Does nothing; proves the background task pipeline end-to-end."""
 
-    type: typing.Literal[ScheduledTaskType.NOOP] = ScheduledTaskType.NOOP
+    type: typing.Literal[BackgroundTaskType.NOOP] = BackgroundTaskType.NOOP
     args: NoopTaskArgs = NoopTaskArgs()
 
 
@@ -87,8 +87,8 @@ class InstallAbitti2TaskArgs(ktp_controller.pydantic.BaseModel):
 class InstallAbitti2Task(ktp_controller.pydantic.BaseModel):
     """Installs a version of Abitti2. Destroys all data of the server."""
 
-    type: typing.Literal[ScheduledTaskType.INSTALL_ABITTI2] = (
-        ScheduledTaskType.INSTALL_ABITTI2
+    type: typing.Literal[BackgroundTaskType.INSTALL_ABITTI2] = (
+        BackgroundTaskType.INSTALL_ABITTI2
     )
     args: InstallAbitti2TaskArgs
 
@@ -131,7 +131,7 @@ def _check_when(
 #
 # There is deliberately no way to say "immediately": what needs to
 # happen now is a command (see ktp_controller.messages), not a
-# scheduled task.
+# background task.
 When = typing.Annotated[
     list[IdleCondition | NotBeforeCondition | typing.Literal["AND"]],
     pydantic.AfterValidator(_check_when),

@@ -127,7 +127,7 @@ async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
         ),
     ],
 )
-def test_run_create_scheduled_task(
+def test_run_create_background_task(
     mocker, capsys, argv, expected_message, expected_when
 ):
     import websockets
@@ -136,12 +136,12 @@ def test_run_create_scheduled_task(
     post_mock = mocker.patch(
         "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "create_scheduled_task", *argv])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "create_background_task", *argv])
 
     assert ktp_controller.cli.main.run() == 0
 
     post_mock.assert_awaited_once_with(
-        "/api/v1/scheduled_task/create_task",
+        "/api/v1/background_task/create_task",
         json={
             "task": {"type": "noop", "args": {"message": expected_message}},
             "when": [{"idle": True}, *expected_when],
@@ -151,12 +151,12 @@ def test_run_create_scheduled_task(
 
 
 @pytest.mark.parametrize("not_before", ["tomorrow", "2030-01-31T18:00"])
-def test_run_create_scheduled_task_rejects_bad_not_before(mocker, not_before):
+def test_run_create_background_task_rejects_bad_not_before(mocker, not_before):
     mocker.patch(
         "sys.argv",
         [
             "ktp-controller-cli",
-            "create_scheduled_task",
+            "create_background_task",
             "noop",
             "--not-before",
             not_before,
@@ -167,7 +167,7 @@ def test_run_create_scheduled_task_rejects_bad_not_before(mocker, not_before):
         ktp_controller.cli.main.run()
 
 
-def test_run_create_install_abitti2_scheduled_task(mocker):
+def test_run_create_install_abitti2_background_task(mocker):
     import websockets
 
     mocker.patch.object(websockets, "connect")
@@ -178,7 +178,7 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
         "sys.argv",
         [
             "ktp-controller-cli",
-            "create_scheduled_task",
+            "create_background_task",
             "install-abitti2",
             "--version",
             "1.42.0",
@@ -188,7 +188,7 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
     assert ktp_controller.cli.main.run() == 0
 
     post_mock.assert_awaited_once_with(
-        "/api/v1/scheduled_task/create_task",
+        "/api/v1/background_task/create_task",
         json={
             "task": {"type": "install-abitti2", "args": {"version": "v1.42.0"}},
             "when": [{"idle": True}],
@@ -197,14 +197,14 @@ def test_run_create_install_abitti2_scheduled_task(mocker):
 
 
 @pytest.mark.parametrize("version_args", [[], ["--version", "newest"]])
-def test_run_create_install_abitti2_scheduled_task_rejects_bad_version(
+def test_run_create_install_abitti2_background_task_rejects_bad_version(
     mocker, version_args
 ):
     mocker.patch(
         "sys.argv",
         [
             "ktp-controller-cli",
-            "create_scheduled_task",
+            "create_background_task",
             "install-abitti2",
             *version_args,
         ],
@@ -214,7 +214,7 @@ def test_run_create_install_abitti2_scheduled_task_rejects_bad_version(
         ktp_controller.cli.main.run()
 
 
-def test_run_create_scheduled_task_reports_already_active_task(mocker):
+def test_run_create_background_task_reports_already_active_task(mocker):
     import httpx2
     import websockets
 
@@ -228,31 +228,33 @@ def test_run_create_scheduled_task_reports_already_active_task(mocker):
             response=response,
         ),
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "create_scheduled_task", "noop"])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "create_background_task", "noop"])
 
-    with pytest.raises(SystemExit, match="create_scheduled_task failed: already"):
+    with pytest.raises(SystemExit, match="create_background_task failed: already"):
         ktp_controller.cli.main.run()
 
 
-def test_run_cancel_scheduled_task(mocker, capsys):
+def test_run_cancel_background_task(mocker, capsys):
     import websockets
 
     mocker.patch.object(websockets, "connect")
     post_mock = mocker.patch(
         "ktp_controller.api.client._post", return_value={"uuid": TASK_UUID}
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", TASK_UUID])
+    mocker.patch(
+        "sys.argv", ["ktp-controller-cli", "cancel_background_task", TASK_UUID]
+    )
 
     assert ktp_controller.cli.main.run() == 0
 
     post_mock.assert_awaited_once_with(
-        "/api/v1/scheduled_task/cancel_task", json={"uuid": TASK_UUID}
+        "/api/v1/background_task/cancel_task", json={"uuid": TASK_UUID}
     )
     assert capsys.readouterr().out.strip() == f"uuid: {TASK_UUID}"
 
 
 @pytest.mark.parametrize("status_code", [404, 409])
-def test_run_cancel_scheduled_task_reports_refusal(mocker, status_code):
+def test_run_cancel_background_task_reports_refusal(mocker, status_code):
     import httpx2
     import websockets
 
@@ -265,16 +267,18 @@ def test_run_cancel_scheduled_task_reports_refusal(mocker, status_code):
             response=httpx2.Response(status_code, json={"detail": "no can do"}),
         ),
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "cancel_scheduled_task", TASK_UUID])
+    mocker.patch(
+        "sys.argv", ["ktp-controller-cli", "cancel_background_task", TASK_UUID]
+    )
 
-    with pytest.raises(SystemExit, match="cancel_scheduled_task failed: no can do"):
+    with pytest.raises(SystemExit, match="cancel_background_task failed: no can do"):
         ktp_controller.cli.main.run()
 
 
 @pytest.mark.parametrize(
     ("argv", "expected_state"), [([], None), (["--state", "failed"], "failed")]
 )
-def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
+def test_run_list_background_tasks(mocker, capsys, argv, expected_state):
     import websockets
 
     mocker.patch.object(websockets, "connect")
@@ -282,12 +286,12 @@ def test_run_list_scheduled_tasks(mocker, capsys, argv, expected_state):
         "ktp_controller.api.client._post",
         return_value=[{"uuid": TASK_UUID, "last_error": "boom"}],
     )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "list_scheduled_tasks", *argv])
+    mocker.patch("sys.argv", ["ktp-controller-cli", "list_background_tasks", *argv])
 
     assert ktp_controller.cli.main.run() == 0
 
     post_mock.assert_awaited_once_with(
-        "/api/v1/scheduled_task/list_tasks", json={"state": expected_state}
+        "/api/v1/background_task/list_tasks", json={"state": expected_state}
     )
     out = capsys.readouterr().out
     assert f"uuid: {TASK_UUID}" in out

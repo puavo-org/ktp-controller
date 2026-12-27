@@ -88,8 +88,10 @@ def test_command_fails_when_no_agent_is_connected(client, testdb, mocker):
 @pytest.mark.parametrize(
     ("final_state", "last_error"), [("succeeded", None), ("failed", "boom")]
 )
-def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last_error):
-    prefix = "/api/v1/scheduled_task"
+def test_background_task_transitions_are_logged(
+    client, testdb, final_state, last_error
+):
+    prefix = "/api/v1/background_task"
 
     response = client.post(
         f"{prefix}/create_task",
@@ -109,11 +111,11 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
 
     events = _list_events(client)
     assert [event["type"] for event in events] == [
-        "scheduled_task_created",
-        "scheduled_task_running",
-        "scheduled_task_requeued",
-        "scheduled_task_running",
-        f"scheduled_task_{final_state}",
+        "background_task_created",
+        "background_task_running",
+        "background_task_requeued",
+        "background_task_running",
+        f"background_task_{final_state}",
     ]
     assert {event["data"]["task_uuid"] for event in events} == {uuid}
     assert events[-1]["data"] == {
@@ -123,16 +125,16 @@ def test_scheduled_task_transitions_are_logged(client, testdb, final_state, last
     }
 
 
-def test_cancelled_scheduled_task_is_logged(client, testdb):
+def test_cancelled_background_task_is_logged(client, testdb):
     response = client.post(
-        "/api/v1/scheduled_task/create_task",
+        "/api/v1/background_task/create_task",
         json={"task": {"type": "noop"}, "when": [{"idle": True}]},
     )
     client.post(
-        "/api/v1/scheduled_task/cancel_task", json={"uuid": response.json()["uuid"]}
+        "/api/v1/background_task/cancel_task", json={"uuid": response.json()["uuid"]}
     )
 
-    assert _list_events(client)[-1]["type"] == "scheduled_task_cancelled"
+    assert _list_events(client)[-1]["type"] == "background_task_cancelled"
 
 
 def test_delete_old_events(client, testdb):
@@ -157,10 +159,10 @@ def test_delete_old_events(client, testdb):
 
 def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
     task = client.post(
-        "/api/v1/scheduled_task/create_task",
+        "/api/v1/background_task/create_task",
         json={"task": {"type": "noop"}, "when": [{"idle": True}]},
     ).json()
-    tasks = client.post("/api/v1/scheduled_task/list_tasks", json={}).json()
+    tasks = client.post("/api/v1/background_task/list_tasks", json={}).json()
     events = _list_events(client)
 
     for item in [task, *tasks, *events]:
