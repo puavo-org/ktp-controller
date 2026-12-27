@@ -8,16 +8,18 @@ import typing
 import httpx2
 from textual import on
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.css.query import NoMatches
-from textual.screen import Screen
-from textual.widgets import Button, Footer, Header, Log, Static
+from textual.screen import ModalScreen, Screen
+from textual.widgets import Button, Footer, Header, Input, Log, Select, Static
 
 # Internal imports
 import ktp_controller.api.client
 import ktp_controller.background_jobs
 
 __all__ = [
+    "CreateJobScreen",
     "EventScreen",
     "MainScreen",
 ]
@@ -173,18 +175,177 @@ class _JobRow(Horizontal):
             button.disabled = not _is_cancellable(job)
 
 
+_NOT_BEFORE_FORMAT = "%Y-%m-%d %H:%M"
+
+_NewJob: typing.TypeAlias = tuple[
+    ktp_controller.background_jobs.Job, ktp_controller.background_jobs.When
+]
+
+
+class CreateJobScreen(ModalScreen[_NewJob | None]):
+    """A form for a new background job. Dismissed with the job and
+    when to run it, or with None if cancelled.
+    """
+
+    BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(None)", "Cancel")]
+
+    DEFAULT_CSS = """
+    CreateJobScreen {
+      align: center middle;
+    }
+
+    #create-job {
+      width: 64;
+      height: auto;
+      max-height: 100%;
+      border: solid $accent;
+      background: $surface;
+      padding: 0 2;
+    }
+
+    #create-job-warning, #create-job-error {
+      color: $error;
+    }
+
+    #create-job-buttons {
+      height: auto;
+      align: center middle;
+    }
+
+    #create-job-buttons Button {
+      margin: 0 1;
+    }
+    """
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="create-job", can_focus=False):
+            yield Static("Create background job")
+            yield Select(
+                [
+                    (job_type.value, job_type)
+                    for job_type in ktp_controller.background_jobs.BackgroundJobType
+                ],
+                allow_blank=False,
+                id="job-type",
+            )
+            yield Input(placeholder="Message (optional)", id="job-message")
+            yield Input(placeholder="Version: latest or e.g. 1.42.0", id="job-version")
+            yield Static(
+                "Installing destroys all data of the Abitti2 server, "
+                "including exam answers!",
+                id="create-job-warning",
+            )
+            yield Input(
+                placeholder="Not before (optional): YYYY-MM-DD HH:MM",
+                id="job-not-before",
+            )
+            yield Static("The job is run when KTP Controller is idle.")
+            yield Static(id="create-job-error", markup=False)
+            with Horizontal(id="create-job-buttons"):
+                yield Button("Cancel", id="cancel")
+                yield Button("Create", id="create", variant="primary")
+
+    def on_mount(self) -> None:
+        self.__show_fields_of_selected_type()
+
+    @on(Select.Changed)
+    def __show_fields_of_selected_type(self) -> None:
+        is_install = (
+            self.query_one(Select).value
+            == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2
+        )
+        self.query_one("#job-message").display = not is_install
+        self.query_one("#job-version").display = is_install
+        self.query_one("#create-job-warning").display = is_install
+
+    def __get_new_job(self) -> _NewJob:
+        """Raises ValueError if the form is not filled in correctly."""
+        job_type = self.query_one(Select).value
+        if job_type == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2:
+            version = self.query_one("#job-version", Input).value.strip()
+            args = {"version": version}
+        else:
+            args = {"message": self.query_one("#job-message", Input).value}
+
+        try:
+            job = ktp_controller.background_jobs.JobAdapter.validate_python(
+                {"type": job_type, "args": args}
+            )
+        except ValueError as value_error:
+            raise ValueError("Version must be latest or e.g. 1.42.0") from value_error
+
+        when: list[typing.Any] = [{"idle": True}]
+        not_before = self.query_one("#job-not-before", Input).value.strip()
+        if not_before:
+            try:
+                # The time is given in the local time of the host.
+                parsed = datetime.datetime.strptime(
+                    not_before, _NOT_BEFORE_FORMAT
+                ).astimezone()
+            except ValueError as value_error:
+                raise ValueError(
+                    "Not before must be like 2030-01-31 18:00"
+                ) from value_error
+            when += ["AND", {"not_before": parsed}]
+
+        return job, ktp_controller.background_jobs.WhenAdapter.validate_python(when)
+
+    @on(Button.Pressed, "#create")
+    def create(self) -> None:
+        try:
+            new_job = self.__get_new_job()
+        except ValueError as value_error:
+            self.query_one("#create-job-error", Static).update(str(value_error))
+            return
+        self.dismiss(new_job)
+
+    @on(Button.Pressed, "#cancel")
+    def cancel(self) -> None:
+        self.dismiss(None)
+
+
 class MainScreen(_PollingScreen):
     """Actions, and the background jobs which are active or have just
     finished.
+    """
+
+    DEFAULT_CSS = """
+    #actions {
+      height: auto;
+      margin-bottom: 1;
+    }
+
+    #actions Button {
+      margin-right: 1;
+    }
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.__rows: dict[str, _JobRow] = {}
 
+    @on(Button.Pressed, "#create-job-action")
+    def ask_new_job(self) -> None:
+        self.app.push_screen(CreateJobScreen(), self.__create_job)
+
+    async def __create_job(self, new_job: _NewJob | None) -> None:
+        if new_job is None:
+            return
+        try:
+            await ktp_controller.api.client.create_background_job(*new_job)
+        except httpx2.HTTPError as api_error:
+            self.notify(
+                f"Creating the job failed: {_error_detail(api_error)}",
+                severity="error",
+                markup=False,
+            )
+        self.poll_now()
+
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
+        with Horizontal(id="actions"):
+            yield Button("Create background job", id="create-job-action")
         yield Static("Background jobs")
         yield VerticalScroll(id="jobs")
         yield Footer()
