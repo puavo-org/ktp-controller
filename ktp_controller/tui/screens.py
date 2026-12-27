@@ -12,7 +12,16 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Button, Footer, Header, Input, Log, Select, Static
+from textual.widgets import (
+    Button,
+    Footer,
+    Header,
+    Input,
+    Log,
+    MaskedInput,
+    Select,
+    Static,
+)
 
 # Internal imports
 import ktp_controller.api.client
@@ -198,6 +207,8 @@ class _JobRow(Horizontal):
 
 
 _NOT_BEFORE_FORMAT = "%Y-%m-%d %H:%M"
+# The same for MaskedInput: 9 is a digit, the rest are filled in.
+_NOT_BEFORE_TEMPLATE = "9999-99-99 99:99;_"
 
 _NewJob: typing.TypeAlias = tuple[
     ktp_controller.background_jobs.Job, ktp_controller.background_jobs.When
@@ -257,8 +268,10 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
                 "including exam answers!",
                 id="create-job-warning",
             )
-            yield Input(
-                placeholder="Not before (optional): YYYY-MM-DD HH:MM",
+            yield Static("Not before (optional)")
+            yield MaskedInput(
+                _NOT_BEFORE_TEMPLATE,
+                placeholder="YYYY-MM-DD HH:MM",
                 id="job-not-before",
             )
             yield Static("The job is run when KTP Controller is idle.")
