@@ -210,9 +210,16 @@ class _JobRow(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield Static(_format_job(self.__job), markup=False)
-        yield Button(
-            "Cancel", variant="warning", disabled=not _is_cancellable(self.__job)
-        )
+        button = Button("Cancel", variant="warning")
+        self.__enable_if_cancellable(button, self.__job)
+        yield button
+
+    def __enable_if_cancellable(
+        self, button: Button, job: dict[str, typing.Any]
+    ) -> None:
+        # A hidden button still takes its space, so the rows stay alike.
+        button.visible = _is_cancellable(job)
+        button.disabled = not button.visible
 
     def show(self, job: dict[str, typing.Any]) -> None:
         self.__job = job
@@ -220,7 +227,7 @@ class _JobRow(Horizontal):
         for text in self.query(Static):
             text.update(_format_job(job))
         for button in self.query(Button):
-            button.disabled = not _is_cancellable(job)
+            self.__enable_if_cancellable(button, job)
 
 
 _NOT_BEFORE_FORMAT = "%Y-%m-%d %H:%M"
