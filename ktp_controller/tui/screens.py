@@ -500,11 +500,22 @@ class MainScreen(_PollingScreen):
     #jobs {
       padding: 0 1;
     }
+
+    /* At least as tall as the view, because the anchoring would
+       otherwise push a shorter list to the bottom. */
+    #job-rows {
+      height: auto;
+      min-height: 100%;
+    }
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.__rows: dict[str, _JobRow] = {}
+
+    def on_mount(self) -> None:
+        # Keeps the list scrolled to the bottom until scrolled elsewhere.
+        self.query_one("#jobs", VerticalScroll).anchor()
 
     @on(Button.Pressed, "#create-job-action")
     def ask_new_job(self) -> None:
@@ -540,7 +551,8 @@ class MainScreen(_PollingScreen):
             with Horizontal(id="jobs-header"):
                 yield Static("BACKGROUND JOBS", classes="frame-title")
                 yield Button("Create...", id="create-job-action", variant="primary")
-            yield VerticalScroll(id="jobs")
+            with VerticalScroll(id="jobs"):
+                yield Vertical(id="job-rows")
         yield Footer()
 
     async def refresh_data(self) -> None:
@@ -560,7 +572,7 @@ class MainScreen(_PollingScreen):
                 self.__rows[job_uuid].show(job)
             else:
                 self.__rows[job_uuid] = _JobRow(job)
-                await self.query_one("#jobs").mount(self.__rows[job_uuid])
+                await self.query_one("#job-rows").mount(self.__rows[job_uuid])
 
     @on(Button.Pressed, "_JobRow Button")
     async def cancel_job(self, event: Button.Pressed) -> None:
