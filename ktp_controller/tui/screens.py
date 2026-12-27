@@ -387,6 +387,10 @@ class MainScreen(_PollingScreen):
     finished.
     """
 
+    # The button for creating jobs comes after Rescue in the focus
+    # order, but is the one to have the focus initially.
+    AUTO_FOCUS = "#create-job-action"
+
     DEFAULT_CSS = """
     #actions {
       height: auto;
@@ -396,6 +400,22 @@ class MainScreen(_PollingScreen):
 
     #actions Button {
       margin-right: 1;
+    }
+
+    #jobs-header {
+      height: 3;
+      background: $panel;
+      margin-bottom: 1;
+    }
+
+    /* The padding, as wide as the button, keeps the title centered. */
+    #jobs-header .frame-title {
+      padding-left: 16;
+      margin-bottom: 0;
+    }
+
+    #create-job-action {
+      width: 16;
     }
 
     #jobs {
@@ -436,10 +456,11 @@ class MainScreen(_PollingScreen):
         yield Header()
         yield Static(classes="api-error", markup=False)
         with Horizontal(id="actions"):
-            yield Button("Create background job", id="create-job-action")
             yield Button("Rescue", id="rescue-action", variant="error")
         with Vertical(classes="titled-frame"):
-            yield Static("BACKGROUND JOBS", classes="frame-title")
+            with Horizontal(id="jobs-header"):
+                yield Static("BACKGROUND JOBS", classes="frame-title")
+                yield Button("Create...", id="create-job-action")
             yield VerticalScroll(id="jobs")
         yield Footer()
 
