@@ -5,11 +5,11 @@ import typing
 
 # Internal imports
 import ktp_controller.abitti2.utils
-import ktp_controller.api.background_task.schemas
+import ktp_controller.api.background_job.schemas
 import ktp_controller.api.exam.schemas
 import ktp_controller.api.system.schemas
 import ktp_controller.api.user.schemas
-import ktp_controller.background_tasks
+import ktp_controller.background_jobs
 import ktp_controller.httpx2
 import ktp_controller.messages
 import ktp_controller.schemas
@@ -23,18 +23,18 @@ __all__ = [
     "get_ui_websock_url",
     # API commands:
     "async_command",
-    "cancel_background_task",
-    "create_background_task",
+    "cancel_background_job",
+    "create_background_job",
     "delete_old_events",
     "delete_old_exam_info",
     "get_current_exam_package",
-    "get_due_background_tasks",
+    "get_due_background_jobs",
     "get_locked_exam_packages",
     "list_events",
-    "list_background_tasks",
-    "mark_background_task_finished",
-    "mark_background_task_running",
-    "requeue_stale_background_tasks",
+    "list_background_jobs",
+    "mark_background_job_finished",
+    "mark_background_job_running",
+    "requeue_stale_background_jobs",
     "set_current_exam_package_state",
     "get_role_permissions",
     "get_scheduled_exam",
@@ -339,86 +339,84 @@ async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> No
     await _post("/api/v1/event/delete_old_events", **kwargs)
 
 
-async def create_background_task(
-    task: ktp_controller.background_tasks.Task,
-    when: ktp_controller.background_tasks.When,
+async def create_background_job(
+    job: ktp_controller.background_jobs.Job,
+    when: ktp_controller.background_jobs.When,
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = (
-        ktp_controller.api.background_task.schemas.CreateBackgroundTaskData(
-            task=task, when=when
-        ).model_dump()
-    )
+    kwargs["json"] = ktp_controller.api.background_job.schemas.CreateBackgroundJobData(
+        job=job, when=when
+    ).model_dump()
 
     return typing.cast(
         "dict[str, typing.Any]",
-        await _post("/api/v1/background_task/create_task", **kwargs),
+        await _post("/api/v1/background_job/create_job", **kwargs),
     )
 
 
-async def list_background_tasks(
+async def list_background_jobs(
     *,
-    state: ktp_controller.background_tasks.BackgroundTaskState | None = None,
+    state: ktp_controller.background_jobs.BackgroundJobState | None = None,
     **kwargs: typing.Any,
 ) -> list[dict[str, typing.Any]]:
     kwargs["json"] = {"state": state}
 
     return typing.cast(
         "list[dict[str, typing.Any]]",
-        await _post("/api/v1/background_task/list_tasks", **kwargs),
+        await _post("/api/v1/background_job/list_jobs", **kwargs),
     )
 
 
-async def get_due_background_tasks(
+async def get_due_background_jobs(
     *, is_idle: bool, **kwargs: typing.Any
 ) -> list[dict[str, typing.Any]]:
     kwargs["json"] = {"is_idle": is_idle}
 
     return typing.cast(
         "list[dict[str, typing.Any]]",
-        await _post("/api/v1/background_task/get_due_tasks", **kwargs),
+        await _post("/api/v1/background_job/get_due_jobs", **kwargs),
     )
 
 
-async def mark_background_task_running(
-    task_uuid: str, **kwargs: typing.Any
+async def mark_background_job_running(
+    job_uuid: str, **kwargs: typing.Any
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"uuid": task_uuid}
+    kwargs["json"] = {"uuid": job_uuid}
 
     return typing.cast(
         "dict[str, typing.Any]",
-        await _post("/api/v1/background_task/mark_task_running", **kwargs),
+        await _post("/api/v1/background_job/mark_job_running", **kwargs),
     )
 
 
-async def mark_background_task_finished(
-    task_uuid: str,
-    state: ktp_controller.background_tasks.BackgroundTaskState,
+async def mark_background_job_finished(
+    job_uuid: str,
+    state: ktp_controller.background_jobs.BackgroundJobState,
     *,
     last_error: str | None = None,
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"uuid": task_uuid, "state": state, "last_error": last_error}
+    kwargs["json"] = {"uuid": job_uuid, "state": state, "last_error": last_error}
 
     return typing.cast(
         "dict[str, typing.Any]",
-        await _post("/api/v1/background_task/mark_task_finished", **kwargs),
+        await _post("/api/v1/background_job/mark_job_finished", **kwargs),
     )
 
 
-async def cancel_background_task(
-    task_uuid: str, **kwargs: typing.Any
+async def cancel_background_job(
+    job_uuid: str, **kwargs: typing.Any
 ) -> dict[str, typing.Any]:
-    kwargs["json"] = {"uuid": task_uuid}
+    kwargs["json"] = {"uuid": job_uuid}
 
     return typing.cast(
         "dict[str, typing.Any]",
-        await _post("/api/v1/background_task/cancel_task", **kwargs),
+        await _post("/api/v1/background_job/cancel_job", **kwargs),
     )
 
 
-async def requeue_stale_background_tasks(**kwargs: typing.Any) -> int:
+async def requeue_stale_background_jobs(**kwargs: typing.Any) -> int:
     return typing.cast(
         int,
-        await _post("/api/v1/background_task/requeue_stale_running_tasks", **kwargs),
+        await _post("/api/v1/background_job/requeue_stale_running_jobs", **kwargs),
     )

@@ -22,7 +22,7 @@ __all__ = [
     "Permission",
     "ScheduledExam",
     "ScheduledExamPackage",
-    "BackgroundTask",
+    "BackgroundJob",
     "StatusReport",
     "UTCDateTime",
 ]
@@ -259,13 +259,13 @@ class ScheduledExamPackage(Base):  # type: ignore
     )
 
 
-class BackgroundTask(Base):  # type: ignore
-    __tablename__ = "background_task"
+class BackgroundJob(Base):  # type: ignore
+    __tablename__ = "background_job"
     __table_args__ = (
-        # There can be only one pending or running task of each type.
+        # There can be only one pending or running job of each type.
         sqlalchemy.Index(
-            "ix_background_task_one_active_per_type",
-            "task_type",
+            "ix_background_job_one_active_per_type",
+            "job_type",
             unique=True,
             sqlite_where=sqlalchemy.text("state IN ('pending', 'running')"),
         ),
@@ -293,26 +293,26 @@ class BackgroundTask(Base):  # type: ignore
     )
 
     # The set of valid values is defined solely by
-    # ktp_controller.background_tasks.BackgroundTaskType; this column is
+    # ktp_controller.background_jobs.BackgroundJobType; this column is
     # intentionally a plain string, matching how enum-like columns are
     # done elsewhere (see Permission.role above).
-    task_type: Mapped[str] = mapped_column(
+    job_type: Mapped[str] = mapped_column(
         sqlalchemy.String,
         nullable=False,
         index=True,
     )
-    # Arguments of the task, task_type-specific.
+    # Arguments of the job, job_type-specific.
     args: Mapped[dict[str, typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
     )
 
-    # ktp_controller.background_tasks.When
+    # ktp_controller.background_jobs.When
     conditions: Mapped[list[typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
     )
-    # Denormalized out of `conditions` so a due-task query can filter
+    # Denormalized out of `conditions` so a due-job query can filter
     # on them in SQL without parsing JSON per row.
     requires_idle: Mapped[bool] = mapped_column(
         sqlalchemy.Boolean,
@@ -324,8 +324,8 @@ class BackgroundTask(Base):  # type: ignore
         index=True,
     )
 
-    # ktp_controller.background_tasks.BackgroundTaskState, plain string for
-    # the same reason as task_type above.
+    # ktp_controller.background_jobs.BackgroundJobState, plain string for
+    # the same reason as job_type above.
     state: Mapped[str] = mapped_column(
         sqlalchemy.String,
         nullable=False,

@@ -88,63 +88,61 @@ def test_command_fails_when_no_agent_is_connected(client, testdb, mocker):
 @pytest.mark.parametrize(
     ("final_state", "last_error"), [("succeeded", None), ("failed", "boom")]
 )
-def test_background_task_transitions_are_logged(
-    client, testdb, final_state, last_error
-):
-    prefix = "/api/v1/background_task"
+def test_background_job_transitions_are_logged(client, testdb, final_state, last_error):
+    prefix = "/api/v1/background_job"
 
     response = client.post(
-        f"{prefix}/create_task",
+        f"{prefix}/create_job",
         json={
-            "task": {"type": "noop"},
+            "job": {"type": "noop"},
             "when": [{"idle": True}],
         },
     )
     uuid = response.json()["uuid"]
-    client.post(f"{prefix}/mark_task_running", json={"uuid": uuid})
-    client.post(f"{prefix}/requeue_stale_running_tasks")
-    client.post(f"{prefix}/mark_task_running", json={"uuid": uuid})
+    client.post(f"{prefix}/mark_job_running", json={"uuid": uuid})
+    client.post(f"{prefix}/requeue_stale_running_jobs")
+    client.post(f"{prefix}/mark_job_running", json={"uuid": uuid})
     client.post(
-        f"{prefix}/mark_task_finished",
+        f"{prefix}/mark_job_finished",
         json={"uuid": uuid, "state": final_state, "last_error": last_error},
     )
 
     events = _list_events(client)
     assert [event["type"] for event in events] == [
-        "background_task_created",
-        "background_task_running",
-        "background_task_requeued",
-        "background_task_running",
-        f"background_task_{final_state}",
+        "background_job_created",
+        "background_job_running",
+        "background_job_requeued",
+        "background_job_running",
+        f"background_job_{final_state}",
     ]
-    assert {event["data"]["task_uuid"] for event in events} == {uuid}
+    assert {event["data"]["job_uuid"] for event in events} == {uuid}
     assert events[-1]["data"] == {
-        "task_uuid": uuid,
-        "task_type": "noop",
+        "job_uuid": uuid,
+        "job_type": "noop",
         "last_error": last_error,
     }
 
 
-def test_cancelled_background_task_is_logged(client, testdb):
+def test_cancelled_background_job_is_logged(client, testdb):
     response = client.post(
-        "/api/v1/background_task/create_task",
-        json={"task": {"type": "noop"}, "when": [{"idle": True}]},
+        "/api/v1/background_job/create_job",
+        json={"job": {"type": "noop"}, "when": [{"idle": True}]},
     )
     client.post(
-        "/api/v1/background_task/cancel_task", json={"uuid": response.json()["uuid"]}
+        "/api/v1/background_job/cancel_job", json={"uuid": response.json()["uuid"]}
     )
 
-    assert _list_events(client)[-1]["type"] == "background_task_cancelled"
+    assert _list_events(client)[-1]["type"] == "background_job_cancelled"
 
 
 def test_delete_old_events(client, testdb):
     utcnow = ktp_controller.utils.utcnow()
-    for task_uuid, age_days in (("old", 31), ("new", 29)):
+    for job_uuid, age_days in (("old", 31), ("new", 29)):
         testdb.add(
             models.Event(
                 dbrow_created_at=utcnow - datetime.timedelta(days=age_days),
                 type="command_sent",
-                data={"task_uuid": task_uuid},
+                data={"job_uuid": job_uuid},
             )
         )
     testdb.commit()
@@ -154,19 +152,19 @@ def test_delete_old_events(client, testdb):
     )
     assert_response(response, expected_status_code=200)
     assert response.json() == 1
-    assert [event["data"]["task_uuid"] for event in _list_events(client)] == ["new"]
+    assert [event["data"]["job_uuid"] for event in _list_events(client)] == ["new"]
 
 
 def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
-    task = client.post(
-        "/api/v1/background_task/create_task",
-        json={"task": {"type": "noop"}, "when": [{"idle": True}]},
+    job = client.post(
+        "/api/v1/background_job/create_job",
+        json={"job": {"type": "noop"}, "when": [{"idle": True}]},
     ).json()
-    tasks = client.post("/api/v1/background_task/list_tasks", json={}).json()
+    jobs = client.post("/api/v1/background_job/list_jobs", json={}).json()
     events = _list_events(client)
 
-    for item in [task, *tasks, *events]:
+    for item in [job, *jobs, *events]:
         assert uuid.UUID(item["uuid"])
         assert "dbid" not in item
-    assert events[0]["uuid"] != task["uuid"]
-    assert events[0]["data"]["task_uuid"] == task["uuid"]
+    assert events[0]["uuid"] != job["uuid"]
+    assert events[0]["data"]["job_uuid"] == job["uuid"]

@@ -14,15 +14,15 @@ import ktp_controller.pydantic
 
 __all__ = [
     # Enums:
-    "BackgroundTaskState",
-    "BackgroundTaskType",
+    "BackgroundJobState",
+    "BackgroundJobType",
     # Types:
-    "NoopTaskArgs",
-    "NoopTask",
-    "InstallAbitti2TaskArgs",
-    "InstallAbitti2Task",
-    "Task",
-    "TaskAdapter",
+    "NoopJobArgs",
+    "NoopJob",
+    "InstallAbitti2JobArgs",
+    "InstallAbitti2Job",
+    "Job",
+    "JobAdapter",
     "IdleCondition",
     "NotBeforeCondition",
     "When",
@@ -36,7 +36,7 @@ __all__ = [
 # Enums:
 
 
-class BackgroundTaskState(enum.StrEnum):
+class BackgroundJobState(enum.StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -47,9 +47,9 @@ class BackgroundTaskState(enum.StrEnum):
         return self.value
 
 
-class BackgroundTaskType(enum.StrEnum):
-    """A new task type is added here, with args and task classes below
-    and an Agent-side handler in agent/tasks/background_tasks.py."""
+class BackgroundJobType(enum.StrEnum):
+    """A new job type is added here, with args and job classes below
+    and an Agent-side handler in agent/tasks/background_jobs.py."""
 
     NOOP = "noop"
     INSTALL_ABITTI2 = "install-abitti2"
@@ -61,18 +61,18 @@ class BackgroundTaskType(enum.StrEnum):
 # Types:
 
 
-class NoopTaskArgs(ktp_controller.pydantic.BaseModel):
+class NoopJobArgs(ktp_controller.pydantic.BaseModel):
     message: str = ""
 
 
-class NoopTask(ktp_controller.pydantic.BaseModel):
-    """Does nothing; proves the background task pipeline end-to-end."""
+class NoopJob(ktp_controller.pydantic.BaseModel):
+    """Does nothing; proves the background job pipeline end-to-end."""
 
-    type: typing.Literal[BackgroundTaskType.NOOP] = BackgroundTaskType.NOOP
-    args: NoopTaskArgs = NoopTaskArgs()
+    type: typing.Literal[BackgroundJobType.NOOP] = BackgroundJobType.NOOP
+    args: NoopJobArgs = NoopJobArgs()
 
 
-class InstallAbitti2TaskArgs(ktp_controller.pydantic.BaseModel):
+class InstallAbitti2JobArgs(ktp_controller.pydantic.BaseModel):
     # "latest" or a version like "v1.42.0". "1.42.0" is accepted too.
     version: str = pydantic.Field(pattern=r"^(latest|v?\d+\.\d+\.\d+)$")
 
@@ -84,20 +84,20 @@ class InstallAbitti2TaskArgs(ktp_controller.pydantic.BaseModel):
         return f"v{version}"
 
 
-class InstallAbitti2Task(ktp_controller.pydantic.BaseModel):
+class InstallAbitti2Job(ktp_controller.pydantic.BaseModel):
     """Installs a version of Abitti2. Destroys all data of the server."""
 
-    type: typing.Literal[BackgroundTaskType.INSTALL_ABITTI2] = (
-        BackgroundTaskType.INSTALL_ABITTI2
+    type: typing.Literal[BackgroundJobType.INSTALL_ABITTI2] = (
+        BackgroundJobType.INSTALL_ABITTI2
     )
-    args: InstallAbitti2TaskArgs
+    args: InstallAbitti2JobArgs
 
 
-Task = typing.Annotated[
-    NoopTask | InstallAbitti2Task,
+Job = typing.Annotated[
+    NoopJob | InstallAbitti2Job,
     pydantic.Field(discriminator="type"),
 ]
-TaskAdapter: pydantic.TypeAdapter[typing.Any] = pydantic.TypeAdapter(Task)
+JobAdapter: pydantic.TypeAdapter[typing.Any] = pydantic.TypeAdapter(Job)
 
 
 class IdleCondition(ktp_controller.pydantic.BaseModel):
@@ -127,11 +127,11 @@ def _check_when(
     return when
 
 
-# When to run a task: [condition, "AND", condition, ...].
+# When to run a job: [condition, "AND", condition, ...].
 #
 # There is deliberately no way to say "immediately": what needs to
 # happen now is a command (see ktp_controller.messages), not a
-# background task.
+# background job.
 When = typing.Annotated[
     list[IdleCondition | NotBeforeCondition | typing.Literal["AND"]],
     pydantic.AfterValidator(_check_when),
