@@ -13,6 +13,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen, Screen
+from textual.validation import Function
 from textual.widgets import (
     Button,
     Footer,
@@ -226,6 +227,27 @@ _NOT_BEFORE_FORMAT = "%Y-%m-%d %H:%M"
 # The same for MaskedInput: 9 is a digit, the rest are filled in.
 _NOT_BEFORE_TEMPLATE = "9999-99-99 99:99;_"
 
+# Each part of a version number has one to three digits, typing a dot
+# moves on to the next part.
+_VERSION_TEMPLATE = "900.900.900;_"
+_VERSION_ERROR = "Version must be like 1.42.0"
+
+
+def _version_from_field(value: str) -> str:
+    # The mask leaves spaces in place of the digits not typed.
+    return value.replace(" ", "")
+
+
+def _is_version(value: str) -> bool:
+    try:
+        ktp_controller.background_jobs.InstallAbitti2JobArgs(
+            version=_version_from_field(value)
+        )
+    except ValueError:
+        return False
+    return True
+
+
 _NewJob: typing.TypeAlias = tuple[
     ktp_controller.background_jobs.Job, ktp_controller.background_jobs.When
 ]
@@ -277,8 +299,20 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
                 allow_blank=False,
                 id="job-type",
             )
+            # No default, installing needs a deliberate choice.
+            yield Select(
+                [("Latest version", "latest"), ("Specific version", "specific")],
+                prompt="Version to install",
+                id="job-version-kind",
+            )
             yield Input(placeholder="Message (optional)", id="job-message")
-            yield Input(placeholder="Version: latest or e.g. 1.42.0", id="job-version")
+            # No placeholder, the mask would spread it over its parts.
+            yield Static("Version, e.g. 1.42.0", id="job-version-label")
+            yield MaskedInput(
+                _VERSION_TEMPLATE,
+                validators=[Function(_is_version)],
+                id="job-version",
+            )
             yield Static(
                 "Installing destroys all data of the Abitti2 server, "
                 "including exam answers!",
@@ -302,28 +336,47 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
     @on(Select.Changed)
     def __show_fields_of_selected_type(self) -> None:
         is_install = (
-            self.query_one(Select).value
+            self.query_one("#job-type", Select).value
             == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2
         )
+        is_specific = self.query_one("#job-version-kind", Select).value == "specific"
         self.query_one("#job-message").display = not is_install
-        self.query_one("#job-version").display = is_install
+        self.query_one("#job-version-kind").display = is_install
+        self.query_one("#job-version-label").display = is_install and is_specific
+        self.query_one("#job-version").display = is_install and is_specific
         self.query_one("#create-job-warning").display = is_install
+
+    @on(MaskedInput.Changed, "#job-version")
+    def __check_version(self, event: MaskedInput.Changed) -> None:
+        # Nothing typed yet is not worth complaining about.
+        is_wrong = bool(event.value) and not _is_version(event.value)
+        self.query_one("#create-job-error", Static).update(
+            _VERSION_ERROR if is_wrong else ""
+        )
+
+    def __get_version(self) -> str:
+        """Raises ValueError if no version has been chosen."""
+        kind = self.query_one("#job-version-kind", Select).value
+        if kind == "latest":
+            return "latest"
+        if kind != "specific":
+            raise ValueError("Choose the latest or a specific version")
+        value = self.query_one("#job-version", MaskedInput).value
+        if not _is_version(value):
+            raise ValueError(_VERSION_ERROR)
+        return _version_from_field(value)
 
     def __get_new_job(self) -> _NewJob:
         """Raises ValueError if the form is not filled in correctly."""
-        job_type = self.query_one(Select).value
+        job_type = self.query_one("#job-type", Select).value
         if job_type == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2:
-            version = self.query_one("#job-version", Input).value.strip()
-            args = {"version": version}
+            args = {"version": self.__get_version()}
         else:
             args = {"message": self.query_one("#job-message", Input).value}
 
-        try:
-            job = ktp_controller.background_jobs.JobAdapter.validate_python(
-                {"type": job_type, "args": args}
-            )
-        except ValueError as value_error:
-            raise ValueError("Version must be latest or e.g. 1.42.0") from value_error
+        job = ktp_controller.background_jobs.JobAdapter.validate_python(
+            {"type": job_type, "args": args}
+        )
 
         when: list[typing.Any] = [{"idle": True}]
         not_before = self.query_one("#job-not-before", Input).value.strip()
