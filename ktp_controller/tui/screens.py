@@ -274,7 +274,7 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
       padding: 0 2;
     }
 
-    #create-job-warning, #create-job-error {
+    #create-job-error {
       color: $error;
     }
 
@@ -313,11 +313,6 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
                 validators=[Function(_is_version)],
                 id="job-version",
             )
-            yield Static(
-                "Installing destroys all data of the Abitti2 server, "
-                "including exam answers!",
-                id="create-job-warning",
-            )
             yield Static("Not before (optional)")
             yield MaskedInput(
                 _NOT_BEFORE_TEMPLATE,
@@ -344,7 +339,6 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
         self.query_one("#job-version-kind").display = is_install
         self.query_one("#job-version-label").display = is_install and is_specific
         self.query_one("#job-version").display = is_install and is_specific
-        self.query_one("#create-job-warning").display = is_install
 
     @on(MaskedInput.Changed, "#job-version")
     def __check_version(self, event: MaskedInput.Changed) -> None:

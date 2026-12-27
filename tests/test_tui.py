@@ -193,7 +193,6 @@ async def test_create_job_form(api):
         assert isinstance(app.focused, Select)
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
         await pilot.pause()
-        assert app.screen.query_one("#create-job-warning").display
         version = app.screen.query_one("#job-version", MaskedInput)
         assert not version.display
 
