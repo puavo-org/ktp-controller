@@ -21,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 __all__ = [
+    "WARNING_TEXT",
     "run",
 ]
 
@@ -30,13 +31,7 @@ __all__ = [
 _DOWNLOADABLE_STATES = frozenset({"running", "stopping", "stopped"})
 
 
-def _confirm() -> bool:
-    answer = input(
-        """
-          🆘                       🆘
-        🆘🆘🆘 Operation RESCUE! 🆘🆘🆘
-          🆘                       🆘
-
+WARNING_TEXT = """\
 This command
         • Stops the KTP Controller 🔌
         • Aborts the current exam package 🔥
@@ -44,7 +39,17 @@ This command
         • Resets Abitti2 🤯
         • Wipes all cached exam files and exam package files 🧹
 
-This operation cannot be undone and cannot be canceled with Ctrl+C.
+This operation cannot be undone and cannot be canceled with Ctrl+C."""
+
+
+def _confirm() -> bool:
+    answer = input(
+        f"""
+          🆘                       🆘
+        🆘🆘🆘 Operation RESCUE! 🆘🆘🆘
+          🆘                       🆘
+
+{WARNING_TEXT}
 
         🤞🤞
 
@@ -162,7 +167,7 @@ async def _save_answers() -> None:
         await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
 
 
-async def run() -> None:
+async def run(*, confirmed: bool = False) -> None:
     """Break-glass emergency command: stops KTP Controller, saves and
     aborts the current exam package, resets Abitti2, wipes all cached
     exam data and shuts down the KTP Controller.
@@ -173,12 +178,15 @@ async def run() -> None:
     library functions the agent/API use internally, directly, instead
     of going through them.
 
+    Asks for confirmation on the terminal, unless the caller has
+    already got it and says so with confirmed.
+
     """
     if not _is_supervisord_running():
         _LOGGER.warning("KTP Controller is not running.")
         return
 
-    if not _confirm():
+    if not confirmed and not _confirm():
         _LOGGER.warning("Rescue aborted: confirmation declined.")
         return
 
