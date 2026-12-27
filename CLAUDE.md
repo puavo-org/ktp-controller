@@ -30,13 +30,13 @@ is out of your scope. If you encounter a need to run
 
 # Commits
 
-- Commit work as layered commits: each commit is one logical step, and EVERY commit must pass `make check` and `make test` on its own. Verify each commit independently before moving on.
+- Commit work as layered commits: each commit is one logical step, and EVERY commit must pass `make check` on its own. Verify each commit independently before moving on. Do not run `make test` on every commit, it takes too long: run it once on the finished tree.
 - Always stage with explicit pathspecs (`git add <paths>`, `git commit -- <paths>`). Never use bare `git commit` or `git commit -a`. Unrelated pre-existing changes may be in the worktree.
 - The pre-commit hook can pull unstaged changes into a commit. Before committing, check `git status`. If unrelated changes exist, stash them with a named stash (`git stash push -m claude-temp -- <paths>`) and restore exactly that stash afterwards.
 - Never pop, drop or apply a pre-existing stash you did not create.
 - Only commit when asked, or when the task explicitly includes committing.
 - NEVER sign commits.
-- ALWAYS ensure `make check` and `make test` succeeds before committing.
+- ALWAYS ensure `make check` succeeds before committing, and that `make test` succeeds once the work is finished.
 - Prefer many smaller logical commits than one massive.
 - NEVER use broad staging commands like `git add .` or `git add -A`.
 - ALWAYS stage specific files individually by their exact path (e.g., `git add path/to/file.ts`).
@@ -47,7 +47,7 @@ is out of your scope. If you encounter a need to run
 
 Structure a feature that touches several files/layers as a bottom-up
 sequence of commits, each a logical step toward the final solution and
-each independently passing `make check`/`make test`:
+each independently passing `make check`:
 
 1. **Capability commits.** Add new capability — library/client
    functions, schema or data-model additions, new enum values, etc. —
