@@ -154,3 +154,12 @@ def test_stop_manager_processes_requires_supervisor_conf_env_var(monkeypatch):
 
     with pytest.raises(RuntimeError, match="_KTPC_SUPERVISOR_CONF"):
         rescue._stop_manager_processes()
+
+
+@pytest.mark.anyio
+async def test_run_does_not_ask_again_when_already_confirmed(patched_rescue):
+    await rescue.run(confirmed=True)
+
+    assert "confirm" not in patched_rescue.calls
+    assert patched_rescue.calls[0] == "stop_managers"
+    assert patched_rescue.calls[-1] == "shutdown_supervisord"
