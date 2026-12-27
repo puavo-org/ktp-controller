@@ -341,6 +341,11 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
         self.query_one("#job-version-label").display = is_specific
         self.query_one("#job-version").display = is_specific
 
+    @on(Select.Changed, "#job-version-kind")
+    def __focus_version(self, event: Select.Changed) -> None:
+        if event.value == "specific":
+            self.query_one("#job-version").focus()
+
     @on(MaskedInput.Changed, "#job-version")
     def __check_version(self, event: MaskedInput.Changed) -> None:
         # Nothing typed yet is not worth complaining about.
