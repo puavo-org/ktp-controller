@@ -313,6 +313,19 @@ def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
 
 
 @pytest.mark.anyio
+async def test_choosing_a_specific_version_focuses_its_field(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.click("#create-job-action")
+        app.screen.query_one("#job-version-kind", Select).focus()
+        # Opens the list and picks "Specific version", the second one.
+        await pilot.press("enter", "down", "down", "enter")
+        await pilot.pause()
+
+        assert app.focused is app.screen.query_one("#job-version", MaskedInput)
+
+
+@pytest.mark.anyio
 async def test_create_job_form_installs_the_latest_version(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
