@@ -536,7 +536,7 @@ class MainScreen(_PollingScreen):
         with Vertical(classes="titled-frame"):
             with Horizontal(id="jobs-header"):
                 yield Static("BACKGROUND JOBS", classes="frame-title")
-                yield Button("Create...", id="create-job-action")
+                yield Button("Create...", id="create-job-action", variant="primary")
             yield VerticalScroll(id="jobs")
         yield Footer()
 
