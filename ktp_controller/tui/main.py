@@ -30,6 +30,7 @@ class KtpTuiApp(App[str]):
         Binding("q", "quit", "Quit"),
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
+        Binding("R", "ask_rescue", "Rescue"),
     ]
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
@@ -38,8 +39,19 @@ class KtpTuiApp(App[str]):
     DEFAULT_MODE = "main"
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        # A modal has to be closed before leaving its screen.
-        return not (action == "switch_mode" and isinstance(self.screen, ModalScreen))
+        # A modal has to be closed before leaving its screen or opening
+        # another one.
+        return not (
+            action in ("switch_mode", "ask_rescue")
+            and isinstance(self.screen, ModalScreen)
+        )
+
+    def action_ask_rescue(self) -> None:
+        self.push_screen(ktp_controller.tui.screens.RescueScreen(), self.__rescue)
+
+    def __rescue(self, is_confirmed: bool | None) -> None:
+        if is_confirmed:
+            self.exit(ktp_controller.tui.screens.RESCUE_REQUESTED)
 
 
 @contextlib.contextmanager

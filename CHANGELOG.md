@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI: `ktp-controller tui` opens a terminal user interface for super
   admins. The main screen runs rescue and creates, lists and cancels
   background jobs, and the event screen shows the event log. The keys
-  are `m` for the main screen, `e` for events and `q` to quit.
+  are `m` for the main screen, `e` for events, `R` (Shift+r) for rescue
+  and `q` to quit.
 
 - API: keep a 30-day event log of commands, their results and
   background jobs. It can be read with `/api/v1/event/list_events` or

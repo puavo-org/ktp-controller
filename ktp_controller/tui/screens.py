@@ -530,12 +530,8 @@ class MainScreen(_PollingScreen):
         self.app.push_screen(CreateJobScreen(), self.__create_job)
 
     @on(Button.Pressed, "#rescue-action")
-    def ask_rescue(self) -> None:
-        self.app.push_screen(RescueScreen(), self.__request_rescue)
-
-    def __request_rescue(self, is_confirmed: bool | None) -> None:
-        if is_confirmed:
-            self.app.exit(RESCUE_REQUESTED)
+    async def ask_rescue(self) -> None:
+        await self.app.run_action("ask_rescue")
 
     async def __create_job(self, new_job: _NewJob | None) -> None:
         if new_job is None:
