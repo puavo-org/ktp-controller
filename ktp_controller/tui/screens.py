@@ -46,7 +46,7 @@ RESCUE_REQUESTED = "rescue"
 _POLL_INTERVAL_SEC = 2.0
 
 # How long a finished background job stays on the list.
-_FINISHED_JOB_VISIBILITY = datetime.timedelta(minutes=2)
+_FINISHED_JOB_VISIBILITY = datetime.timedelta(hours=24)
 
 # The most the API returns at once.
 _EVENT_LIMIT = 1000
@@ -462,8 +462,10 @@ class RescueScreen(ModalScreen[bool]):
 
 
 class MainScreen(_PollingScreen):
-    """Actions, and the background jobs which are active or have just
-    finished.
+    """Actions, and the background jobs which are active or have
+    finished within the last day, oldest first. Like the event log, the
+    list follows changes when scrolled to the bottom, and otherwise
+    stays where the reader left it.
     """
 
     # The button for creating jobs comes after Rescue in the focus
