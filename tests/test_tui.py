@@ -6,7 +6,7 @@ import logging
 # Third-party imports
 import httpx2
 import pytest
-from textual.widgets import Button, Input, Log, Select, Static
+from textual.widgets import Button, Input, Log, MaskedInput, Select, Static
 
 # Internal imports
 import ktp_controller.api.client
@@ -201,12 +201,12 @@ async def test_create_job_form(api):
         assert "Version" in _text(error)
 
         app.screen.query_one("#job-version", Input).value = "1.42.0"
-        app.screen.query_one("#job-not-before", Input).value = "tomorrow"
+        app.screen.query_one("#job-not-before", MaskedInput).value = "2030-13-31 18:00"
         app.screen.query_one("#create", Button).press()
         await pilot.pause()
         assert "Not before" in _text(error)
 
-        app.screen.query_one("#job-not-before", Input).value = "2030-01-31 18:00"
+        app.screen.query_one("#job-not-before", MaskedInput).value = "2030-01-31 18:00"
         app.screen.query_one("#create", Button).press()
         await _wait_until(pilot, lambda: api.requests)
 
