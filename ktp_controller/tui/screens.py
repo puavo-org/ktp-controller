@@ -506,6 +506,9 @@ class MainScreen(_PollingScreen):
     stays where the reader left it.
     """
 
+    # Rescue is offered only on this screen.
+    BINDINGS: typing.ClassVar = [Binding("R", "ask_rescue", "Rescue")]
+
     # The button for creating jobs comes after Rescue in the focus
     # order, but is the one to have the focus initially.
     AUTO_FOCUS = "#create-job-action"
@@ -562,8 +565,12 @@ class MainScreen(_PollingScreen):
         self.app.push_screen(CreateJobScreen(), self.__create_job)
 
     @on(Button.Pressed, "#rescue-action")
-    async def ask_rescue(self) -> None:
-        await self.app.run_action("ask_rescue")
+    def action_ask_rescue(self) -> None:
+        self.app.push_screen(RescueScreen(), self.__request_rescue)
+
+    def __request_rescue(self, is_confirmed: bool | None) -> None:
+        if is_confirmed:
+            self.app.exit(RESCUE_REQUESTED)
 
     async def __create_job(self, new_job: _NewJob | None) -> None:
         if new_job is None:
