@@ -68,6 +68,21 @@ class _PollingScreen(Screen[None]):
       color: $error;
       height: auto;
     }
+
+    .titled-frame {
+      border: round $accent;
+    }
+
+    /* Terminals have only one font size, so a title gets its size
+       from a band of its own. */
+    .frame-title {
+      width: 1fr;
+      height: 3;
+      content-align: center middle;
+      background: $panel;
+      text-style: bold;
+      margin-bottom: 1;
+    }
     """
 
     async def refresh_data(self) -> None:
@@ -383,21 +398,6 @@ class MainScreen(_PollingScreen):
       margin-right: 1;
     }
 
-    #jobs-view {
-      border: round $accent;
-    }
-
-    /* Terminals have only one font size, so the title gets its size
-       from a band of its own. */
-    #jobs-title {
-      width: 1fr;
-      height: 3;
-      content-align: center middle;
-      background: $panel;
-      text-style: bold;
-      margin-bottom: 1;
-    }
-
     #jobs {
       padding: 0 1;
     }
@@ -438,8 +438,8 @@ class MainScreen(_PollingScreen):
         with Horizontal(id="actions"):
             yield Button("Create background job", id="create-job-action")
             yield Button("Rescue", id="rescue-action", variant="error")
-        with Vertical(id="jobs-view"):
-            yield Static("BACKGROUND JOBS", id="jobs-title")
+        with Vertical(classes="titled-frame"):
+            yield Static("BACKGROUND JOBS", classes="frame-title")
             yield VerticalScroll(id="jobs")
         yield Footer()
 
@@ -489,6 +489,12 @@ class EventScreen(_PollingScreen):
     to the bottom, and otherwise stays where the reader left it.
     """
 
+    DEFAULT_CSS = """
+    EventScreen Log {
+      padding: 0 1;
+    }
+    """
+
     def __init__(self) -> None:
         super().__init__()
         self.__shown_uuids: set[str] = set()
@@ -496,7 +502,9 @@ class EventScreen(_PollingScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
-        yield Log()
+        with Vertical(classes="titled-frame"):
+            yield Static("EVENTS", classes="frame-title")
+            yield Log()
         yield Footer()
 
     async def refresh_data(self) -> None:
