@@ -16,6 +16,7 @@ from textual.widgets import (
     Static,
 )
 from textual.widgets._collapsible import CollapsibleTitle
+from textual.widgets._footer import FooterKey
 
 # Internal imports
 import ktp_controller.api.client
@@ -139,6 +140,19 @@ async def test_shift_r_opens_the_rescue_dialog_on_the_main_screen_only(api):
         assert isinstance(app.screen, screens.MainScreen)
 
     assert app.return_value is None
+
+
+@pytest.mark.anyio
+async def test_footer_lists_global_shortcuts_first(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+
+        def footer_keys():
+            return [key.key for key in app.screen.query(FooterKey)]
+
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "R"])
+        await pilot.press("e")
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e"])
 
 
 @pytest.mark.anyio
