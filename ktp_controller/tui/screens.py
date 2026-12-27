@@ -99,6 +99,9 @@ class _PollingScreen(Screen[None]):
     async def refresh_data(self) -> None:
         raise NotImplementedError
 
+    async def handle_api_availability(self, is_available: bool) -> None:
+        """Told after every refresh whether the API answered."""
+
     def poll_now(self) -> None:
         """Refreshes the content without waiting for the next round."""
         self.run_worker(self.__poll, group="poll", exclusive=True)
@@ -124,6 +127,7 @@ class _PollingScreen(Screen[None]):
         api_error_widget = self.query_one(".api-error", Static)
         api_error_widget.update(error)
         api_error_widget.display = bool(error)
+        await self.handle_api_availability(not error)
 
     async def __poll(self) -> typing.NoReturn:
         while True:
@@ -579,6 +583,14 @@ class MainScreen(_PollingScreen):
             else:
                 self.__rows[job_uuid] = _JobRow(job)
                 await self.query_one("#job-rows").mount(self.__rows[job_uuid])
+
+    async def handle_api_availability(self, is_available: bool) -> None:
+        self.query_one("#create-job-action", Button).disabled = not is_available
+        if not is_available:
+            # What was shown might not be true anymore.
+            for row in self.__rows.values():
+                await row.remove()
+            self.__rows.clear()
 
     @on(Button.Pressed, "_JobRow Button")
     async def cancel_job(self, event: Button.Pressed) -> None:
