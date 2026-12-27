@@ -615,12 +615,16 @@ class EventScreen(_PollingScreen):
         super().__init__()
         self.__shown_uuids: set[str] = set()
 
+    def on_mount(self) -> None:
+        # Keeps the log scrolled to the bottom until scrolled elsewhere.
+        self.query_one(Log).anchor()
+
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
         with Vertical(classes="titled-frame"):
             yield Static("EVENTS", classes="frame-title")
-            yield Log()
+            yield Log(auto_scroll=False)
         yield Footer()
 
     async def refresh_data(self) -> None:
@@ -634,5 +638,4 @@ class EventScreen(_PollingScreen):
                 lines.append(_format_event(event))
 
         if lines:
-            log = self.query_one(Log)
-            log.write_lines(lines, scroll_end=log.is_vertical_scroll_end)
+            self.query_one(Log).write_lines(lines)
