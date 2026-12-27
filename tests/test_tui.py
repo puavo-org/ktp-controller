@@ -6,7 +6,7 @@ import logging
 # Third-party imports
 import httpx2
 import pytest
-from textual.widgets import Button, Input, Log, MaskedInput, Select, Static
+from textual.widgets import Button, Log, MaskedInput, Select, Static
 
 # Internal imports
 import ktp_controller.api.client
@@ -191,16 +191,33 @@ async def test_create_job_form(api):
     async with app.run_test() as pilot:
         await pilot.click("#create-job-action")
         assert isinstance(app.focused, Select)
-        app.screen.query_one(Select).value = "install-abitti2"
+        app.screen.query_one("#job-type", Select).value = "install-abitti2"
         await pilot.pause()
         assert app.screen.query_one("#create-job-warning").display
+        version = app.screen.query_one("#job-version", MaskedInput)
+        assert not version.display
 
         app.screen.query_one("#create", Button).press()
         await pilot.pause()
         error = app.screen.query_one("#create-job-error", Static)
-        assert "Version" in _text(error)
+        assert "Choose" in _text(error)
 
-        app.screen.query_one("#job-version", Input).value = "1.42.0"
+        app.screen.query_one("#job-version-kind", Select).value = "specific"
+        await pilot.pause()
+        assert version.display
+
+        # Validated while typing.
+        version.focus()
+        await pilot.press("1", ".")
+        await pilot.pause()
+        assert "Version must be" in _text(error)
+        assert version.has_class("-invalid")
+
+        await pilot.press(*"42.0")
+        await pilot.pause()
+        assert _text(error) == ""
+        assert version.has_class("-valid")
+
         app.screen.query_one("#job-not-before", MaskedInput).value = "2030-13-31 18:00"
         app.screen.query_one("#create", Button).press()
         await pilot.pause()
@@ -294,3 +311,17 @@ def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
     assert rescue.await_count == expected_calls
     assert rescue.await_args_list == [mocker.call(confirmed=True)] * expected_calls
     assert logging.getLogger().handlers is handlers
+
+
+@pytest.mark.anyio
+async def test_create_job_form_installs_the_latest_version(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.click("#create-job-action")
+        app.screen.query_one("#job-type", Select).value = "install-abitti2"
+        app.screen.query_one("#job-version-kind", Select).value = "latest"
+        await pilot.pause()
+        app.screen.query_one("#create", Button).press()
+        await _wait_until(pilot, lambda: api.requests)
+
+    assert api.requests[0][1]["job"]["args"] == {"version": "latest"}
