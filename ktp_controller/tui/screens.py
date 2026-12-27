@@ -172,8 +172,9 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
         "  ".join(times[:2]),
         "  ".join(times[2:]),
     ]
+    error = ""
     if job["last_error"] is not None:
-        lines.append(f"error: {job['last_error']}")
+        error = f"\nerror: {job['last_error']}"
 
     # Assembled instead of using markup, which the values could contain.
     return Content.assemble(
@@ -181,6 +182,10 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
         (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
         f" {args}\n",
         "\n".join(lines),
+        (
+            error,
+            _STATE_STYLES[ktp_controller.background_jobs.BackgroundJobState.FAILED],
+        ),
     )
 
 
