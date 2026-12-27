@@ -551,7 +551,9 @@ class MainScreen(_PollingScreen):
             yield Button("Rescue", id="rescue-action", variant="error")
         with Vertical(classes="titled-frame"):
             with Horizontal(id="jobs-header"):
-                yield Static("BACKGROUND JOBS", classes="frame-title")
+                yield Static(
+                    "BACKGROUND JOBS OF THE LAST 24 HOURS", classes="frame-title"
+                )
                 yield Button("Create...", id="create-job-action", variant="primary")
             with VerticalScroll(id="jobs"):
                 yield Vertical(id="job-rows")
