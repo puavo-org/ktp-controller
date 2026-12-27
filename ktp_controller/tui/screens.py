@@ -10,6 +10,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen, Screen
 from textual.widgets import (
@@ -141,7 +142,17 @@ def _is_listed_job(job: dict[str, typing.Any], now: datetime.datetime) -> bool:
     return now - finished_at < _FINISHED_JOB_VISIBILITY
 
 
-def _format_job(job: dict[str, typing.Any]) -> str:
+# Theme colors, so that they are readable with any theme.
+_STATE_STYLES = {
+    ktp_controller.background_jobs.BackgroundJobState.PENDING: "$text-warning",
+    ktp_controller.background_jobs.BackgroundJobState.RUNNING: "$text-primary",
+    ktp_controller.background_jobs.BackgroundJobState.SUCCEEDED: "$text-success",
+    ktp_controller.background_jobs.BackgroundJobState.FAILED: "$text-error",
+    ktp_controller.background_jobs.BackgroundJobState.CANCELLED: "$foreground 50%",
+}
+
+
+def _format_job(job: dict[str, typing.Any]) -> Content:
     args = " ".join(f"{name}={value!r}" for name, value in job["job"]["args"].items())
 
     times = []
@@ -157,14 +168,19 @@ def _format_job(job: dict[str, typing.Any]) -> str:
         times.append(f"{title}: {'-' if value is None else _localtimestr(value)}")
 
     lines = [
-        f"{job['job']['type']} [{job['state']}] {args}",
         "  ".join(times[:2]),
         "  ".join(times[2:]),
     ]
     if job["last_error"] is not None:
         lines.append(f"error: {job['last_error']}")
 
-    return "\n".join(lines)
+    # Assembled instead of using markup, which the values could contain.
+    return Content.assemble(
+        f"{job['job']['type']} ",
+        (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
+        f" {args}\n",
+        "\n".join(lines),
+    )
 
 
 def _is_cancellable(job: dict[str, typing.Any]) -> bool:
