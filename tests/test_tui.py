@@ -114,6 +114,24 @@ async def test_keys_switch_screens_and_quit(api):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("screen_key", ["m", "e"])
+async def test_shift_r_opens_the_rescue_dialog_on_both_screens(api, screen_key):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press(screen_key, "r")
+        assert not isinstance(app.screen, screens.RescueScreen)
+
+        await pilot.press("R")
+        assert isinstance(app.screen, screens.RescueScreen)
+
+        # Pressing it again does not stack another dialog.
+        await pilot.press("R", "escape")
+        assert not isinstance(app.screen, screens.RescueScreen)
+
+    assert app.return_value is None
+
+
+@pytest.mark.anyio
 async def test_screens_cannot_be_switched_while_a_modal_is_open(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
