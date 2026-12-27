@@ -138,7 +138,7 @@ async def test_finished_jobs_disappear_after_a_day(api):
         assert list(_job_rows(app)) == ["pending", "recent"]
         lines = _text(_job_rows(app)["pending"].query_one(Static)).splitlines()
         assert lines[:2] == [
-            "noop [pending]",
+            "noop [pending] pending",
             '{"job": {"type": "noop", "args": {"message": "[not markup]"}}, '
             '"when": [{"idle": true}]}',
         ]
