@@ -9,7 +9,7 @@ import httpx2
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Footer, Header, Input, Log, Select, Static
@@ -381,6 +381,25 @@ class MainScreen(_PollingScreen):
     #actions Button {
       margin-right: 1;
     }
+
+    #jobs-view {
+      border: round $accent;
+    }
+
+    /* Terminals have only one font size, so the title gets its size
+       from a band of its own. */
+    #jobs-title {
+      width: 1fr;
+      height: 3;
+      content-align: center middle;
+      background: $panel;
+      text-style: bold;
+      margin-bottom: 1;
+    }
+
+    #jobs {
+      padding: 0 1;
+    }
     """
 
     def __init__(self) -> None:
@@ -418,8 +437,9 @@ class MainScreen(_PollingScreen):
         with Horizontal(id="actions"):
             yield Button("Create background job", id="create-job-action")
             yield Button("Rescue", id="rescue-action", variant="error")
-        yield Static("Background jobs")
-        yield VerticalScroll(id="jobs")
+        with Vertical(id="jobs-view"):
+            yield Static("BACKGROUND JOBS", id="jobs-title")
+            yield VerticalScroll(id="jobs")
         yield Footer()
 
     async def refresh_data(self) -> None:
