@@ -181,7 +181,7 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
     return Content.assemble(
         f"{job['job']['type']} ",
         (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
-        f"\n{spec}\n",
+        f" {job['uuid']}\n{spec}\n",
         "\n".join(lines),
         (
             error,
