@@ -165,10 +165,6 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
     ):
         times.append(f"{title}: {'-' if value is None else _localtimestr(value)}")
 
-    lines = [
-        times[0],
-        "  ".join(times[1:]),
-    ]
     error = ""
     if job["last_error"] is not None:
         error = f"\nerror: {job['last_error']}"
@@ -178,7 +174,7 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
         f"{job['job']['type']} ",
         (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
         f" {job['uuid']}\n{spec}\n",
-        "\n".join(lines),
+        "\n".join(times),
         (
             error,
             _STATE_STYLES[ktp_controller.background_jobs.BackgroundJobState.FAILED],
