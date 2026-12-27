@@ -1,0 +1,61 @@
+"""Terminal user interface for super admins, i.e. for admins who have
+full access to the host running KTP Controller.
+"""
+
+# Standard library imports
+import contextlib
+import logging
+import typing
+
+# Third-party imports
+from textual.app import App
+from textual.binding import Binding
+from textual.screen import ModalScreen
+
+# Internal imports
+import ktp_controller.tui.screens
+
+__all__ = [
+    "KtpTuiApp",
+    "run",
+]
+
+
+class KtpTuiApp(App[None]):
+    TITLE = "KTP Controller"
+    ENABLE_COMMAND_PALETTE = False
+    BINDINGS: typing.ClassVar = [
+        Binding("q", "quit", "Quit"),
+        Binding("m", "switch_mode('main')", "Main"),
+        Binding("e", "switch_mode('events')", "Events"),
+    ]
+    MODES: typing.ClassVar = {
+        "main": ktp_controller.tui.screens.MainScreen,
+        "events": ktp_controller.tui.screens.EventScreen,
+    }
+    DEFAULT_MODE = "main"
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        # A modal has to be closed before leaving its screen.
+        return not (action == "switch_mode" and isinstance(self.screen, ModalScreen))
+
+
+@contextlib.contextmanager
+def _logging_silenced() -> typing.Iterator[None]:
+    """Detaches the log handlers for the duration of the context,
+    because anything they wrote to the terminal would garble the TUI.
+    """
+    root_logger = logging.getLogger()
+    handlers = root_logger.handlers
+    root_logger.handlers = [logging.NullHandler()]
+    try:
+        yield
+    finally:
+        root_logger.handlers = handlers
+
+
+def run() -> int:
+    app = KtpTuiApp()
+    with _logging_silenced():
+        app.run()
+    return app.return_code or 0
