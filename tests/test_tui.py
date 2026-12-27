@@ -203,7 +203,9 @@ async def test_only_pending_jobs_can_be_cancelled(api):
         await _wait_until(pilot, lambda: len(_job_rows(app)) == 2)
         buttons = {uuid: row.query_one(Button) for uuid, row in _job_rows(app).items()}
 
+        assert buttons["a"].visible
         assert not buttons["a"].disabled
+        assert not buttons["b"].visible
         assert buttons["b"].disabled
 
         buttons["a"].press()
@@ -214,6 +216,7 @@ async def test_only_pending_jobs_can_be_cancelled(api):
         # The row is updated, not replaced.
         api.jobs = [_job("a", "running"), _job("b", "running")]
         await _wait_until(pilot, lambda: buttons["a"].disabled)
+        assert not buttons["a"].visible
 
 
 @pytest.mark.anyio
