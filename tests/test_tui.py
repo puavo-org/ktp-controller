@@ -7,7 +7,15 @@ import logging
 import httpx2
 import pytest
 from textual.containers import VerticalScroll
-from textual.widgets import Button, Log, MaskedInput, Select, Static
+from textual.widgets import (
+    Button,
+    Collapsible,
+    Log,
+    MaskedInput,
+    Select,
+    Static,
+)
+from textual.widgets._collapsible import CollapsibleTitle
 
 # Internal imports
 import ktp_controller.api.client
@@ -154,12 +162,12 @@ async def test_finished_jobs_disappear_after_a_day(api):
         await _wait_until(pilot, lambda: _job_rows(app))
 
         assert list(_job_rows(app)) == ["pending", "recent"]
-        lines = _text(_job_rows(app)["pending"].query_one(Static)).splitlines()
-        assert lines[:2] == [
-            "noop [pending] pending",
+        row = _job_rows(app)["pending"]
+        assert "noop [pending] pending" in _text(row.query_one(CollapsibleTitle))
+        assert _text(row.query_one(".job-details")).splitlines()[0] == (
             '{"job": {"type": "noop", "args": {"message": "[not markup]"}}, '
-            '"when": [{"idle": true}]}',
-        ]
+            '"when": [{"idle": true}]}'
+        )
 
         api.jobs = [_job("recent", "succeeded", finished_ago=25 * 3600)]
         await _wait_until(pilot, lambda: not _job_rows(app))
@@ -210,6 +218,36 @@ async def test_short_job_list_starts_at_the_top(api):
 
         assert jobs_view.scroll_y == 0
         assert _job_rows(app)["a"].region.y == jobs_view.region.y
+
+
+@pytest.mark.anyio
+async def test_job_details_are_shown_only_when_expanded(api):
+    api.jobs = [_job("a", "pending")]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _job_rows(app))
+        row = _job_rows(app)["a"]
+        details = row.query_one(".job-details")
+        assert row.query_one(Collapsible).collapsed
+        assert not details.region
+
+        # The title can be clicked only once it has been laid out.
+        await _wait_until(pilot, lambda: row.query_one(CollapsibleTitle).region)
+        await pilot.pause(0.2)
+        await pilot.click(row.query_one(CollapsibleTitle))
+        await _wait_until(pilot, lambda: details.region)
+
+        # Stays expanded, and is kept up to date.
+        api.jobs = [_job("a", "running")]
+        await _wait_until(
+            pilot, lambda: "[running]" in _text(row.query_one(CollapsibleTitle))
+        )
+        assert not row.query_one(Collapsible).collapsed
+
+        row.query_one(CollapsibleTitle).focus()
+        await pilot.press("enter")
+        await _wait_until(pilot, lambda: not details.region)
 
 
 @pytest.mark.anyio
