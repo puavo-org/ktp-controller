@@ -34,8 +34,10 @@ async def test_run_due_jobs_calls_handler_and_reports_success(mocker):
     async def get_is_idle():
         return True
 
-    job = background_jobs.BackgroundJobsTask(interval_sec=9999, get_is_idle=get_is_idle)
-    await job._BackgroundJobsTask__run_due_jobs()
+    job = background_jobs.BackgroundJobExecutionTask(
+        interval_sec=9999, get_is_idle=get_is_idle
+    )
+    await job._BackgroundJobExecutionTask__run_due_jobs()
 
     get_due_mock.assert_awaited_once_with(is_idle=True)
     mark_running_mock.assert_awaited_once_with("uuid-1")
@@ -73,8 +75,10 @@ async def test_run_due_jobs_reports_failure_when_handler_raises(mocker):
     async def get_is_idle():
         return False
 
-    job = background_jobs.BackgroundJobsTask(interval_sec=9999, get_is_idle=get_is_idle)
-    await job._BackgroundJobsTask__run_due_jobs()
+    job = background_jobs.BackgroundJobExecutionTask(
+        interval_sec=9999, get_is_idle=get_is_idle
+    )
+    await job._BackgroundJobExecutionTask__run_due_jobs()
 
     mark_finished_mock.assert_awaited_once_with(
         "uuid-2",
@@ -96,11 +100,13 @@ async def test_run_due_jobs_skips_unknown_job_type_without_raising(mocker):
     async def get_is_idle():
         return True
 
-    job = background_jobs.BackgroundJobsTask(interval_sec=9999, get_is_idle=get_is_idle)
+    job = background_jobs.BackgroundJobExecutionTask(
+        interval_sec=9999, get_is_idle=get_is_idle
+    )
 
     # Must not raise, and must not even try to mark the job running
     # since there is nothing registered to run it.
-    await job._BackgroundJobsTask__run_due_jobs()
+    await job._BackgroundJobExecutionTask__run_due_jobs()
 
     mark_running_mock.assert_not_called()
 
@@ -122,10 +128,12 @@ async def test_run_due_jobs_skips_job_when_mark_running_fails(mocker):
     async def get_is_idle():
         return True
 
-    job = background_jobs.BackgroundJobsTask(interval_sec=9999, get_is_idle=get_is_idle)
+    job = background_jobs.BackgroundJobExecutionTask(
+        interval_sec=9999, get_is_idle=get_is_idle
+    )
 
     # Must not raise even though mark_background_job_running failed.
-    await job._BackgroundJobsTask__run_due_jobs()
+    await job._BackgroundJobExecutionTask__run_due_jobs()
 
     mark_finished_mock.assert_not_called()
 
