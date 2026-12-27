@@ -291,10 +291,13 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="create-job", can_focus=False):
             yield Static("Create background job")
+            # noop jobs are only for testing, so they are not offered.
             yield Select(
                 [
                     (job_type.value, job_type)
-                    for job_type in ktp_controller.background_jobs.BackgroundJobType
+                    for job_type in (
+                        ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2,
+                    )
                 ],
                 allow_blank=False,
                 id="job-type",
@@ -305,7 +308,6 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
                 prompt="Version to install",
                 id="job-version-kind",
             )
-            yield Input(placeholder="Message (optional)", id="job-message")
             # No placeholder, the mask would spread it over its parts.
             yield Static("Version, e.g. 1.42.0", id="job-version-label")
             yield MaskedInput(
@@ -330,15 +332,9 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
 
     @on(Select.Changed)
     def __show_fields_of_selected_type(self) -> None:
-        is_install = (
-            self.query_one("#job-type", Select).value
-            == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2
-        )
         is_specific = self.query_one("#job-version-kind", Select).value == "specific"
-        self.query_one("#job-message").display = not is_install
-        self.query_one("#job-version-kind").display = is_install
-        self.query_one("#job-version-label").display = is_install and is_specific
-        self.query_one("#job-version").display = is_install and is_specific
+        self.query_one("#job-version-label").display = is_specific
+        self.query_one("#job-version").display = is_specific
 
     @on(MaskedInput.Changed, "#job-version")
     def __check_version(self, event: MaskedInput.Changed) -> None:
@@ -362,14 +358,11 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
 
     def __get_new_job(self) -> _NewJob:
         """Raises ValueError if the form is not filled in correctly."""
-        job_type = self.query_one("#job-type", Select).value
-        if job_type == ktp_controller.background_jobs.BackgroundJobType.INSTALL_ABITTI2:
-            args = {"version": self.__get_version()}
-        else:
-            args = {"message": self.query_one("#job-message", Input).value}
-
         job = ktp_controller.background_jobs.JobAdapter.validate_python(
-            {"type": job_type, "args": args}
+            {
+                "type": self.query_one("#job-type", Select).value,
+                "args": {"version": self.__get_version()},
+            }
         )
 
         when: list[typing.Any] = [{"idle": True}]
