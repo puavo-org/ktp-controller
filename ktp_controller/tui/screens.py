@@ -163,7 +163,9 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
         ("started", job["started_at"]),
         ("finished", job["finished_at"]),
     ):
-        times.append(f"{title}: {'-' if value is None else _localtimestr(value)}")
+        # Padded to the width of the longest title, to align the times.
+        label = f"{title}:".ljust(len("finished:"))
+        times.append(f"{label} {'-' if value is None else _localtimestr(value)}")
 
     error = ""
     if job["last_error"] is not None:
