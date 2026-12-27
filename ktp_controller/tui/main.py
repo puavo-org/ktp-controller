@@ -3,6 +3,7 @@ full access to the host running KTP Controller.
 """
 
 # Standard library imports
+import asyncio
 import contextlib
 import logging
 import typing
@@ -13,6 +14,7 @@ from textual.binding import Binding
 from textual.screen import ModalScreen
 
 # Internal imports
+import ktp_controller.cli.rescue
 import ktp_controller.tui.screens
 
 __all__ = [
@@ -21,7 +23,7 @@ __all__ = [
 ]
 
 
-class KtpTuiApp(App[None]):
+class KtpTuiApp(App[str]):
     TITLE = "KTP Controller"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: typing.ClassVar = [
@@ -57,5 +59,11 @@ def _logging_silenced() -> typing.Iterator[None]:
 def run() -> int:
     app = KtpTuiApp()
     with _logging_silenced():
-        app.run()
+        result = app.run()
+
+    # Run only after the TUI has released the terminal, which rescue
+    # reports its progress to.
+    if result == ktp_controller.tui.screens.RESCUE_REQUESTED:
+        asyncio.run(ktp_controller.cli.rescue.run(confirmed=True))
+
     return app.return_code or 0
