@@ -1,0 +1,296 @@
+# Standard library imports
+import asyncio
+import datetime
+import logging
+
+# Third-party imports
+import httpx2
+import pytest
+from textual.widgets import Button, Input, Log, Select, Static
+
+# Internal imports
+import ktp_controller.api.client
+import ktp_controller.tui.main
+import ktp_controller.tui.screens as screens
+
+
+def _job(uuid, state, *, finished_ago=None):
+    now = datetime.datetime.now(datetime.UTC)
+    return {
+        "uuid": uuid,
+        "dbrow_created_at": now.isoformat(),
+        "job": {"type": "noop", "args": {"message": "[not markup]"}},
+        "when": [{"idle": True}],
+        "state": state,
+        "state_changed_at": now.isoformat(),
+        "started_at": None,
+        "finished_at": (
+            None
+            if finished_ago is None
+            else (now - datetime.timedelta(seconds=finished_ago)).isoformat()
+        ),
+        "last_error": None,
+    }
+
+
+def _http_error(status_code, detail):
+    request = httpx2.Request("POST", "http://api.invalid")
+    return httpx2.HTTPStatusError(
+        detail,
+        request=request,
+        response=httpx2.Response(status_code, json={"detail": detail}, request=request),
+    )
+
+
+class _FakeApi:
+    def __init__(self):
+        self.jobs: list[dict] = []
+        # Newest first, like the API lists them.
+        self.events: list[dict] = []
+        self.requests: list[tuple[str, dict]] = []
+        self.errors: dict[str, Exception] = {}
+
+    def add_events(self, count):
+        for _ in range(count):
+            number = len(self.events)
+            self.events.insert(
+                0,
+                {
+                    "uuid": str(number),
+                    "dbrow_created_at": "2030-01-31T16:00:00.000+0000",
+                    "type": "command_sent",
+                    "data": {"number": number},
+                },
+            )
+
+    async def post(self, path, **kwargs):
+        action = path.rsplit("/", 1)[-1]
+        if action in self.errors:
+            raise self.errors[action]
+        if action == "list_jobs":
+            return list(self.jobs)
+        if action == "list_events":
+            return list(self.events)
+        self.requests.append((action, kwargs["json"]))
+        return {}
+
+
+@pytest.fixture
+def api(mocker):
+    fake_api = _FakeApi()
+    mocker.patch.object(ktp_controller.api.client, "_post", fake_api.post)
+    mocker.patch.object(screens, "_POLL_INTERVAL_SEC", 0.02)
+    return fake_api
+
+
+async def _wait_until(pilot, condition):
+    async with asyncio.timeout(10):
+        while not condition():
+            await pilot.pause(0.02)
+
+
+def _job_rows(app):
+    return {row.job_uuid: row for row in app.screen.query(screens._JobRow)}
+
+
+def _text(widget):
+    return str(widget.render())
+
+
+@pytest.mark.anyio
+async def test_keys_switch_screens_and_quit(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        assert isinstance(app.screen, screens.MainScreen)
+        await pilot.press("e")
+        assert isinstance(app.screen, screens.EventScreen)
+        await pilot.press("m")
+        assert isinstance(app.screen, screens.MainScreen)
+        await pilot.press("q")
+
+    assert app.return_code == 0
+    assert app.return_value is None
+
+
+@pytest.mark.anyio
+async def test_screens_cannot_be_switched_while_a_modal_is_open(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.click("#rescue-action")
+        await pilot.press("e")
+
+        assert isinstance(app.screen, screens.RescueScreen)
+
+
+@pytest.mark.anyio
+async def test_finished_jobs_disappear_after_two_minutes(api):
+    api.jobs = [
+        _job("pending", "pending"),
+        _job("recent", "succeeded", finished_ago=60),
+        _job("old", "succeeded", finished_ago=121),
+    ]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _job_rows(app))
+
+        assert list(_job_rows(app)) == ["pending", "recent"]
+        assert "[not markup]" in _text(_job_rows(app)["pending"].query_one(Static))
+
+        api.jobs = [_job("recent", "succeeded", finished_ago=121)]
+        await _wait_until(pilot, lambda: not _job_rows(app))
+
+
+@pytest.mark.anyio
+async def test_only_pending_jobs_can_be_cancelled(api):
+    api.jobs = [_job("a", "pending"), _job("b", "running")]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: len(_job_rows(app)) == 2)
+        buttons = {uuid: row.query_one(Button) for uuid, row in _job_rows(app).items()}
+
+        assert not buttons["a"].disabled
+        assert buttons["b"].disabled
+
+        buttons["a"].press()
+        await _wait_until(pilot, lambda: api.requests)
+
+        assert api.requests == [("cancel_job", {"uuid": "a"})]
+
+        # The row is updated, not replaced.
+        api.jobs = [_job("a", "running"), _job("b", "running")]
+        await _wait_until(pilot, lambda: buttons["a"].disabled)
+
+
+@pytest.mark.anyio
+async def test_api_errors_are_shown(api):
+    api.errors["list_jobs"] = httpx2.ConnectError("connection refused")
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(notifications=True) as pilot:
+        api_error = app.screen.query_one(".api-error", Static)
+        await _wait_until(pilot, lambda: "unreachable" in _text(api_error))
+
+        del api.errors["list_jobs"]
+        api.jobs = [_job("a", "pending")]
+        await _wait_until(pilot, lambda: _job_rows(app) and not api_error.display)
+
+        api.errors["cancel_job"] = _http_error(409, "job is not pending")
+        _job_rows(app)["a"].query_one(Button).press()
+        await _wait_until(pilot, lambda: app._notifications)
+
+        assert [n.message for n in app._notifications] == [
+            "Cancelling failed: job is not pending"
+        ]
+
+
+@pytest.mark.anyio
+async def test_create_job_form(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.click("#create-job-action")
+        assert isinstance(app.focused, Select)
+        app.screen.query_one(Select).value = "install-abitti2"
+        await pilot.pause()
+        assert app.screen.query_one("#create-job-warning").display
+
+        app.screen.query_one("#create", Button).press()
+        await pilot.pause()
+        error = app.screen.query_one("#create-job-error", Static)
+        assert "Version" in _text(error)
+
+        app.screen.query_one("#job-version", Input).value = "1.42.0"
+        app.screen.query_one("#job-not-before", Input).value = "tomorrow"
+        app.screen.query_one("#create", Button).press()
+        await pilot.pause()
+        assert "Not before" in _text(error)
+
+        app.screen.query_one("#job-not-before", Input).value = "2030-01-31 18:00"
+        app.screen.query_one("#create", Button).press()
+        await _wait_until(pilot, lambda: api.requests)
+
+    # The form takes the local time of the host.
+    not_before = datetime.datetime(2030, 1, 31, 18).astimezone(datetime.UTC)
+    assert api.requests == [
+        (
+            "create_job",
+            {
+                "job": {"type": "install-abitti2", "args": {"version": "v1.42.0"}},
+                "when": [
+                    {"idle": True},
+                    "AND",
+                    {"not_before": not_before.strftime("%Y-%m-%dT%H:%M:%S.000+0000")},
+                ],
+            },
+        )
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("keys", "expected_result"),
+    [
+        (["enter"], None),
+        (["escape"], None),
+        (["tab", "enter"], screens.RESCUE_REQUESTED),
+    ],
+)
+async def test_rescue_is_not_requested_by_default(api, keys, expected_result):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.click("#rescue-action")
+        await pilot.press(*keys)
+        await pilot.pause()
+
+    assert app.return_value == expected_result
+
+
+@pytest.mark.anyio
+async def test_event_log_follows_only_when_scrolled_to_the_bottom(api):
+    api.add_events(100)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press("e")
+        log = app.screen.query_one(Log)
+
+        async def add_events_and_wait():
+            line_count = log.line_count
+            api.add_events(5)
+            await _wait_until(pilot, lambda: log.line_count == line_count + 5)
+            await pilot.pause(0.2)
+
+        await _wait_until(pilot, lambda: log.line_count == 100)
+        await add_events_and_wait()
+        assert log.scroll_y == log.max_scroll_y
+        assert '{"number": 104}' in log.lines[-1]
+
+        log.focus()
+        await pilot.press("pageup")
+        await pilot.pause(0.5)
+        position = log.scroll_y
+        assert position < log.max_scroll_y
+        await add_events_and_wait()
+        assert log.scroll_y == position
+
+        await pilot.press("end")
+        await pilot.pause(0.5)
+        await add_events_and_wait()
+        assert log.scroll_y == log.max_scroll_y
+
+
+@pytest.mark.parametrize(
+    ("result", "expected_calls"),
+    [(None, 0), (screens.RESCUE_REQUESTED, 1)],
+)
+def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
+    mocker.patch.object(ktp_controller.tui.main.KtpTuiApp, "run", return_value=result)
+    rescue = mocker.patch("ktp_controller.cli.rescue.run")
+    handlers = logging.getLogger().handlers
+
+    assert ktp_controller.tui.main.run() == 0
+
+    assert rescue.await_count == expected_calls
+    assert rescue.await_args_list == [mocker.call(confirmed=True)] * expected_calls
+    assert logging.getLogger().handlers is handlers
