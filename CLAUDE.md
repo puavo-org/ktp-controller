@@ -34,7 +34,7 @@ is out of your scope. If you encounter a need to run
 - Always stage with explicit pathspecs (`git add <paths>`, `git commit -- <paths>`). Never use bare `git commit` or `git commit -a`. Unrelated pre-existing changes may be in the worktree.
 - The pre-commit hook can pull unstaged changes into a commit. Before committing, check `git status`. If unrelated changes exist, stash them with a named stash (`git stash push -m claude-temp -- <paths>`) and restore exactly that stash afterwards.
 - Never pop, drop or apply a pre-existing stash you did not create.
-- Only commit when asked, or when the task explicitly includes committing.
+- Always commit finished work, unless told otherwise.
 - NEVER sign commits.
 - ALWAYS ensure `make check` succeeds before committing, and that `make test` succeeds once the work is finished.
 - Prefer many smaller logical commits than one massive.
