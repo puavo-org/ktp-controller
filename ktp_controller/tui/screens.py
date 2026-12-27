@@ -158,20 +158,16 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
     spec = json.dumps({"job": job["job"], "when": job["when"]}, ensure_ascii=False)
 
     times = []
-    not_before = ktp_controller.background_jobs.get_not_before(
-        ktp_controller.background_jobs.WhenAdapter.validate_python(job["when"])
-    )
     for title, value in (
         ("created", job["dbrow_created_at"]),
-        ("not before", None if not_before is None else not_before.isoformat()),
         ("started", job["started_at"]),
         ("finished", job["finished_at"]),
     ):
         times.append(f"{title}: {'-' if value is None else _localtimestr(value)}")
 
     lines = [
-        "  ".join(times[:2]),
-        "  ".join(times[2:]),
+        times[0],
+        "  ".join(times[1:]),
     ]
     error = ""
     if job["last_error"] is not None:
