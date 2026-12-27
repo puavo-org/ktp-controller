@@ -106,3 +106,9 @@ Simply just run:
 ```
 ./dev-run
 ```
+
+### Terminal UI
+
+Super admins, i.e. admins who have full access to the host, can manage
+KTP Controller in a terminal with `ktp-controller tui` (`./dev-run
+tui` in development).

@@ -134,6 +134,9 @@ case "$COMMAND" in
         echo "WARNING: deprecated, run instead: $0 $*" >&2
         KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${EXEC_CMD} ktp-controller-cli "$@"
         ;;
+    tui)
+        KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${EXEC_CMD} ktp-controller-tui "$@"
+        ;;
     shutdown)
         ${EXEC_CMD} supervisorctl -c "$RUNCONF" shutdown
         ;;
