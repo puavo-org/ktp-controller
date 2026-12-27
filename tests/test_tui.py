@@ -312,8 +312,8 @@ async def test_job_view_is_cleared_while_the_api_fails(api):
         assert create.disabled
 
         del api.errors["list_jobs"]
-        await _wait_until(pilot, lambda: _job_rows(app))
-        assert not create.disabled
+        # The rows come back a moment before the button is enabled.
+        await _wait_until(pilot, lambda: _job_rows(app) and not create.disabled)
 
 
 @pytest.mark.anyio
