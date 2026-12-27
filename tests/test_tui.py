@@ -242,6 +242,25 @@ async def test_api_errors_are_shown(api):
 
 
 @pytest.mark.anyio
+async def test_job_view_is_cleared_while_the_api_fails(api):
+    api.jobs = [_job("a", "pending")]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        create = app.screen.query_one("#create-job-action", Button)
+        await _wait_until(pilot, lambda: _job_rows(app))
+        assert not create.disabled
+
+        api.errors["list_jobs"] = httpx2.ConnectError("connection refused")
+        await _wait_until(pilot, lambda: not _job_rows(app))
+        assert create.disabled
+
+        del api.errors["list_jobs"]
+        await _wait_until(pilot, lambda: _job_rows(app))
+        assert not create.disabled
+
+
+@pytest.mark.anyio
 async def test_create_job_form(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
