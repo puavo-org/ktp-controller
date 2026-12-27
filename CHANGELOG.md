@@ -10,18 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - API: keep a 30-day event log of commands, their results and
-  background tasks. It can be read with `/api/v1/event/list_events` or
+  background jobs. It can be read with `/api/v1/event/list_events` or
   with the CLI command `event_log`.
 
-- CLI: `create_background_task` creates a task which is run when KTP
+- CLI: `create_background_job` creates a job which is run when KTP
   Controller is idle, optionally not before a given time. There can be
-  only one pending or running task of each type.
+  only one pending or running job of each type.
 
-- CLI: `list_background_tasks` shows background tasks, their states and
-  error messages, and `cancel_background_task <uuid>` cancels a pending
+- CLI: `list_background_jobs` shows background jobs, their states and
+  error messages, and `cancel_background_job <uuid>` cancels a pending
   one.
 
-- CLI: `create_background_task install-abitti2 --version latest` (or a
+- CLI: `create_background_job install-abitti2 --version latest` (or a
   version number) updates Abitti2 when KTP Controller is idle. If the
   installation fails, the previous version is installed back. Note
   that installing destroys all data of the Abitti2 server, including

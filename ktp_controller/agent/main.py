@@ -29,7 +29,7 @@ import ktp_controller.agent.files
 import ktp_controller.agent.state
 import ktp_controller.agent.stats
 import ktp_controller.agent.tasks.answers_upload
-import ktp_controller.agent.tasks.background_tasks
+import ktp_controller.agent.tasks.background_jobs
 import ktp_controller.agent.tasks.base
 import ktp_controller.agent.tasks.disk_space_monitor
 import ktp_controller.agent.tasks.file_cleanup
@@ -227,9 +227,9 @@ class Agent:
                 interval_sec=SETTINGS.disk_space_monitor_interval_sec
             )
         )
-        self.__background_tasks_task = (
-            ktp_controller.agent.tasks.background_tasks.BackgroundTasksTask(
-                interval_sec=SETTINGS.background_tasks_poll_interval_sec,
+        self.__background_jobs_task = (
+            ktp_controller.agent.tasks.background_jobs.BackgroundJobsTask(
+                interval_sec=SETTINGS.background_jobs_poll_interval_sec,
                 get_is_idle=self.is_idle,
             )
         )
@@ -1607,16 +1607,16 @@ class Agent:
 
         try:
             requeued_count = (
-                await ktp_controller.api.client.requeue_stale_background_tasks()
+                await ktp_controller.api.client.requeue_stale_background_jobs()
             )
             if requeued_count > 0:
                 _LOGGER.warning(
-                    "Requeued %d background task(s) left running, presumably by a "
+                    "Requeued %d background job(s) left running, presumably by a "
                     "previous crash.",
                     requeued_count,
                 )
         except Exception:
-            _LOGGER.exception("Failed to requeue stale running background tasks.")
+            _LOGGER.exception("Failed to requeue stale running background jobs.")
 
         try:
             async with asyncio.TaskGroup() as tg:
@@ -1631,7 +1631,7 @@ class Agent:
                 tg.create_task(self.__old_exam_info_cleanup_task.run_ticker())
                 tg.create_task(self.__old_event_cleanup_task.run_ticker())
                 tg.create_task(self.__disk_space_monitor_task.run_ticker())
-                tg.create_task(self.__background_tasks_task.run_ticker())
+                tg.create_task(self.__background_jobs_task.run_ticker())
                 tg.create_task(
                     ktp_controller.agent.tasks.base.periodic(
                         "Abitti2 installation recovery",
