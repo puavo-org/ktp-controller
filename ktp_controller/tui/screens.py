@@ -16,6 +16,7 @@ from textual.screen import ModalScreen, Screen
 from textual.validation import Function
 from textual.widgets import (
     Button,
+    Collapsible,
     Footer,
     Header,
     Input,
@@ -157,7 +158,16 @@ _STATE_STYLES = {
 }
 
 
-def _format_job(job: dict[str, typing.Any]) -> Content:
+def _format_job_header(job: dict[str, typing.Any]) -> Content:
+    # Assembled instead of using markup, which the values could contain.
+    return Content.assemble(
+        f"{job['job']['type']} ",
+        (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
+        f" {job['uuid']}",
+    )
+
+
+def _format_job_details(job: dict[str, typing.Any]) -> Content:
     # What was asked for when the job was created.
     spec = json.dumps({"job": job["job"], "when": job["when"]}, ensure_ascii=False)
 
@@ -177,9 +187,7 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
 
     # Assembled instead of using markup, which the values could contain.
     return Content.assemble(
-        f"{job['job']['type']} ",
-        (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
-        f" {job['uuid']}\n{spec}\n",
+        f"{spec}\n",
         "\n".join(times),
         (
             error,
@@ -202,8 +210,24 @@ class _JobRow(Horizontal):
       border-bottom: solid $panel;
     }
 
-    _JobRow Static {
-      width: 1fr;
+    _JobRow Collapsible {
+      background: transparent;
+      border-top: none;
+      padding: 0;
+    }
+
+    _JobRow Contents {
+      padding: 0 0 0 3;
+    }
+
+    /* Narrow enough for the whole first line to fit in 80 columns. */
+    _JobRow CollapsibleTitle {
+      padding: 0;
+    }
+
+    _JobRow Button {
+      width: 8;
+      min-width: 8;
     }
     """
 
@@ -213,8 +237,14 @@ class _JobRow(Horizontal):
         self.__job = job
 
     def compose(self) -> ComposeResult:
-        yield Static(_format_job(self.__job), markup=False)
-        button = Button("Cancel", variant="warning")
+        yield Collapsible(
+            Static(
+                _format_job_details(self.__job), classes="job-details", markup=False
+            ),
+            # Content works too, and unlike str is not parsed as markup.
+            title=_format_job_header(self.__job),  # type: ignore[arg-type]
+        )
+        button = Button("Cancel", variant="warning", compact=True)
         self.__enable_if_cancellable(button, self.__job)
         yield button
 
@@ -228,8 +258,10 @@ class _JobRow(Horizontal):
     def show(self, job: dict[str, typing.Any]) -> None:
         self.__job = job
         # Not composed yet right after mounting.
-        for text in self.query(Static):
-            text.update(_format_job(job))
+        for collapsible in self.query(Collapsible):
+            collapsible.title = _format_job_header(job)  # type: ignore[assignment]
+        for details in self.query(".job-details").results(Static):
+            details.update(_format_job_details(job))
         for button in self.query(Button):
             self.__enable_if_cancellable(button, job)
 
@@ -587,6 +619,11 @@ class MainScreen(_PollingScreen):
             for row in self.__rows.values():
                 await row.remove()
             self.__rows.clear()
+
+    @on(Collapsible.Expanded)
+    def stop_following(self) -> None:
+        # Otherwise the growing list could scroll the job out of sight.
+        self.query_one("#jobs", VerticalScroll).release_anchor()
 
     @on(Button.Pressed, "_JobRow Button")
     async def cancel_job(self, event: Button.Pressed) -> None:
