@@ -154,7 +154,8 @@ _STATE_STYLES = {
 
 
 def _format_job(job: dict[str, typing.Any]) -> Content:
-    args = " ".join(f"{name}={value!r}" for name, value in job["job"]["args"].items())
+    # What was asked for when the job was created.
+    spec = json.dumps({"job": job["job"], "when": job["when"]}, ensure_ascii=False)
 
     times = []
     not_before = ktp_controller.background_jobs.get_not_before(
@@ -180,7 +181,7 @@ def _format_job(job: dict[str, typing.Any]) -> Content:
     return Content.assemble(
         f"{job['job']['type']} ",
         (f"[{job['state']}]", f"bold {_STATE_STYLES[job['state']]}"),
-        f" {args}\n",
+        f"\n{spec}\n",
         "\n".join(lines),
         (
             error,
