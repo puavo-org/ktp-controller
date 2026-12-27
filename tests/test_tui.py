@@ -6,6 +6,7 @@ import logging
 # Third-party imports
 import httpx2
 import pytest
+from textual.containers import VerticalScroll
 from textual.widgets import Button, Log, MaskedInput, Select, Static
 
 # Internal imports
@@ -123,11 +124,11 @@ async def test_screens_cannot_be_switched_while_a_modal_is_open(api):
 
 
 @pytest.mark.anyio
-async def test_finished_jobs_disappear_after_two_minutes(api):
+async def test_finished_jobs_disappear_after_a_day(api):
     api.jobs = [
         _job("pending", "pending"),
-        _job("recent", "succeeded", finished_ago=60),
-        _job("old", "succeeded", finished_ago=121),
+        _job("recent", "succeeded", finished_ago=23 * 3600),
+        _job("old", "succeeded", finished_ago=25 * 3600),
     ]
 
     app = ktp_controller.tui.main.KtpTuiApp()
@@ -137,8 +138,55 @@ async def test_finished_jobs_disappear_after_two_minutes(api):
         assert list(_job_rows(app)) == ["pending", "recent"]
         assert "[not markup]" in _text(_job_rows(app)["pending"].query_one(Static))
 
-        api.jobs = [_job("recent", "succeeded", finished_ago=121)]
+        api.jobs = [_job("recent", "succeeded", finished_ago=25 * 3600)]
         await _wait_until(pilot, lambda: not _job_rows(app))
+
+
+@pytest.mark.anyio
+async def test_job_list_follows_only_when_scrolled_to_the_bottom(api):
+    api.jobs = [_job(str(number), "pending") for number in range(20)]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        jobs_view = app.screen.query_one("#jobs", VerticalScroll)
+
+        async def add_job_and_wait():
+            job_count = len(api.jobs) + 1
+            api.jobs = [*api.jobs, _job(str(job_count), "pending")]
+            await _wait_until(pilot, lambda: len(_job_rows(app)) == job_count)
+            await pilot.pause(0.2)
+
+        await _wait_until(pilot, lambda: len(_job_rows(app)) == 20)
+        await add_job_and_wait()
+        assert jobs_view.max_scroll_y > 0
+        assert jobs_view.scroll_y == jobs_view.max_scroll_y
+
+        jobs_view.focus()
+        await pilot.press("pageup")
+        await pilot.pause(0.5)
+        position = jobs_view.scroll_y
+        assert position < jobs_view.max_scroll_y
+        await add_job_and_wait()
+        assert jobs_view.scroll_y == position
+
+        await pilot.press("end")
+        await pilot.pause(0.5)
+        await add_job_and_wait()
+        assert jobs_view.scroll_y == jobs_view.max_scroll_y
+
+
+@pytest.mark.anyio
+async def test_short_job_list_starts_at_the_top(api):
+    api.jobs = [_job("a", "pending")]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _job_rows(app))
+        await pilot.pause(0.2)
+        jobs_view = app.screen.query_one("#jobs", VerticalScroll)
+
+        assert jobs_view.scroll_y == 0
+        assert _job_rows(app)["a"].region.y == jobs_view.region.y
 
 
 @pytest.mark.anyio
