@@ -22,7 +22,7 @@ __all__ = [
     "Permission",
     "ScheduledExam",
     "ScheduledExamPackage",
-    "ScheduledTask",
+    "BackgroundTask",
     "StatusReport",
     "UTCDateTime",
 ]
@@ -259,12 +259,12 @@ class ScheduledExamPackage(Base):  # type: ignore
     )
 
 
-class ScheduledTask(Base):  # type: ignore
-    __tablename__ = "scheduled_task"
+class BackgroundTask(Base):  # type: ignore
+    __tablename__ = "background_task"
     __table_args__ = (
         # There can be only one pending or running task of each type.
         sqlalchemy.Index(
-            "ix_scheduled_task_one_active_per_type",
+            "ix_background_task_one_active_per_type",
             "task_type",
             unique=True,
             sqlite_where=sqlalchemy.text("state IN ('pending', 'running')"),
@@ -293,7 +293,7 @@ class ScheduledTask(Base):  # type: ignore
     )
 
     # The set of valid values is defined solely by
-    # ktp_controller.scheduled_tasks.ScheduledTaskType; this column is
+    # ktp_controller.background_tasks.BackgroundTaskType; this column is
     # intentionally a plain string, matching how enum-like columns are
     # done elsewhere (see Permission.role above).
     task_type: Mapped[str] = mapped_column(
@@ -307,7 +307,7 @@ class ScheduledTask(Base):  # type: ignore
         nullable=False,
     )
 
-    # ktp_controller.scheduled_tasks.When
+    # ktp_controller.background_tasks.When
     conditions: Mapped[list[typing.Any]] = mapped_column(
         sqlalchemy.JSON,
         nullable=False,
@@ -324,7 +324,7 @@ class ScheduledTask(Base):  # type: ignore
         index=True,
     )
 
-    # ktp_controller.scheduled_tasks.ScheduledTaskState, plain string for
+    # ktp_controller.background_tasks.BackgroundTaskState, plain string for
     # the same reason as task_type above.
     state: Mapped[str] = mapped_column(
         sqlalchemy.String,

@@ -29,13 +29,13 @@ import ktp_controller.agent.files
 import ktp_controller.agent.state
 import ktp_controller.agent.stats
 import ktp_controller.agent.tasks.answers_upload
+import ktp_controller.agent.tasks.background_tasks
 import ktp_controller.agent.tasks.base
 import ktp_controller.agent.tasks.disk_space_monitor
 import ktp_controller.agent.tasks.file_cleanup
 import ktp_controller.agent.tasks.old_event_cleanup
 import ktp_controller.agent.tasks.old_exam_info_cleanup
 import ktp_controller.agent.tasks.refresh_exams
-import ktp_controller.agent.tasks.scheduled_tasks
 import ktp_controller.agent.tasks.status_report
 import ktp_controller.agent.tasks.student_access_code
 import ktp_controller.api.client
@@ -227,9 +227,9 @@ class Agent:
                 interval_sec=SETTINGS.disk_space_monitor_interval_sec
             )
         )
-        self.__scheduled_tasks_task = (
-            ktp_controller.agent.tasks.scheduled_tasks.ScheduledTasksTask(
-                interval_sec=SETTINGS.scheduled_tasks_poll_interval_sec,
+        self.__background_tasks_task = (
+            ktp_controller.agent.tasks.background_tasks.BackgroundTasksTask(
+                interval_sec=SETTINGS.background_tasks_poll_interval_sec,
                 get_is_idle=self.is_idle,
             )
         )
@@ -1607,16 +1607,16 @@ class Agent:
 
         try:
             requeued_count = (
-                await ktp_controller.api.client.requeue_stale_scheduled_tasks()
+                await ktp_controller.api.client.requeue_stale_background_tasks()
             )
             if requeued_count > 0:
                 _LOGGER.warning(
-                    "Requeued %d scheduled task(s) left running, presumably by a "
+                    "Requeued %d background task(s) left running, presumably by a "
                     "previous crash.",
                     requeued_count,
                 )
         except Exception:
-            _LOGGER.exception("Failed to requeue stale running scheduled tasks.")
+            _LOGGER.exception("Failed to requeue stale running background tasks.")
 
         try:
             async with asyncio.TaskGroup() as tg:
@@ -1631,7 +1631,7 @@ class Agent:
                 tg.create_task(self.__old_exam_info_cleanup_task.run_ticker())
                 tg.create_task(self.__old_event_cleanup_task.run_ticker())
                 tg.create_task(self.__disk_space_monitor_task.run_ticker())
-                tg.create_task(self.__scheduled_tasks_task.run_ticker())
+                tg.create_task(self.__background_tasks_task.run_ticker())
                 tg.create_task(
                     ktp_controller.agent.tasks.base.periodic(
                         "Abitti2 installation recovery",

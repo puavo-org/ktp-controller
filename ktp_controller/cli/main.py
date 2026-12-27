@@ -161,13 +161,13 @@ async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> N
     return
 
 
-async def _command_create_scheduled_task(
+async def _command_create_background_task(
     args: argparse.Namespace, ui_websock: typing.Any
 ) -> None:
     import httpx2
 
     import ktp_controller.api.client
-    import ktp_controller.scheduled_tasks
+    import ktp_controller.background_tasks
 
     if args.task_type == "install-abitti2":
         task_args = {"version": args.version}
@@ -179,11 +179,11 @@ async def _command_create_scheduled_task(
         when += ["AND", {"not_before": args.not_before}]
 
     try:
-        scheduled_task = await ktp_controller.api.client.create_scheduled_task(
-            ktp_controller.scheduled_tasks.TaskAdapter.validate_python(
+        background_task = await ktp_controller.api.client.create_background_task(
+            ktp_controller.background_tasks.TaskAdapter.validate_python(
                 {"type": args.task_type, "args": task_args}
             ),
-            ktp_controller.scheduled_tasks.WhenAdapter.validate_python(when),
+            ktp_controller.background_tasks.WhenAdapter.validate_python(when),
         )
     except httpx2.HTTPStatusError as http_status_error:
         if http_status_error.response.status_code != 409:
@@ -192,10 +192,10 @@ async def _command_create_scheduled_task(
             f"ERROR: {args.COMMAND} failed: "
             f"{http_status_error.response.json()['detail']}"
         )
-    _print_as_yaml(scheduled_task)
+    _print_as_yaml(background_task)
 
 
-async def _command_cancel_scheduled_task(
+async def _command_cancel_background_task(
     args: argparse.Namespace, ui_websock: typing.Any
 ) -> None:
     import httpx2
@@ -203,7 +203,7 @@ async def _command_cancel_scheduled_task(
     import ktp_controller.api.client
 
     try:
-        scheduled_task = await ktp_controller.api.client.cancel_scheduled_task(
+        background_task = await ktp_controller.api.client.cancel_background_task(
             args.uuid
         )
     except httpx2.HTTPStatusError as http_status_error:
@@ -214,16 +214,16 @@ async def _command_cancel_scheduled_task(
             f"ERROR: {args.COMMAND} failed: "
             f"{http_status_error.response.json()['detail']}"
         )
-    _print_as_yaml(scheduled_task)
+    _print_as_yaml(background_task)
 
 
-async def _command_list_scheduled_tasks(
+async def _command_list_background_tasks(
     args: argparse.Namespace, ui_websock: typing.Any
 ) -> None:
     import ktp_controller.api.client
 
     _print_as_yaml(
-        await ktp_controller.api.client.list_scheduled_tasks(state=args.state)
+        await ktp_controller.api.client.list_background_tasks(state=args.state)
     )
 
 
@@ -243,7 +243,7 @@ def _event_limit(value: str) -> int:
 
 def _abitti2_version(value: str) -> str:
     # Checked here too, to fail without a traceback. See
-    # ktp_controller.scheduled_tasks.InstallAbitti2TaskArgs.
+    # ktp_controller.background_tasks.InstallAbitti2TaskArgs.
     if not re.fullmatch(r"latest|v?\d+\.\d+\.\d+", value):
         raise argparse.ArgumentTypeError(f"not latest or a version: {value!r}")
     return value
@@ -280,18 +280,18 @@ _COMMANDS: dict[
     "status": _command_status,
     "change_student_access_code": _command_api_async_command,
     "rescue": _command_rescue,
-    "create_scheduled_task": _command_create_scheduled_task,
-    "cancel_scheduled_task": _command_cancel_scheduled_task,
-    "list_scheduled_tasks": _command_list_scheduled_tasks,
+    "create_background_task": _command_create_background_task,
+    "cancel_background_task": _command_cancel_background_task,
+    "list_background_tasks": _command_list_background_tasks,
     "event_log": _command_event_log,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
-    "create_scheduled_task": [
+    "create_background_task": [
         (
             ("task_type",),
             # Literal choices to keep the CLI start-up fast, see
-            # ktp_controller.scheduled_tasks.ScheduledTaskType.
+            # ktp_controller.background_tasks.BackgroundTaskType.
             {"help": "type of the task", "choices": ("noop", "install-abitti2")},
         ),
         (
@@ -320,16 +320,16 @@ _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]
             },
         ),
     ],
-    "cancel_scheduled_task": [
+    "cancel_background_task": [
         (
             ("uuid",),
             {"help": "uuid of a pending task", "type": _uuid},
         ),
     ],
-    "list_scheduled_tasks": [
+    "list_background_tasks": [
         (
             ("--state",),
-            # Literal choices, see ktp_controller.scheduled_tasks.ScheduledTaskState.
+            # Literal choices, see ktp_controller.background_tasks.BackgroundTaskState.
             {
                 "help": "list only tasks in this state",
                 "choices": ("pending", "running", "succeeded", "failed", "cancelled"),

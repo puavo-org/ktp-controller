@@ -6,27 +6,27 @@ import typing
 import ktp_controller.agent.abitti2_install
 import ktp_controller.agent.tasks.base as base
 import ktp_controller.api.client
-import ktp_controller.scheduled_tasks
+import ktp_controller.background_tasks
 
 _LOGGER = logging.getLogger(__name__)
 
 
 __all__ = [
-    "ScheduledTaskHandler",
+    "BackgroundTaskHandler",
     "HANDLERS",
-    "ScheduledTasksTask",
+    "BackgroundTasksTask",
 ]
 
 
-ScheduledTaskHandler = typing.Callable[[typing.Any], typing.Awaitable[None]]
+BackgroundTaskHandler = typing.Callable[[typing.Any], typing.Awaitable[None]]
 
 
-async def _handle_noop(args: ktp_controller.scheduled_tasks.NoopTaskArgs) -> None:
-    _LOGGER.info("Running noop scheduled task (message=%r).", args.message)
+async def _handle_noop(args: ktp_controller.background_tasks.NoopTaskArgs) -> None:
+    _LOGGER.info("Running noop background task (message=%r).", args.message)
 
 
 async def _handle_install_abitti2(
-    args: ktp_controller.scheduled_tasks.InstallAbitti2TaskArgs,
+    args: ktp_controller.background_tasks.InstallAbitti2TaskArgs,
 ) -> None:
     await ktp_controller.agent.abitti2_install.install(args.version)
 
@@ -36,23 +36,23 @@ async def _handle_install_abitti2(
 # (or in the API, which only knows task_type as an opaque string)
 # needs to change.
 HANDLERS: dict[
-    ktp_controller.scheduled_tasks.ScheduledTaskType, ScheduledTaskHandler
+    ktp_controller.background_tasks.BackgroundTaskType, BackgroundTaskHandler
 ] = {
-    ktp_controller.scheduled_tasks.ScheduledTaskType.NOOP: _handle_noop,
-    ktp_controller.scheduled_tasks.ScheduledTaskType.INSTALL_ABITTI2: (
+    ktp_controller.background_tasks.BackgroundTaskType.NOOP: _handle_noop,
+    ktp_controller.background_tasks.BackgroundTaskType.INSTALL_ABITTI2: (
         _handle_install_abitti2
     ),
 }
 
 
-class ScheduledTasksTask:
-    """Polls the API for due scheduled tasks and runs them one at a time.
+class BackgroundTasksTask:
+    """Polls the API for due background tasks and runs them one at a time.
 
     Built on periodic() rather than the CoalescingQueue producer/
     consumer pattern used elsewhere in this package: this is a plain
     "poll on an interval" task with no external trigger, and
     periodic() already awaits each tick's body before the next one
-    fires, which is exactly the serialization ("at most one scheduled
+    fires, which is exactly the serialization ("at most one background
     task running at a time") this needs; no extra locking required.
     """
 
@@ -67,7 +67,7 @@ class ScheduledTasksTask:
 
     async def __run_due_tasks(self) -> None:
         is_idle = await self.__get_is_idle()
-        due_tasks = await ktp_controller.api.client.get_due_scheduled_tasks(
+        due_tasks = await ktp_controller.api.client.get_due_background_tasks(
             is_idle=is_idle
         )
 
@@ -80,7 +80,7 @@ class ScheduledTasksTask:
         task_uuid = due_task["uuid"]
 
         try:
-            task_type = ktp_controller.scheduled_tasks.ScheduledTaskType(
+            task_type = ktp_controller.background_tasks.BackgroundTaskType(
                 due_task["task"]["type"]
             )
         except ValueError:
@@ -89,24 +89,24 @@ class ScheduledTasksTask:
         handler = HANDLERS.get(task_type) if task_type is not None else None
         if handler is None:
             _LOGGER.error(
-                "No handler registered for scheduled task %s (task_type=%r).",
+                "No handler registered for background task %s (task_type=%r).",
                 task_uuid,
                 due_task["task"]["type"],
             )
             return
 
         try:
-            running_task = await ktp_controller.api.client.mark_scheduled_task_running(
+            running_task = await ktp_controller.api.client.mark_background_task_running(
                 task_uuid
             )
         except Exception:
             _LOGGER.exception(
-                "Failed to mark scheduled task %s running; will retry next tick.",
+                "Failed to mark background task %s running; will retry next tick.",
                 task_uuid,
             )
             return
 
-        task = ktp_controller.scheduled_tasks.TaskAdapter.validate_python(
+        task = ktp_controller.background_tasks.TaskAdapter.validate_python(
             running_task["task"]
         )
 
@@ -114,25 +114,25 @@ class ScheduledTasksTask:
             await handler(task.args)
         except Exception as exc:
             _LOGGER.exception(
-                "Scheduled task %s (task_type=%r) failed.", task_uuid, task_type
+                "Background task %s (task_type=%r) failed.", task_uuid, task_type
             )
-            await ktp_controller.api.client.mark_scheduled_task_finished(
+            await ktp_controller.api.client.mark_background_task_finished(
                 task_uuid,
-                ktp_controller.scheduled_tasks.ScheduledTaskState.FAILED,
+                ktp_controller.background_tasks.BackgroundTaskState.FAILED,
                 last_error=str(exc),
             )
         else:
             _LOGGER.info(
-                "Scheduled task %s (task_type=%r) succeeded.", task_uuid, task_type
+                "Background task %s (task_type=%r) succeeded.", task_uuid, task_type
             )
-            await ktp_controller.api.client.mark_scheduled_task_finished(
-                task_uuid, ktp_controller.scheduled_tasks.ScheduledTaskState.SUCCEEDED
+            await ktp_controller.api.client.mark_background_task_finished(
+                task_uuid, ktp_controller.background_tasks.BackgroundTaskState.SUCCEEDED
             )
 
     async def run_ticker(self) -> None:
         await base.periodic(
-            "scheduled tasks",
+            "background tasks",
             self.__interval_sec,
             self.__run_due_tasks,
-            on_error_message="polling for due scheduled tasks failed",
+            on_error_message="polling for due background tasks failed",
         )
