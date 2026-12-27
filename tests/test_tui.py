@@ -136,7 +136,12 @@ async def test_finished_jobs_disappear_after_a_day(api):
         await _wait_until(pilot, lambda: _job_rows(app))
 
         assert list(_job_rows(app)) == ["pending", "recent"]
-        assert "[not markup]" in _text(_job_rows(app)["pending"].query_one(Static))
+        lines = _text(_job_rows(app)["pending"].query_one(Static)).splitlines()
+        assert lines[:2] == [
+            "noop [pending]",
+            '{"job": {"type": "noop", "args": {"message": "[not markup]"}}, '
+            '"when": [{"idle": true}]}',
+        ]
 
         api.jobs = [_job("recent", "succeeded", finished_ago=25 * 3600)]
         await _wait_until(pilot, lambda: not _job_rows(app))
