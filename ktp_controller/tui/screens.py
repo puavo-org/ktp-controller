@@ -35,6 +35,7 @@ __all__ = [
     "RESCUE_REQUESTED",
     "CreateJobScreen",
     "EventScreen",
+    "JobsScreen",
     "MainScreen",
     "RescueScreen",
 ]
@@ -499,16 +500,8 @@ class RescueScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-class MainScreen(_PollingScreen):
-    """Actions, and the background jobs which are active or have
-    finished within the last day, oldest first. Like the event log, the
-    list follows changes when scrolled to the bottom, and otherwise
-    stays where the reader left it.
-    """
-
-    # The button for creating jobs comes after Rescue in the focus
-    # order, but is the one to have the focus initially.
-    AUTO_FOCUS = "#create-job-action"
+class MainScreen(Screen[None]):
+    """Actions."""
 
     DEFAULT_CSS = """
     #actions {
@@ -520,7 +513,33 @@ class MainScreen(_PollingScreen):
     #actions Button {
       margin-right: 1;
     }
+    """
 
+    @on(Button.Pressed, "#rescue-action")
+    def ask_rescue(self) -> None:
+        self.app.push_screen(RescueScreen(), self.__request_rescue)
+
+    def __request_rescue(self, is_confirmed: bool | None) -> None:
+        if is_confirmed:
+            self.app.exit(RESCUE_REQUESTED)
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Horizontal(id="actions"):
+            yield Button("Rescue", id="rescue-action", variant="error")
+        yield Footer()
+
+
+class JobsScreen(_PollingScreen):
+    """The background jobs which are active or have finished within the
+    last day, oldest first. Like the event log, the list follows changes
+    when scrolled to the bottom, and otherwise stays where the reader
+    left it.
+    """
+
+    AUTO_FOCUS = "#create-job-action"
+
+    DEFAULT_CSS = """
     #jobs-header {
       height: 3;
       background: $panel;
@@ -561,14 +580,6 @@ class MainScreen(_PollingScreen):
     def ask_new_job(self) -> None:
         self.app.push_screen(CreateJobScreen(), self.__create_job)
 
-    @on(Button.Pressed, "#rescue-action")
-    def ask_rescue(self) -> None:
-        self.app.push_screen(RescueScreen(), self.__request_rescue)
-
-    def __request_rescue(self, is_confirmed: bool | None) -> None:
-        if is_confirmed:
-            self.app.exit(RESCUE_REQUESTED)
-
     async def __create_job(self, new_job: _NewJob | None) -> None:
         if new_job is None:
             return
@@ -585,8 +596,6 @@ class MainScreen(_PollingScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
-        with Horizontal(id="actions"):
-            yield Button("Rescue", id="rescue-action", variant="error")
         with Vertical(classes="titled-frame"):
             with Horizontal(id="jobs-header"):
                 yield Static(

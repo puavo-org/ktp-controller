@@ -30,6 +30,7 @@ class KtpTuiApp(App[str]):
         Binding("q", "quit", "Quit"),
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
+        Binding("b", "switch_mode('jobs')", "Jobs"),
         # The footer lists the bindings of a screen before these, so the
         # screen specific ones are here too, after the global ones.
         Binding("R", "ask_rescue", "Rescue"),
@@ -37,6 +38,7 @@ class KtpTuiApp(App[str]):
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
         "events": ktp_controller.tui.screens.EventScreen,
+        "jobs": ktp_controller.tui.screens.JobsScreen,
     }
     DEFAULT_MODE = "main"
 
