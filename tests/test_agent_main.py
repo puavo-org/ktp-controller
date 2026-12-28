@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import datetime
 import uuid
 
@@ -26,7 +27,7 @@ def _is_idle(**overrides):
         "has_unarchived_answers": False,
         "next_exam_package_scheduled_lock_time": _T0 + datetime.timedelta(hours=9),
         "is_running_background_job": False,
-        "is_installing_abitti2": False,
+        "has_unfinished_abitti2_install": False,
     }
     kwargs.update(overrides)
     return agent_main._compute_is_idle(**kwargs)
@@ -54,8 +55,8 @@ def test_not_idle_while_running_a_background_job():
     assert _is_idle(is_running_background_job=True) is False
 
 
-def test_not_idle_while_installing_abitti2():
-    assert _is_idle(is_installing_abitti2=True) is False
+def test_not_idle_with_an_unfinished_abitti2_install():
+    assert _is_idle(has_unfinished_abitti2_install=True) is False
 
 
 def test_not_idle_without_last_status_report():
@@ -340,6 +341,25 @@ async def test_no_abitti2_version_fetch_during_installation(
     get_version.assert_not_called()
     assert inputs.abitti2_version is None
     assert "failed to get current Abitti2 version" not in inputs.warnings
+
+
+@pytest.mark.parametrize(
+    ("is_pending", "is_installing", "is_reported"),
+    [(False, False, False), (True, False, True), (True, True, False)],
+)
+@pytest.mark.anyio
+async def test_status_report_tells_about_pending_abitti2_recovery(
+    agent, installation, mocker, is_pending, is_installing, is_reported
+):
+    mocker.patch.object(abitti2_install, "is_pending", return_value=is_pending)
+    mocker.patch.object(ktp_controller.abitti2.client, "get_current_abitti2_version")
+    for name in ("get_locked_exam_packages", "get_upcoming_exam_packages"):
+        mocker.patch.object(ktp_controller.api.client, name, return_value=[])
+
+    with installation if is_installing else contextlib.nullcontext():
+        inputs = await agent._Agent__build_status_report_inputs()
+
+    assert any("waiting to be recovered" in e for e in inputs.errors) is is_reported
 
 
 @pytest.mark.anyio

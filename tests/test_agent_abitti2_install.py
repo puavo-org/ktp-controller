@@ -160,9 +160,13 @@ async def test_failed_restoring_is_recovered_later(fake_ktp, state_path):
         await abitti2_install.install("v1.9.0")
 
     assert state_path.exists()
+    assert abitti2_install.is_pending()
+    assert not abitti2_install.is_in_progress()
 
     fake_ktp.broken_installs.clear()
     await abitti2_install.recover()
+
+    assert not abitti2_install.is_pending()
 
     assert (fake_ktp.installed, fake_ktp.state) == ("v1.0.0", "running")
     assert not state_path.exists()
@@ -173,6 +177,7 @@ async def test_recover_without_state_file_does_nothing(fake_ktp):
     await abitti2_install.recover()
 
     assert fake_ktp.calls == []
+    assert not abitti2_install.is_pending()
 
 
 @pytest.mark.anyio
