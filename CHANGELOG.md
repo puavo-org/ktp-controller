@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the host system and the current and upcoming exam packages. The jobs
   screen creates, lists and cancels background jobs, and the event
   screen shows the event log. The keys are `m` for the main screen, `e`
-  for events, `b` for background jobs, `q` to quit, and `R` (Shift+r)
+  for events, `j` for background jobs, `q` to quit, and `R` (Shift+r)
   on the main screen for rescue.
 
 - TUI: a background job is run when KTP Controller is idle, optionally
