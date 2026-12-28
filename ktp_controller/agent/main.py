@@ -1449,51 +1449,66 @@ class Agent:
         self.__student_access_code_task.reset()
         _LOGGER.info("All cached Abitti2 information has been cleared.")
 
+    async def __disconnect_from_abitti2_on_installation(
+        self, websock: websockets.ClientConnection
+    ) -> None:
+        await ktp_controller.agent.abitti2_install.wait_until_started()
+        _LOGGER.info("Abitti2 is being installed, disconnecting from it.")
+        await websock.close()
+
     async def __communicate_with_abitti2(
         self, websock: websockets.ClientConnection
     ) -> None:
         async with _task(
             "communication with Abitti2", on_exit_coro=self.__clear_abitti2_caches()
         ):
-            async for data in websock:
-                received_at = ktp_controller.utils.utcnow()
-                self.__last_message_from_abitti2_received_at = received_at
+            disconnector = asyncio.create_task(
+                self.__disconnect_from_abitti2_on_installation(websock)
+            )
+            try:
+                async for data in websock:
+                    received_at = ktp_controller.utils.utcnow()
+                    self.__last_message_from_abitti2_received_at = received_at
 
-                _LOGGER.debug("<-- Abitti2: %s", data)
+                    _LOGGER.debug("<-- Abitti2: %s", data)
 
-                message_type, message = self.__decode_abitti2_message(data)
-                if message_type is None:
-                    continue
+                    message_type, message = self.__decode_abitti2_message(data)
+                    if message_type is None:
+                        continue
 
-                handlers: dict[
-                    str,
-                    typing.Callable[..., typing.Awaitable[None]] | None,
-                ] = {
-                    "ping": self.__handle_abitti2_ping_message,
-                    "security-code": self.__handle_abitti2_security_code_message,
-                    "stats": self.__handle_abitti2_stats_message,
-                    "exams": self.__handle_abitti2_exams_message,
-                    "servers": None,  # Simply ignored for now
-                }
-                try:
-                    handler = handlers[message_type]
-                except KeyError:
-                    _LOGGER.warning(
-                        "unhandled %r message from Abitti2: %r", message_type, message
-                    )
-                    continue
-
-                _LOGGER.debug("received %r message from Abitti2", message_type)
-
-                if handler is not None:
+                    handlers: dict[
+                        str,
+                        typing.Callable[..., typing.Awaitable[None]] | None,
+                    ] = {
+                        "ping": self.__handle_abitti2_ping_message,
+                        "security-code": self.__handle_abitti2_security_code_message,
+                        "stats": self.__handle_abitti2_stats_message,
+                        "exams": self.__handle_abitti2_exams_message,
+                        "servers": None,  # Simply ignored for now
+                    }
                     try:
-                        await handler(websock, received_at, message)
-                    except Exception:
-                        _LOGGER.exception(
-                            "failed to handle %r message from Abitti2: %r",
+                        handler = handlers[message_type]
+                    except KeyError:
+                        _LOGGER.warning(
+                            "unhandled %r message from Abitti2: %r",
                             message_type,
                             message,
                         )
+                        continue
+
+                    _LOGGER.debug("received %r message from Abitti2", message_type)
+
+                    if handler is not None:
+                        try:
+                            await handler(websock, received_at, message)
+                        except Exception:
+                            _LOGGER.exception(
+                                "failed to handle %r message from Abitti2: %r",
+                                message_type,
+                                message,
+                            )
+            finally:
+                disconnector.cancel()
 
     async def __maintain_websocket_connection(
         self,
@@ -1507,17 +1522,28 @@ class Agent:
         additional_headers_func: typing.Callable[[], dict[str, str]] | None = None,
         on_exit_coro: typing.Awaitable[typing.Any] | None = None,
     ) -> None:
+        def is_paused() -> bool:
+            return (
+                name == Component.ABITTI2
+                and ktp_controller.agent.abitti2_install.is_in_progress()
+            )
+
         started = False
         async with _task(f"websocket maintenance to {name}", on_exit_coro=on_exit_coro):
             while not _SHUTDOWN_EVENT.is_set():
                 try:
-                    if started:
+                    if started and not is_paused():
                         _LOGGER.error(
                             "Reconnect to %s in approximately %d seconds...",
                             name,
                             self.__approx_reconnect_timeout_sec,
                         )
                         await asyncio.sleep(self.__approx_reconnect_timeout_sec)
+                    if is_paused():
+                        _LOGGER.info(
+                            "Not connecting to %s while it is being installed.", name
+                        )
+                        await ktp_controller.agent.abitti2_install.wait_until_finished()
                     started = True
                     url = url_func()
                     additional_headers = None
