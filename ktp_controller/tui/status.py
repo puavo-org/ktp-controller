@@ -4,6 +4,7 @@ shows.
 
 # Standard library imports
 import datetime
+import textwrap
 import typing
 
 # Third-party imports
@@ -24,9 +25,13 @@ __all__ = [
 ]
 
 
-# The narrowest width at which two cards fit side by side without
-# wrapping their values.
-_TWO_COLUMNS_MIN_WIDTH = 128
+# The narrowest card which shows its values without wrapping them, and
+# the space between two cards.
+_CARD_MIN_WIDTH = 48
+_CARD_GUTTER = 1
+
+# Long image names are folded to this width.
+_IMAGE_NAME_WIDTH = 28
 
 # The same limit as in the Web UI.
 _CONTROLLER_JUST_STARTED_THRESHOLD = datetime.timedelta(minutes=1)
@@ -86,7 +91,7 @@ def _seconds_until(value: datetime.datetime, now: datetime.datetime) -> int:
 
 def _format_past_time(value: datetime.datetime, now: datetime.datetime) -> str:
     seconds = max(0, -_seconds_until(value, now))
-    return f"{format_time(value)} ({_duration(seconds)} ago)"
+    return f"{format_time(value)}\n({_duration(seconds)} ago)"
 
 
 def _format_scheduled_time(
@@ -97,7 +102,7 @@ def _format_scheduled_time(
         relative = f"{_duration(-seconds)} {past}"
     else:
         relative = f"in {_duration(seconds)}"
-    return f"{format_time(value)} ({relative})"
+    return f"{format_time(value)}\n({relative})"
 
 
 def _yes_no(value: bool) -> str:
@@ -117,7 +122,9 @@ def _controller_content(
         started_severity = _Severity.WARNING
         # Shown in seconds, unlike the other times.
         seconds = max(0, int(uptime.total_seconds()))
-        started_at = f"{format_time(info.started_at)} ({_count(seconds, 'second')} ago)"
+        started_at = (
+            f"{format_time(info.started_at)}\n({_count(seconds, 'second')} ago)"
+        )
     else:
         started_at = _format_past_time(info.started_at, now)
 
@@ -145,11 +152,11 @@ def _abitti2_content(
         if info.cert_expiring_soon:
             seconds = _seconds_until(info.cert_expires_at, now)
             if seconds <= 0:
-                expires += " (expired)"
+                expires += "\n(expired)"
             elif seconds >= 86400:
-                expires += f" ({_count(seconds // 86400, 'day')} left)"
+                expires += f"\n({_count(seconds // 86400, 'day')} left)"
             else:
-                expires += f" ({_count(seconds // 3600, 'hour')} left)"
+                expires += f"\n({_count(seconds // 3600, 'hour')} left)"
 
     return _Content(
         [
@@ -170,7 +177,8 @@ def _host_content(
 
     version = info.puavo_os_image_release or "???"
     if info.puavo_os_image_name:
-        version += f"\n{info.puavo_os_image_name}"
+        image_name = textwrap.fill(info.puavo_os_image_name, _IMAGE_NAME_WIDTH)
+        version += f"\n{image_name}"
 
     started_at = "???"
     if info.started_at is not None:
@@ -313,6 +321,10 @@ class StatusCards(Container):
     StatusCards.-two-columns {
       grid-size: 2;
     }
+
+    StatusCards.-three-columns {
+      grid-size: 3;
+    }
     """
 
     def compose(self) -> ComposeResult:
@@ -323,7 +335,9 @@ class StatusCards(Container):
         yield _Card("UPCOMING EXAM PACKAGE", id="upcoming-exam-package")
 
     def on_resize(self, event: events.Resize) -> None:
-        self.set_class(event.size.width >= _TWO_COLUMNS_MIN_WIDTH, "-two-columns")
+        columns = (event.size.width + _CARD_GUTTER) // (_CARD_MIN_WIDTH + _CARD_GUTTER)
+        self.set_class(columns == 2, "-two-columns")
+        self.set_class(columns >= 3, "-three-columns")
 
     def show(
         self,
