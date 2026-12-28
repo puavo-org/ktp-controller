@@ -163,7 +163,7 @@ async def test_keys_switch_screens_and_quit(api):
         assert isinstance(app.screen, screens.MainScreen)
         await pilot.press("e")
         assert isinstance(app.screen, screens.EventScreen)
-        await pilot.press("b")
+        await pilot.press("j")
         assert isinstance(app.screen, screens.JobsScreen)
         await pilot.press("m")
         assert isinstance(app.screen, screens.MainScreen)
@@ -180,7 +180,7 @@ async def test_shift_r_opens_the_rescue_dialog_on_the_main_screen_only(api):
         await pilot.press("e", "R")
         assert isinstance(app.screen, screens.EventScreen)
 
-        await pilot.press("b", "R")
+        await pilot.press("j", "R")
         assert isinstance(app.screen, screens.JobsScreen)
 
         await pilot.press("m", "r")
@@ -204,9 +204,9 @@ async def test_footer_lists_global_shortcuts_first(api):
         def footer_keys():
             return [key.key for key in app.screen.query(FooterKey)]
 
-        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "b", "R"])
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j", "R"])
         await pilot.press("e")
-        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "b"])
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j"])
 
 
 @pytest.mark.anyio
@@ -229,7 +229,7 @@ async def test_finished_jobs_disappear_after_a_day(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await _wait_until(pilot, lambda: _job_rows(app))
 
         assert list(_job_rows(app)) == ["pending", "recent"]
@@ -250,7 +250,7 @@ async def test_job_list_follows_only_when_scrolled_to_the_bottom(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         jobs_view = app.screen.query_one("#jobs", VerticalScroll)
 
         async def add_job_and_wait():
@@ -284,7 +284,7 @@ async def test_short_job_list_starts_at_the_top(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await _wait_until(pilot, lambda: _job_rows(app))
         await pilot.pause(0.2)
         jobs_view = app.screen.query_one("#jobs", VerticalScroll)
@@ -299,7 +299,7 @@ async def test_job_details_are_shown_only_when_expanded(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await _wait_until(pilot, lambda: _job_rows(app))
         row = _job_rows(app)["a"]
         details = row.query_one(".job-details")
@@ -330,7 +330,7 @@ async def test_only_pending_jobs_can_be_cancelled(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await _wait_until(pilot, lambda: len(_job_rows(app)) == 2)
         buttons = {uuid: row.query_one(Button) for uuid, row in _job_rows(app).items()}
 
@@ -356,7 +356,7 @@ async def test_api_errors_are_shown(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(notifications=True) as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         api_error = app.screen.query_one(".api-error", Static)
         await _wait_until(pilot, lambda: "unreachable" in _text(api_error))
 
@@ -379,7 +379,7 @@ async def test_job_view_is_cleared_while_the_api_fails(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         create = app.screen.query_one("#create-job-action", Button)
         await _wait_until(pilot, lambda: _job_rows(app))
         assert not create.disabled
@@ -397,7 +397,7 @@ async def test_job_view_is_cleared_while_the_api_fails(api):
 async def test_create_job_form(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await pilot.click("#create-job-action")
         assert isinstance(app.focused, Select)
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
@@ -525,7 +525,7 @@ def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
 async def test_choosing_a_specific_version_focuses_its_field(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-version-kind", Select).focus()
         # Opens the list and picks "Specific version", the second one.
@@ -539,7 +539,7 @@ async def test_choosing_a_specific_version_focuses_its_field(api):
 async def test_create_job_form_installs_the_latest_version(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.press("b")
+        await pilot.press("j")
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
         app.screen.query_one("#job-version-kind", Select).value = "latest"
