@@ -111,3 +111,26 @@ async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
     assert result == 0
     connect_mock.assert_not_called()
     run_mock.assert_awaited_once()
+
+
+@pytest.mark.parametrize("is_prod_mode", [False, True])
+def test_run_offers_crash_agent_only_outside_prod_mode(mocker, capsys, is_prod_mode):
+    mocker.patch("ktp_controller.cli.main.is_prod_mode", return_value=is_prod_mode)
+    run_command_mock = mocker.patch(
+        "ktp_controller.cli.main.run_command", return_value=0
+    )
+
+    mocker.patch("sys.argv", ["ktp-controller-cli", "--help"])
+    with pytest.raises(SystemExit):
+        ktp_controller.cli.main.run()
+    assert ("crash_agent" in capsys.readouterr().out) is not is_prod_mode
+
+    mocker.patch("sys.argv", ["ktp-controller-cli", "crash_agent"])
+    if is_prod_mode:
+        with pytest.raises(SystemExit):
+            ktp_controller.cli.main.run()
+        assert "invalid choice: 'crash_agent'" in capsys.readouterr().err
+        run_command_mock.assert_not_called()
+    else:
+        assert ktp_controller.cli.main.run() == 0
+        run_command_mock.assert_called_once()
