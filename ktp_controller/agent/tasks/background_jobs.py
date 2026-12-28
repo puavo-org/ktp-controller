@@ -4,6 +4,7 @@ import typing
 
 # Internal imports
 import ktp_controller.agent.abitti2_install
+import ktp_controller.agent.job_lock
 import ktp_controller.agent.tasks.base as base
 import ktp_controller.api.client
 import ktp_controller.background_jobs
@@ -111,11 +112,20 @@ class BackgroundJobExecutionTask:
             )
             return False
 
-        self.__set_is_running_job(True)
-        try:
-            return await self.__run_handler(job_uuid, job_type, handler)
-        finally:
-            self.__set_is_running_job(False)
+        with ktp_controller.agent.job_lock.try_acquire() as is_locked:
+            if not is_locked:
+                _LOGGER.info(
+                    "Not starting background job %s, KTP Controller is being "
+                    "shut down.",
+                    job_uuid,
+                )
+                return False
+
+            self.__set_is_running_job(True)
+            try:
+                return await self.__run_handler(job_uuid, job_type, handler)
+            finally:
+                self.__set_is_running_job(False)
 
     async def __run_handler(
         self,
