@@ -605,8 +605,12 @@ class MainScreen(_ApiScreen, ConnectionAware):
         # The widgets are removed before the timer is stopped when the
         # app is closing.
         for cards in self.query(ktp_controller.tui.status.StatusCards):
+            try:
+                cards.show(report, upcoming_exam_packages)
+            except ValueError as value_error:
+                error = f"Invalid status from the API: {value_error}"
+                cards.show(None, [])
             self.show_api_error(error)
-            cards.show(report, upcoming_exam_packages)
 
 
 class JobsScreen(_PollingScreen):
