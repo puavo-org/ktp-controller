@@ -1,9 +1,10 @@
 # TODOs
 
-Each item is a file of its own: `TODO/NN.md` for TODOnn, starting with
-the heading `# TODOnn`.
+Each item is a file of its own: `TODO/NNNN.md` for TODOnn, starting
+with the heading `# TODOnn`. `NNNN` is the id padded with leading zeros
+to four digits, e.g. TODO77 is in `TODO/0077.md`.
 
 Ids are unique and incrementing. A new item gets the highest id found
 in `TODO/` and `DONE/` plus one.
 
-When an item is done, rename its file to `DONE/NN.md`.
+When an item is done, rename its file to `DONE/NNNN.md`.

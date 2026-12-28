@@ -68,8 +68,8 @@ each independently passing `make check`:
 
 
 # TODO workflow
-- Work items live in separate files, TODOnn in TODO/nn.md, see @TODO/README.md. When asked to 'plan TODOnn', explore the code and present a plan via plan mode. Ask clarifying questions before finalizing the plan.
-- After implementation, rename TODO/nn.md of the completed TODOnn to DONE/nn.md in its own commit. The commit message must accurately describe that rename.
+- Work items live in separate files, TODOnn in TODO/NNNN.md (zero-padded to four digits), see @TODO/README.md. When asked to 'plan TODOnn', explore the code and present a plan via plan mode. Ask clarifying questions before finalizing the plan.
+- After implementation, rename TODO/NNNN.md of the completed TODOnn to DONE/NNNN.md in its own commit. The commit message must accurately describe that rename.
 - Plans should honestly state how much new coverage or value they add. Do not oversell.
 
 
