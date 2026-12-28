@@ -22,6 +22,8 @@ from textual.widgets._footer import FooterKey
 import ktp_controller.api.client
 import ktp_controller.tui.main
 import ktp_controller.tui.screens as screens
+import ktp_controller.tui.status
+from ktp_controller import WORKDIR
 
 
 def _job(uuid, state, *, finished_ago=None):
@@ -52,6 +54,44 @@ def _http_error(status_code, detail):
     )
 
 
+def _from_now(**delta):
+    return (
+        datetime.datetime.now(datetime.UTC) + datetime.timedelta(**delta)
+    ).isoformat()
+
+
+def _status_report(
+    *,
+    started_ago=3 * 3600,
+    free_bytes=100 * 1024**3,
+    cert_expires_in_days=100,
+    exam_package=None,
+):
+    return {
+        "ktp_controller": {
+            "version": "1.2.3",
+            "started_at": _from_now(seconds=-started_ago),
+            "is_auto_control_enabled": True,
+            "is_idle": False,
+            "settings": {"hostname": "[not markup]"},
+            "current_exam_package": exam_package,
+        },
+        "abitti2": {
+            "version": "1.42.0",
+            "domain": "some-name.koe.abitti.net",
+            "cert": {"expires_at": _from_now(days=cert_expires_in_days, hours=1)},
+        },
+        "os": {
+            "puavo_os_image_release": "Indium",
+            "puavo_os_image_name": "indium.img",
+            "stats": {
+                "disk_usage": [{"dirpath": WORKDIR, "free": free_bytes}],
+                "uptime": 9 * 86400 + 60,
+            },
+        },
+    }
+
+
 class _FakeApi:
     def __init__(self):
         self.jobs: list[dict] = []
@@ -59,6 +99,8 @@ class _FakeApi:
         self.events: list[dict] = []
         self.requests: list[tuple[str, dict]] = []
         self.errors: dict[str, Exception] = {}
+        self.report: dict | None = None
+        self.upcoming_exam_packages: list[dict] = []
 
     def add_events(self, count):
         for _ in range(count):
@@ -81,6 +123,10 @@ class _FakeApi:
             return list(self.jobs)
         if action == "list_events":
             return list(self.events)
+        if action == "get_last_status_report":
+            return self.report
+        if action == "get_upcoming_exam_packages":
+            return list(self.upcoming_exam_packages)
         self.requests.append((action, kwargs["json"]))
         return {}
 
@@ -114,6 +160,8 @@ async def test_keys_switch_screens_and_quit(api):
         assert isinstance(app.screen, screens.MainScreen)
         await pilot.press("e")
         assert isinstance(app.screen, screens.EventScreen)
+        await pilot.press("b")
+        assert isinstance(app.screen, screens.JobsScreen)
         await pilot.press("m")
         assert isinstance(app.screen, screens.MainScreen)
         await pilot.press("q")
@@ -128,6 +176,9 @@ async def test_shift_r_opens_the_rescue_dialog_on_the_main_screen_only(api):
     async with app.run_test() as pilot:
         await pilot.press("e", "R")
         assert isinstance(app.screen, screens.EventScreen)
+
+        await pilot.press("b", "R")
+        assert isinstance(app.screen, screens.JobsScreen)
 
         await pilot.press("m", "r")
         assert isinstance(app.screen, screens.MainScreen)
@@ -150,9 +201,9 @@ async def test_footer_lists_global_shortcuts_first(api):
         def footer_keys():
             return [key.key for key in app.screen.query(FooterKey)]
 
-        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "R"])
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "b", "R"])
         await pilot.press("e")
-        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e"])
+        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "b"])
 
 
 @pytest.mark.anyio
@@ -175,6 +226,7 @@ async def test_finished_jobs_disappear_after_a_day(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await _wait_until(pilot, lambda: _job_rows(app))
 
         assert list(_job_rows(app)) == ["pending", "recent"]
@@ -195,6 +247,7 @@ async def test_job_list_follows_only_when_scrolled_to_the_bottom(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         jobs_view = app.screen.query_one("#jobs", VerticalScroll)
 
         async def add_job_and_wait():
@@ -228,6 +281,7 @@ async def test_short_job_list_starts_at_the_top(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await _wait_until(pilot, lambda: _job_rows(app))
         await pilot.pause(0.2)
         jobs_view = app.screen.query_one("#jobs", VerticalScroll)
@@ -242,6 +296,7 @@ async def test_job_details_are_shown_only_when_expanded(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await _wait_until(pilot, lambda: _job_rows(app))
         row = _job_rows(app)["a"]
         details = row.query_one(".job-details")
@@ -272,6 +327,7 @@ async def test_only_pending_jobs_can_be_cancelled(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await _wait_until(pilot, lambda: len(_job_rows(app)) == 2)
         buttons = {uuid: row.query_one(Button) for uuid, row in _job_rows(app).items()}
 
@@ -297,6 +353,7 @@ async def test_api_errors_are_shown(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(notifications=True) as pilot:
+        await pilot.press("b")
         api_error = app.screen.query_one(".api-error", Static)
         await _wait_until(pilot, lambda: "unreachable" in _text(api_error))
 
@@ -319,6 +376,7 @@ async def test_job_view_is_cleared_while_the_api_fails(api):
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         create = app.screen.query_one("#create-job-action", Button)
         await _wait_until(pilot, lambda: _job_rows(app))
         assert not create.disabled
@@ -336,6 +394,7 @@ async def test_job_view_is_cleared_while_the_api_fails(api):
 async def test_create_job_form(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await pilot.click("#create-job-action")
         assert isinstance(app.focused, Select)
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
@@ -463,6 +522,7 @@ def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
 async def test_choosing_a_specific_version_focuses_its_field(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-version-kind", Select).focus()
         # Opens the list and picks "Specific version", the second one.
@@ -476,6 +536,7 @@ async def test_choosing_a_specific_version_focuses_its_field(api):
 async def test_create_job_form_installs_the_latest_version(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
+        await pilot.press("b")
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
         app.screen.query_one("#job-version-kind", Select).value = "latest"
@@ -484,3 +545,169 @@ async def test_create_job_form_installs_the_latest_version(api):
         await _wait_until(pilot, lambda: api.requests)
 
     assert api.requests[0][1]["job"]["args"] == {"version": "latest"}
+
+
+def _card_title(app, card_id):
+    return _text(app.screen.query_one(f"#{card_id} .frame-title", Static))
+
+
+def _card_lines(app, card_id):
+    body = app.screen.query_one(f"#{card_id} .card-body", Static)
+    return [" ".join(line.split()) for line in _text(body).splitlines()]
+
+
+def _local(value):
+    return ktp_controller.tui.status.format_time(datetime.datetime.fromisoformat(value))
+
+
+_CARD_IDS = (
+    "controller-info",
+    "abitti2-info",
+    "host-info",
+    "current-exam-package",
+    "upcoming-exam-package",
+)
+
+
+@pytest.mark.anyio
+async def test_status_cards_show_the_status_report(api):
+    api.report = _status_report(
+        exam_package={
+            "state": "running",
+            "scheduled_start_time": _from_now(hours=-1),
+            "scheduled_end_time": _from_now(hours=2, minutes=30),
+            "started_at": _from_now(minutes=-55, seconds=-10),
+        }
+    )
+    api.upcoming_exam_packages = [
+        {
+            "start_time": _from_now(days=3, hours=1),
+            "end_time": _from_now(days=3, hours=4),
+            "locked": True,
+        }
+    ]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, "host-info") != ["Not available yet."]
+        )
+
+        report = api.report["ktp_controller"]
+        exam_package = report["current_exam_package"]
+        upcoming = api.upcoming_exam_packages[0]
+        assert _card_lines(app, "controller-info") == [
+            "Version: 1.2.3",
+            f"Started at: {_local(report['started_at'])} (3 hours ago)",
+            "Auto control: On",
+            "Idle: No",
+        ]
+        assert _card_lines(app, "abitti2-info") == [
+            "Version: 1.42.0",
+            "Name: some-name",
+            f"Certificate expires: {_local(api.report['abitti2']['cert']['expires_at'])}",
+        ]
+        host_lines = _card_lines(app, "host-info")
+        assert host_lines[:3] == [
+            "Version: Indium",
+            "indium.img",
+            "Name: [not markup]",
+        ]
+        assert host_lines[3].endswith("(9 days ago)")
+        assert host_lines[4] == "Free disk space: Plenty"
+        assert _card_lines(app, "current-exam-package") == [
+            "State: Running",
+            # No lateness once started.
+            f"Scheduled start time: {_local(exam_package['scheduled_start_time'])}",
+            f"Started at: {_local(exam_package['started_at'])} (55 minutes ago)",
+            f"Scheduled end time: {_local(exam_package['scheduled_end_time'])} "
+            "(in 2 hours)",
+        ]
+        assert _card_lines(app, "upcoming-exam-package") == [
+            f"Scheduled start time: {_local(upcoming['start_time'])} (in 3 days)",
+            f"Scheduled end time: {_local(upcoming['end_time'])} (in 3 days)",
+            "Locked: Yes",
+        ]
+        for card_id in _CARD_IDS:
+            assert "⚠" not in _card_title(app, card_id)
+
+
+@pytest.mark.anyio
+async def test_status_cards_mark_problems(api):
+    api.report = _status_report(
+        started_ago=10,
+        free_bytes=0,
+        cert_expires_in_days=2,
+        exam_package={
+            "state": "running",
+            "scheduled_start_time": _from_now(hours=-3),
+            "scheduled_end_time": _from_now(minutes=-1, seconds=-10),
+            "started_at": _from_now(hours=-3),
+        },
+    )
+    api.upcoming_exam_packages = [
+        {
+            "start_time": _from_now(hours=-1, minutes=-1),
+            "end_time": _from_now(hours=1, minutes=1),
+            "locked": False,
+        }
+    ]
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: "⚠" in _card_title(app, "host-info"))
+
+        for card_id in _CARD_IDS:
+            assert _card_title(app, card_id).endswith("⚠")
+        assert _card_lines(app, "controller-info")[1].endswith("seconds ago) ⚠")
+        assert _card_lines(app, "abitti2-info")[2].endswith("(2 days left) ⚠")
+        assert _card_lines(app, "host-info")[4] == "Free disk space: Critical ⚠"
+        package_lines = _card_lines(app, "current-exam-package")
+        assert package_lines[0] == "State: Running (overtime) ⚠"
+        assert package_lines[3].endswith("(1 minute ago) ⚠")
+        assert _card_lines(app, "upcoming-exam-package")[0].endswith("(1 hour late) ⚠")
+
+
+@pytest.mark.anyio
+async def test_status_cards_are_cleared_while_the_api_fails(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        api_error = app.screen.query_one(".api-error", Static)
+
+        def is_empty():
+            return all(
+                _card_lines(app, card_id) == ["Not available yet."]
+                for card_id in _CARD_IDS
+            )
+
+        # There is no status report yet.
+        await pilot.pause(0.2)
+        assert is_empty()
+
+        api.report = _status_report(free_bytes=0)
+        await _wait_until(pilot, lambda: not is_empty())
+
+        api.errors["get_last_status_report"] = httpx2.ConnectError("refused")
+        await _wait_until(pilot, is_empty)
+        assert api_error.display
+        assert "⚠" not in _card_title(app, "host-info")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("width", "columns"), [(80, 1), (160, 2)])
+async def test_status_cards_are_side_by_side_if_there_is_room(api, width, columns):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(width, 40)) as pilot:
+        await pilot.pause(0.2)
+        cards = app.screen.query(".titled-frame")
+
+        assert len({card.region.x for card in cards if card.region}) == columns
+
+
+@pytest.mark.anyio
+async def test_rescue_is_not_focused_initially(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press("enter")
+
+        assert isinstance(app.screen, screens.MainScreen)
