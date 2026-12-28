@@ -30,6 +30,7 @@ from textual.widgets import (
 import ktp_controller.api.client
 import ktp_controller.background_jobs
 import ktp_controller.cli.rescue
+import ktp_controller.tui.status
 
 __all__ = [
     "RESCUE_REQUESTED",
@@ -55,11 +56,7 @@ _EVENT_LIMIT = 1000
 
 
 def _localtimestr(value: str) -> str:
-    return (
-        datetime.datetime.fromisoformat(value)
-        .astimezone()
-        .strftime("%Y-%m-%d %H:%M:%S")
-    )
+    return ktp_controller.tui.status.format_time(datetime.datetime.fromisoformat(value))
 
 
 def _error_detail(api_error: httpx2.HTTPError) -> str:
@@ -500,8 +497,11 @@ class RescueScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-class MainScreen(Screen[None]):
-    """Actions."""
+class MainScreen(_PollingScreen):
+    """Actions and the status."""
+
+    # Not on Rescue, which would otherwise be a key press away.
+    AUTO_FOCUS = "#status"
 
     DEFAULT_CSS = """
     #actions {
@@ -515,6 +515,12 @@ class MainScreen(Screen[None]):
     }
     """
 
+    def __init__(self) -> None:
+        super().__init__()
+        # The latest answers of the API.
+        self.__report: dict[str, typing.Any] | None = None
+        self.__upcoming_exam_packages: list[dict[str, typing.Any]] = []
+
     @on(Button.Pressed, "#rescue-action")
     def ask_rescue(self) -> None:
         self.app.push_screen(RescueScreen(), self.__request_rescue)
@@ -525,9 +531,31 @@ class MainScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         yield Header()
+        yield Static(classes="api-error", markup=False)
         with Horizontal(id="actions"):
             yield Button("Rescue", id="rescue-action", variant="error")
+        with VerticalScroll(id="status"):
+            yield ktp_controller.tui.status.StatusCards()
         yield Footer()
+
+    async def refresh_data(self) -> None:
+        self.__report = await ktp_controller.api.client.get_last_status_report()
+        self.__upcoming_exam_packages = (
+            await ktp_controller.api.client.get_upcoming_exam_packages()
+        )
+        self.__show_status()
+
+    async def handle_api_availability(self, is_available: bool) -> None:
+        if not is_available:
+            # What was shown might not be true anymore.
+            self.__report = None
+            self.__upcoming_exam_packages = []
+            self.__show_status()
+
+    def __show_status(self) -> None:
+        self.query_one(ktp_controller.tui.status.StatusCards).show(
+            self.__report, self.__upcoming_exam_packages
+        )
 
 
 class JobsScreen(_PollingScreen):
