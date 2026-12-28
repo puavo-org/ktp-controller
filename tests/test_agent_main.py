@@ -1,9 +1,15 @@
+import asyncio
 import datetime
 import uuid
 
 import pytest
 
+import ktp_controller.abitti2.client
+import ktp_controller.agent.abitti2_install as abitti2_install
 import ktp_controller.agent.main as agent_main
+import ktp_controller.agent.state
+import ktp_controller.agent.tasks.base
+import ktp_controller.api.client
 import ktp_controller.messages
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
@@ -214,3 +220,130 @@ async def test_run_command_reports_error_when_handler_raises(exception):
         ktp_controller.messages.CommandStatus.ERROR,
         "boom",
     )
+
+
+class FakeWebsocket:
+    """A connection which stays silent until closed."""
+
+    def __init__(self):
+        self.closed = asyncio.Event()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        await self.close()
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        await self.closed.wait()
+        raise StopAsyncIteration
+
+    async def close(self):
+        self.closed.set()
+
+
+@pytest.fixture
+def installation(mocker):
+    """Entering the returned context manager makes an Abitti2
+    installation to be in progress."""
+    # Events cannot be shared between the event loops of different tests.
+    finished = asyncio.Event()
+    finished.set()
+    mocker.patch.object(abitti2_install, "_STARTED", asyncio.Event())
+    mocker.patch.object(abitti2_install, "_FINISHED", finished)
+    return abitti2_install._in_progress()
+
+
+@pytest.fixture
+def agent():
+    return agent_main.Agent(
+        state=ktp_controller.agent.state.AgentState(),
+        approx_reconnect_timeout_sec=0,
+    )
+
+
+async def _settle():
+    for _ in range(50):
+        await asyncio.sleep(0)
+
+
+@pytest.mark.anyio
+async def test_no_abitti2_connection_during_installation(agent, installation, mocker):
+    websockets = []
+
+    def connect(url, **kwargs):
+        websockets.append(FakeWebsocket())
+        return websockets[-1]
+
+    mocker.patch.object(agent_main.websockets, "connect", connect)
+    mocker.patch.object(ktp_controller.abitti2.client, "get_abitti2_websock_url")
+    mocker.patch.object(ktp_controller.abitti2.client, "get_basic_auth")
+    shutdown = asyncio.Event()
+    mocker.patch.object(agent_main, "_SHUTDOWN_EVENT", shutdown)
+    mocker.patch.object(ktp_controller.agent.tasks.base, "SHUTDOWN_EVENT", shutdown)
+
+    with installation:
+        task = asyncio.create_task(
+            agent._Agent__maintain_websocket_connection_to_abitti2()
+        )
+        await _settle()
+        assert websockets == []
+
+    await _settle()
+    assert len(websockets) == 1
+    assert not websockets[0].closed.is_set()
+
+    # An installation closes the connection, and no new one is opened.
+    abitti2_install._FINISHED.clear()
+    abitti2_install._STARTED.set()
+    await _settle()
+    assert len(websockets) == 1
+    assert websockets[0].closed.is_set()
+
+    abitti2_install._STARTED.clear()
+    abitti2_install._FINISHED.set()
+    await _settle()
+    assert len(websockets) == 2
+
+    shutdown.set()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.anyio
+async def test_no_abitti2_version_fetch_during_installation(
+    agent, installation, mocker
+):
+    get_version = mocker.patch.object(
+        ktp_controller.abitti2.client, "get_current_abitti2_version"
+    )
+    for name in ("get_locked_exam_packages", "get_upcoming_exam_packages"):
+        mocker.patch.object(ktp_controller.api.client, name, return_value=[])
+
+    with installation:
+        inputs = await agent._Agent__build_status_report_inputs()
+
+    get_version.assert_not_called()
+    assert inputs.abitti2_version is None
+    assert "failed to get current Abitti2 version" not in inputs.warnings
+
+
+@pytest.mark.anyio
+async def test_no_timed_exam_package_work_during_installation(
+    agent, installation, mocker
+):
+    get_locked = mocker.patch.object(
+        ktp_controller.api.client, "get_locked_exam_packages"
+    )
+
+    with installation:
+        changed = await agent._Agent__work_on_current_exam_package(
+            trigger=agent_main.Trigger.TIME
+        )
+
+    assert changed is False
+    get_locked.assert_not_called()

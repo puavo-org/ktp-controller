@@ -1,3 +1,4 @@
+import contextlib
 import json
 
 import pytest
@@ -13,10 +14,17 @@ class FakeKtp:
         self.installed = "v1.0.0"
         self.state = "running"
         self.calls = []
+        # The calls made while an installation was reported to be in progress.
+        self.calls_in_progress = []
         # Versions for which install or start fails.
         self.broken_installs = set()
         self.broken_starts = set()
         self.is_stop_broken = False
+
+    def _record(self, call):
+        self.calls.append(call)
+        if abitti2_install.is_in_progress():
+            self.calls_in_progress.append(call)
 
     async def get_versions(self):
         return ktp.Versions(
@@ -27,20 +35,20 @@ class FakeKtp:
         return ktp.Status(state=self.state, installed=self.installed)
 
     async def stop(self):
-        self.calls.append("stop")
+        self._record("stop")
         if self.is_stop_broken:
             raise ktp.KtpError("stop failed")
         self.state = "stopped"
 
     async def install(self, version):
-        self.calls.append(f"install {version}")
+        self._record(f"install {version}")
         self.installed = None
         if version in self.broken_installs:
             raise ktp.KtpError("install failed")
         self.installed = version
 
     async def start(self):
-        self.calls.append("start")
+        self._record("start")
         if self.installed is None or self.installed in self.broken_starts:
             raise ktp.KtpError("start failed")
         self.state = "running"
@@ -203,3 +211,42 @@ async def test_recover_replaces_new_version_which_fails_to_start(fake_ktp, state
 
     assert (fake_ktp.installed, fake_ktp.state) == ("v1.0.0", "running")
     assert not state_path.exists()
+
+
+@pytest.mark.parametrize("broken_installs", [set(), {"v1.9.0"}, {"v1.9.0", "v1.0.0"}])
+@pytest.mark.anyio
+async def test_install_is_in_progress_while_changing(fake_ktp, broken_installs):
+    fake_ktp.broken_installs.update(broken_installs)
+
+    with contextlib.suppress(abitti2_install.Abitti2InstallError):
+        await abitti2_install.install("v1.9.0")
+
+    assert fake_ktp.calls_in_progress == fake_ktp.calls
+    assert not abitti2_install.is_in_progress()
+
+
+@pytest.mark.anyio
+async def test_recover_is_in_progress_while_changing(fake_ktp, state_path):
+    write_state(state_path)
+    fake_ktp.state = "stopped"
+    fake_ktp.broken_starts.add("v1.0.0")
+
+    with pytest.raises(ktp.KtpError):
+        await abitti2_install.recover()
+
+    assert fake_ktp.calls_in_progress == ["start", "start", "start"]
+    # Not in progress between the attempts.
+    assert not abitti2_install.is_in_progress()
+
+
+@pytest.mark.parametrize("version", ["v1.0.0", "v2.0.0"])
+@pytest.mark.anyio
+async def test_install_with_nothing_to_do_is_never_in_progress(
+    fake_ktp, mocker, version
+):
+    in_progress = mocker.spy(abitti2_install, "_in_progress")
+
+    with contextlib.suppress(abitti2_install.Abitti2InstallError):
+        await abitti2_install.install(version)
+
+    in_progress.assert_not_called()
