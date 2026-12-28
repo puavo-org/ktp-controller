@@ -39,6 +39,27 @@ acquire_singleton_lock()
     return 0
 }
 
+# Keeps the agent from starting background jobs, for as long as this
+# script or any process started by it after this call is running. The
+# agent takes the same lock to run a job, see
+# ktp_controller/agent/job_lock.py. The current directory must be
+# WORKDIR. Fails if the lock is taken.
+lock_background_jobs()
+{
+    local lockfd
+
+    exec {lockfd}>>background-job.lock
+    flock -x -n "${lockfd}"
+}
+
+# supervisorctl shutdown returns before the processes have stopped.
+# This leaves behind a process which holds the lock taken by
+# lock_background_jobs until supervisord has exited.
+hold_job_lock_until_exit()
+{
+    flock -x "$LOCK_FILE" true </dev/null >/dev/null 2>&1 &
+}
+
 THIS_FILENAME=$(basename "$0")
 THIS_CANONICAL_FILEPATH=$(readlink -e "$0")
 HERE=$(dirname "${THIS_CANONICAL_FILEPATH}")
@@ -138,7 +159,10 @@ case "$COMMAND" in
         KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${EXEC_CMD} ktp-controller-tui "$@"
         ;;
     shutdown)
-        ${EXEC_CMD} supervisorctl -c "$RUNCONF" shutdown
+        lock_background_jobs \
+            || echo "WARNING: a background job is running, shutting down anyway" >&2
+        ${RUN_CMD} supervisorctl -c "$RUNCONF" shutdown
+        hold_job_lock_until_exit
         ;;
     shutdown-wait)
         WHEN_RELIABLY_IDLE=0
@@ -174,6 +198,16 @@ case "$COMMAND" in
             esac
         done
 
+        # Lock before checking idleness, so that no job can start in
+        # between.
+        if ! lock_background_jobs; then
+            if [ "$WHEN_RELIABLY_IDLE" -eq 1 ]; then
+                echo "ERROR: a background job is running, refusing to shut down" >&2
+                exit 2
+            fi
+            echo "WARNING: a background job is running, shutting down anyway" >&2
+        fi
+
         if [ "$WHEN_RELIABLY_IDLE" -eq 1 ]; then
             if ! KTP_CONTROLLER_LOGGING_LEVEL=WARNING ${RUN_CMD} ktp-controller-cli status --format=json --timeout "$STATUS_TIMEOUT" \
                 | jq -e '. != null and (.errors == []) and (.ktp_controller.is_idle == true)' >/dev/null
@@ -183,7 +217,12 @@ case "$COMMAND" in
             fi
         fi
 
-        ${EXEC_CMD} sh -c 'supervisorctl -c "$1" shutdown && exec flock -E 3 ${3:+--timeout "$3"} -x "$2" true' '' "$RUNCONF" "$LOCK_FILE" "$WAIT_TIMEOUT"
+        ${RUN_CMD} supervisorctl -c "$RUNCONF" shutdown
+        flock -E 3 ${WAIT_TIMEOUT:+--timeout "$WAIT_TIMEOUT"} -x "$LOCK_FILE" true || {
+            status=$?
+            hold_job_lock_until_exit
+            exit "$status"
+        }
         ;;
     supervisorctl)
         ${EXEC_CMD} supervisorctl -c "$RUNCONF" "$@"
