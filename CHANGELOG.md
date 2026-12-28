@@ -38,8 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - KTP Controller is not idle while a background job is running or an
-  interrupted Abitti2 installation is being recovered, so
-  `shutdown-wait --when-reliably-idle` refuses to shut it down then.
+  interrupted or failed Abitti2 installation has not been recovered
+  yet, so `shutdown-wait --when-reliably-idle` refuses to shut it down
+  then. While the recovery is waiting to be tried again, the status
+  report lists an error saying that Abitti2 may be broken.
 
 - While the launcher is shutting KTP Controller down, no background
   job or Abitti2 installation recovery is started.
