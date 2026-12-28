@@ -15,27 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are `m` for the main screen, `e` for events, `q` to quit, and
   `R` (Shift+r) on the main screen for rescue.
 
+- TUI: a background job is run when KTP Controller is idle, optionally
+  not before a given time. There can be only one pending or running job
+  of each type, and only a pending one can be cancelled.
+
+- TUI: the `install-abitti2` job updates Abitti2 to the latest or a
+  given version. If the installation fails, the previous version is
+  installed back. Note that installing destroys all data of the Abitti2
+  server, including exam answers. While Abitti2 is being installed or
+  recovered, the agent does not try to connect to it, so the log does
+  not fill up with connection errors.
+
 - API: keep a 30-day event log of commands, their results and
   background jobs. It can be read with `/api/v1/event/list_events` or
   with the CLI command `event_log`. It also tells when the recovery of
   an interrupted or failed Abitti2 installation starts, fails and
   succeeds.
-
-- CLI: `create_background_job` creates a job which is run when KTP
-  Controller is idle, optionally not before a given time. There can be
-  only one pending or running job of each type.
-
-- CLI: `list_background_jobs` shows background jobs, their states and
-  error messages, and `cancel_background_job <uuid>` cancels a pending
-  one.
-
-- CLI: `create_background_job install-abitti2 --version latest` (or a
-  version number) updates Abitti2 when KTP Controller is idle. If the
-  installation fails, the previous version is installed back. Note
-  that installing destroys all data of the Abitti2 server, including
-  exam answers. While Abitti2 is being installed or recovered, the
-  agent does not try to connect to it, so the log does not fill up
-  with connection errors.
 
 ### Changed
 

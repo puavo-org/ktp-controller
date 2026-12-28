@@ -1,12 +1,9 @@
 # Standard library imports
 import argparse
 import asyncio
-import datetime
 import json
-import re
 import sys
 import typing
-import uuid
 
 # Third-party imports
 import yaml
@@ -161,72 +158,6 @@ async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> N
     return
 
 
-async def _command_create_background_job(
-    args: argparse.Namespace, ui_websock: typing.Any
-) -> None:
-    import httpx2
-
-    import ktp_controller.api.client
-    import ktp_controller.background_jobs
-
-    if args.job_type == "install-abitti2":
-        job_args = {"version": args.version}
-    else:
-        job_args = {"message": args.message}
-
-    when: list[typing.Any] = [{"idle": True}]
-    if args.not_before is not None:
-        when += ["AND", {"not_before": args.not_before}]
-
-    try:
-        background_job = await ktp_controller.api.client.create_background_job(
-            ktp_controller.background_jobs.JobAdapter.validate_python(
-                {"type": args.job_type, "args": job_args}
-            ),
-            ktp_controller.background_jobs.WhenAdapter.validate_python(when),
-        )
-    except httpx2.HTTPStatusError as http_status_error:
-        if http_status_error.response.status_code != 409:
-            raise
-        sys.exit(
-            f"ERROR: {args.COMMAND} failed: "
-            f"{http_status_error.response.json()['detail']}"
-        )
-    _print_as_yaml(background_job)
-
-
-async def _command_cancel_background_job(
-    args: argparse.Namespace, ui_websock: typing.Any
-) -> None:
-    import httpx2
-
-    import ktp_controller.api.client
-
-    try:
-        background_job = await ktp_controller.api.client.cancel_background_job(
-            args.uuid
-        )
-    except httpx2.HTTPStatusError as http_status_error:
-        # Unknown job, or not pending anymore.
-        if http_status_error.response.status_code not in (404, 409):
-            raise
-        sys.exit(
-            f"ERROR: {args.COMMAND} failed: "
-            f"{http_status_error.response.json()['detail']}"
-        )
-    _print_as_yaml(background_job)
-
-
-async def _command_list_background_jobs(
-    args: argparse.Namespace, ui_websock: typing.Any
-) -> None:
-    import ktp_controller.api.client
-
-    _print_as_yaml(
-        await ktp_controller.api.client.list_background_jobs(state=args.state)
-    )
-
-
 async def _command_event_log(args: argparse.Namespace, ui_websock: typing.Any) -> None:
     import ktp_controller.api.client
 
@@ -239,31 +170,6 @@ def _event_limit(value: str) -> int:
     if not value.isdecimal() or not 1 <= int(value) <= 1000:
         raise argparse.ArgumentTypeError(f"not a number from 1 to 1000: {value!r}")
     return int(value)
-
-
-def _abitti2_version(value: str) -> str:
-    # Checked here too, to fail without a traceback. See
-    # ktp_controller.background_jobs.InstallAbitti2JobArgs.
-    if not re.fullmatch(r"latest|v?\d+\.\d+\.\d+", value):
-        raise argparse.ArgumentTypeError(f"not latest or a version: {value!r}")
-    return value
-
-
-def _uuid(value: str) -> str:
-    try:
-        return str(uuid.UUID(value))
-    except ValueError as value_error:
-        raise argparse.ArgumentTypeError(f"not a uuid: {value!r}") from value_error
-
-
-def _aware_datetime(value: str) -> datetime.datetime:
-    try:
-        parsed = datetime.datetime.fromisoformat(value)
-    except ValueError as value_error:
-        raise argparse.ArgumentTypeError(str(value_error)) from value_error
-    if parsed.tzinfo is None:
-        raise argparse.ArgumentTypeError(f"timezone is missing: {value!r}")
-    return parsed
 
 
 _COMMANDS: dict[
@@ -280,62 +186,10 @@ _COMMANDS: dict[
     "status": _command_status,
     "change_student_access_code": _command_api_async_command,
     "rescue": _command_rescue,
-    "create_background_job": _command_create_background_job,
-    "cancel_background_job": _command_cancel_background_job,
-    "list_background_jobs": _command_list_background_jobs,
     "event_log": _command_event_log,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
-    "create_background_job": [
-        (
-            ("job_type",),
-            # Literal choices to keep the CLI start-up fast, see
-            # ktp_controller.background_jobs.BackgroundJobType.
-            {"help": "type of the job", "choices": ("noop", "install-abitti2")},
-        ),
-        (
-            ("--message",),
-            {"help": "message of a noop job", "default": ""},
-        ),
-        (
-            ("--version",),
-            {
-                "help": (
-                    "version to install with install-abitti2, latest or e.g. "
-                    "1.42.0. Installing destroys all data of the Abitti2 server, "
-                    "including exam answers"
-                ),
-                "type": _abitti2_version,
-            },
-        ),
-        (
-            ("--not-before",),
-            {
-                "help": (
-                    "do not run the job before this ISO 8601 time with a "
-                    "timezone, e.g. 2030-01-31T18:00+02:00"
-                ),
-                "type": _aware_datetime,
-            },
-        ),
-    ],
-    "cancel_background_job": [
-        (
-            ("uuid",),
-            {"help": "uuid of a pending job", "type": _uuid},
-        ),
-    ],
-    "list_background_jobs": [
-        (
-            ("--state",),
-            # Literal choices, see ktp_controller.background_jobs.BackgroundJobState.
-            {
-                "help": "list only jobs in this state",
-                "choices": ("pending", "running", "succeeded", "failed", "cancelled"),
-            },
-        ),
-    ],
     "event_log": [
         (
             ("--limit",),
@@ -459,8 +313,5 @@ def run() -> int:
             subparser.add_argument(*cmd_args, **cmd_kwargs)
 
     args = parser.parse_args()
-
-    if getattr(args, "job_type", None) == "install-abitti2" and args.version is None:
-        parser.error("install-abitti2 requires --version")
 
     return run_command(args)
