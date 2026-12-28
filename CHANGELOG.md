@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - API: keep a 30-day event log of commands, their results and
   background jobs. It can be read with `/api/v1/event/list_events` or
-  with the CLI command `event_log`.
+  with the CLI command `event_log`. It also tells when the recovery of
+  an interrupted or failed Abitti2 installation starts, fails and
+  succeeds.
 
 - CLI: `create_background_job` creates a job which is run when KTP
   Controller is idle, optionally not before a given time. There can be
