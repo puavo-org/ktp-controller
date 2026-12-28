@@ -16,7 +16,6 @@ from textual.screen import ModalScreen
 
 # Internal imports
 import ktp_controller.api.client
-import ktp_controller.cli.rescue
 import ktp_controller.tui.connection
 import ktp_controller.tui.screens
 
@@ -26,7 +25,7 @@ __all__ = [
 ]
 
 
-class KtpTuiApp(App[str]):
+class KtpTuiApp(App[None]):
     TITLE = "KTP Controller"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: typing.ClassVar = [
@@ -34,9 +33,6 @@ class KtpTuiApp(App[str]):
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
         Binding("j", "switch_mode('jobs')", "Jobs"),
-        # The footer lists the bindings of a screen before these, so the
-        # screen specific ones are here too, after the global ones.
-        Binding("R", "ask_rescue", "Rescue"),
     ]
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
@@ -114,14 +110,8 @@ class KtpTuiApp(App[str]):
                 screen.status_changed()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action == "ask_rescue":
-            return isinstance(self.screen, ktp_controller.tui.screens.MainScreen)
         # A modal has to be closed before leaving its screen.
         return not (action == "switch_mode" and isinstance(self.screen, ModalScreen))
-
-    def action_ask_rescue(self) -> None:
-        assert isinstance(self.screen, ktp_controller.tui.screens.MainScreen)
-        self.screen.ask_rescue()
 
 
 @contextlib.contextmanager
@@ -141,11 +131,6 @@ def _logging_silenced() -> typing.Iterator[None]:
 def run() -> int:
     app = KtpTuiApp()
     with _logging_silenced():
-        result = app.run()
-
-    # Run only after the TUI has released the terminal, which rescue
-    # reports its progress to.
-    if result == ktp_controller.tui.screens.RESCUE_REQUESTED:
-        asyncio.run(ktp_controller.cli.rescue.run(confirmed=True))
+        app.run()
 
     return app.return_code or 0

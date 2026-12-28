@@ -30,23 +30,16 @@ from textual.worker import Worker
 # Internal imports
 import ktp_controller.api.client
 import ktp_controller.background_jobs
-import ktp_controller.cli.rescue
 import ktp_controller.tui.connection
 import ktp_controller.tui.status
 
 __all__ = [
-    "RESCUE_REQUESTED",
     "ConnectionAware",
     "CreateJobScreen",
     "EventScreen",
     "JobsScreen",
     "MainScreen",
-    "RescueScreen",
 ]
-
-
-# The result the app exits with when rescue is to be run.
-RESCUE_REQUESTED = "rescue"
 
 
 _REFRESH_INTERVAL_SEC = 2.0
@@ -519,93 +512,14 @@ class CreateJobScreen(ModalScreen[_NewJob | None], ConnectionAware):
         self.dismiss(None)
 
 
-class RescueScreen(ModalScreen[bool]):
-    """Warns about rescue and asks whether to proceed. Not proceeding
-    is the default.
-    """
-
-    BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(False)", "Cancel")]
-
-    DEFAULT_CSS = """
-    RescueScreen {
-      align: center middle;
-    }
-
-    #rescue {
-      width: 76;
-      height: auto;
-      max-height: 100%;
-      border: thick $error;
-      background: $surface;
-      padding: 0 2;
-    }
-
-    #rescue Static {
-      margin-bottom: 1;
-    }
-
-    #rescue-buttons {
-      height: auto;
-      align: center middle;
-    }
-
-    #rescue-buttons Button {
-      margin: 0 1;
-    }
-    """
-
-    def compose(self) -> ComposeResult:
-        with VerticalScroll(id="rescue", can_focus=False):
-            yield Static("🆘 Operation RESCUE! 🆘")
-            yield Static(ktp_controller.cli.rescue.WARNING_TEXT)
-            yield Static("The TUI exits and rescue runs in the terminal.")
-            with Horizontal(id="rescue-buttons"):
-                yield Button("Cancel", id="cancel", variant="primary")
-                yield Button("Proceed with rescue", id="proceed", variant="error")
-
-    def on_mount(self) -> None:
-        self.query_one("#cancel", Button).focus()
-
-    @on(Button.Pressed, "#proceed")
-    def proceed(self) -> None:
-        self.dismiss(True)
-
-    @on(Button.Pressed, "#cancel")
-    def cancel(self) -> None:
-        self.dismiss(False)
-
-
 class MainScreen(_ApiScreen, ConnectionAware):
-    """Actions and the status."""
+    """The status."""
 
-    # Not on Rescue, which would otherwise be a key press away.
     AUTO_FOCUS = "#status"
-
-    DEFAULT_CSS = """
-    #actions {
-      height: auto;
-      border: round $accent;
-      padding: 0 1;
-    }
-
-    #actions Button {
-      margin-right: 1;
-    }
-    """
-
-    @on(Button.Pressed, "#rescue-action")
-    def ask_rescue(self) -> None:
-        self.app.push_screen(RescueScreen(), self.__request_rescue)
-
-    def __request_rescue(self, is_confirmed: bool | None) -> None:
-        if is_confirmed:
-            self.app.exit(RESCUE_REQUESTED)
 
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
-        with Horizontal(id="actions"):
-            yield Button("Rescue", id="rescue-action", variant="error")
         with VerticalScroll(id="status"):
             yield ktp_controller.tui.status.StatusCards()
         yield _ClockFooter()

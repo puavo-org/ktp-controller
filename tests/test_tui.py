@@ -244,29 +244,6 @@ async def test_keys_switch_screens_and_quit(api):
 
 
 @pytest.mark.anyio
-async def test_shift_r_opens_the_rescue_dialog_on_the_main_screen_only(api):
-    app = ktp_controller.tui.main.KtpTuiApp()
-    async with app.run_test() as pilot:
-        await pilot.press("e", "R")
-        assert isinstance(app.screen, screens.EventScreen)
-
-        await pilot.press("j", "R")
-        assert isinstance(app.screen, screens.JobsScreen)
-
-        await pilot.press("m", "r")
-        assert isinstance(app.screen, screens.MainScreen)
-
-        await pilot.press("R")
-        assert isinstance(app.screen, screens.RescueScreen)
-
-        # Pressing it again does not stack another dialog.
-        await pilot.press("R", "escape")
-        assert isinstance(app.screen, screens.MainScreen)
-
-    assert app.return_value is None
-
-
-@pytest.mark.anyio
 async def test_footer_lists_global_shortcuts_first(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
@@ -274,8 +251,6 @@ async def test_footer_lists_global_shortcuts_first(api):
         def footer_keys():
             return [key.key for key in app.screen.query(FooterKey)]
 
-        await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j", "R"])
-        await pilot.press("e")
         await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j"])
 
 
@@ -325,10 +300,12 @@ async def test_footer_clock_is_updated(api, mocker):
 async def test_screens_cannot_be_switched_while_a_modal_is_open(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
-        await pilot.click("#rescue-action")
+        await pilot.press("j")
+        await _wait_until_connected(pilot)
+        await pilot.click("#create-job-action")
         await pilot.press("e")
 
-        assert isinstance(app.screen, screens.RescueScreen)
+        assert isinstance(app.screen, screens.CreateJobScreen)
 
 
 @pytest.mark.anyio
@@ -566,25 +543,6 @@ async def test_create_job_form(api):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(
-    ("keys", "expected_result"),
-    [
-        (["enter"], None),
-        (["escape"], None),
-        (["tab", "enter"], screens.RESCUE_REQUESTED),
-    ],
-)
-async def test_rescue_is_not_requested_by_default(api, keys, expected_result):
-    app = ktp_controller.tui.main.KtpTuiApp()
-    async with app.run_test() as pilot:
-        await pilot.click("#rescue-action")
-        await pilot.press(*keys)
-        await pilot.pause()
-
-    assert app.return_value == expected_result
-
-
-@pytest.mark.anyio
 async def test_event_log_follows_only_when_scrolled_to_the_bottom(api):
     api.add_events(100)
 
@@ -618,19 +576,12 @@ async def test_event_log_follows_only_when_scrolled_to_the_bottom(api):
         assert log.scroll_y == log.max_scroll_y
 
 
-@pytest.mark.parametrize(
-    ("result", "expected_calls"),
-    [(None, 0), (screens.RESCUE_REQUESTED, 1)],
-)
-def test_run_runs_rescue_only_when_requested(mocker, result, expected_calls):
-    mocker.patch.object(ktp_controller.tui.main.KtpTuiApp, "run", return_value=result)
-    rescue = mocker.patch("ktp_controller.cli.rescue.run")
+def test_run_restores_the_log_handlers(mocker):
+    mocker.patch.object(ktp_controller.tui.main.KtpTuiApp, "run")
     handlers = logging.getLogger().handlers
 
     assert ktp_controller.tui.main.run() == 0
 
-    assert rescue.await_count == expected_calls
-    assert rescue.await_args_list == [mocker.call(confirmed=True)] * expected_calls
     assert logging.getLogger().handlers is handlers
 
 
@@ -930,19 +881,6 @@ async def test_jobs_cannot_be_created_while_disconnected(api):
 
 
 @pytest.mark.anyio
-async def test_rescue_can_be_requested_while_disconnected(api):
-    api.websocket.is_down = True
-
-    app = ktp_controller.tui.main.KtpTuiApp()
-    async with app.run_test() as pilot:
-        await _wait_until(pilot, lambda: app.api_state.is_connected is False)
-        await pilot.press("R", "tab", "enter")
-        await pilot.pause()
-
-    assert app.return_value == screens.RESCUE_REQUESTED
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize(("width", "columns"), [(80, 1), (120, 2), (160, 3)])
 async def test_status_cards_are_side_by_side_if_there_is_room(api, width, columns):
     app = ktp_controller.tui.main.KtpTuiApp()
@@ -951,15 +889,6 @@ async def test_status_cards_are_side_by_side_if_there_is_room(api, width, column
         cards = app.screen.query(".titled-frame")
 
         assert len({card.region.x for card in cards if card.region}) == columns
-
-
-@pytest.mark.anyio
-async def test_rescue_is_not_focused_initially(api):
-    app = ktp_controller.tui.main.KtpTuiApp()
-    async with app.run_test() as pilot:
-        await pilot.press("enter")
-
-        assert isinstance(app.screen, screens.MainScreen)
 
 
 @pytest.mark.anyio
