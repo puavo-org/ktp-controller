@@ -261,8 +261,9 @@ def _upcoming_exam_package_content(
 
 class _Card(Vertical):
     DEFAULT_CSS = """
+    /* As tall as the tallest card of the row. */
     _Card {
-      height: auto;
+      height: 100%;
     }
 
     _Card .card-body {
