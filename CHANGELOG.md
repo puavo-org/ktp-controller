@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- KTP Controller is not idle while a background job is running or an
+  interrupted Abitti2 installation is being recovered, so
+  `shutdown-wait --when-reliably-idle` refuses to shut it down then.
+
 - A command sent while the agent is not connected now fails at once
   with "Agent is not connected", instead of being silently lost and
   leaving the CLI waiting.
