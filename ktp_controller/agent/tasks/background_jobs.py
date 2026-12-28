@@ -46,7 +46,7 @@ HANDLERS: dict[
 
 
 class BackgroundJobExecutionTask:
-    """Polls the API for due background jobs and runs them one at a time.
+    """Polls the API for due background jobs and runs one per poll.
 
     Built on periodic() rather than the CoalescingQueue producer/
     consumer pattern used elsewhere in this package: this is a plain
@@ -83,12 +83,16 @@ class BackgroundJobExecutionTask:
             is_idle=is_idle
         )
 
-        # Oldest first (the API already orders them that way); one at
-        # a time, in sequence.
+        # Oldest first (the API already orders them that way). Running
+        # a job can take long, so the rest wait for the next poll to
+        # have their idle condition checked again. A job which cannot
+        # be run does not block the ones after it.
         for due_job in due_jobs:
-            await self.__run_job(due_job)
+            if await self.__run_job(due_job):
+                break
 
-    async def __run_job(self, due_job: dict[str, typing.Any]) -> None:
+    async def __run_job(self, due_job: dict[str, typing.Any]) -> bool:
+        """Run the job. Tell whether it was taken up."""
         job_uuid = due_job["uuid"]
 
         try:
@@ -105,11 +109,11 @@ class BackgroundJobExecutionTask:
                 job_uuid,
                 due_job["job"]["type"],
             )
-            return
+            return False
 
         self.__set_is_running_job(True)
         try:
-            await self.__run_handler(job_uuid, job_type, handler)
+            return await self.__run_handler(job_uuid, job_type, handler)
         finally:
             self.__set_is_running_job(False)
 
@@ -118,7 +122,7 @@ class BackgroundJobExecutionTask:
         job_uuid: str,
         job_type: ktp_controller.background_jobs.BackgroundJobType | None,
         handler: BackgroundJobHandler,
-    ) -> None:
+    ) -> bool:
         try:
             running_job = await ktp_controller.api.client.mark_background_job_running(
                 job_uuid
@@ -128,7 +132,7 @@ class BackgroundJobExecutionTask:
                 "Failed to mark background job %s running; will retry next tick.",
                 job_uuid,
             )
-            return
+            return False
 
         job = ktp_controller.background_jobs.JobAdapter.validate_python(
             running_job["job"]
@@ -152,6 +156,8 @@ class BackgroundJobExecutionTask:
             await ktp_controller.api.client.mark_background_job_finished(
                 job_uuid, ktp_controller.background_jobs.BackgroundJobState.SUCCEEDED
             )
+
+        return True
 
     async def run_ticker(self) -> None:
         await base.periodic(
