@@ -48,8 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with "Agent is not connected", instead of being silently lost and
   leaving the CLI waiting.
 
-- CLI: the testing command `crash_agent` is not available in production
-  mode.
+- CLI: the testing command `crash_agent` is no longer listed or
+  accepted in production mode. This only tidies up the CLI: the command
+  has never worked in production, as the agent refuses it outside
+  testbed mode.
 
 ### Removed
 
