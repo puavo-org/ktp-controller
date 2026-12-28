@@ -739,3 +739,20 @@ async def test_host_start_time_does_not_depend_on_the_age_of_the_report(api):
         )
 
         assert _local(started_at.isoformat()) in _card_lines(app, "host-info")[2]
+
+
+@pytest.mark.anyio
+async def test_status_cards_of_a_row_are_equally_tall(api):
+    api.report = _status_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 40)) as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, "host-info") != ["Not available yet."]
+        )
+        await pilot.pause(0.2)
+
+        heights: dict[int, set[int]] = {}
+        for card in app.screen.query_one("StatusCards").children:
+            heights.setdefault(card.region.y, set()).add(card.region.height)
+        assert [len(row_heights) for row_heights in heights.values()] == [1, 1]
