@@ -218,7 +218,9 @@ case "$COMMAND" in
         fi
 
         ${RUN_CMD} supervisorctl -c "$RUNCONF" shutdown
-        flock -E 3 ${WAIT_TIMEOUT:+--timeout "$WAIT_TIMEOUT"} -x "$LOCK_FILE" true || {
+        # LC_ALL=C: otherwise flock reads the timeout according to the
+        # locale, which may expect e.g. 0,5 instead of 0.5.
+        LC_ALL=C flock -E 3 ${WAIT_TIMEOUT:+--timeout "$WAIT_TIMEOUT"} -x "$LOCK_FILE" true || {
             status=$?
             hold_job_lock_until_exit
             exit "$status"
