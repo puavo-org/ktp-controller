@@ -11,6 +11,7 @@ from textual.containers import VerticalScroll
 from textual.widgets import (
     Button,
     Collapsible,
+    Footer,
     Log,
     MaskedInput,
     Select,
@@ -276,6 +277,48 @@ async def test_footer_lists_global_shortcuts_first(api):
         await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j", "R"])
         await pilot.press("e")
         await _wait_until(pilot, lambda: footer_keys() == ["q", "m", "e", "j"])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["m", "e", "j"])
+async def test_footer_shows_the_local_time_at_its_right_end(api, key):
+    def seconds_of_day(value):
+        return value.hour * 3600 + value.minute * 60 + value.second
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press(key)
+        await _wait_until(pilot, lambda: app.screen.query(screens._Clock))
+        await pilot.pause()
+
+        clock = app.screen.query_one(screens._Clock)
+        footer = app.screen.query_one(Footer)
+        assert clock.region.right == footer.region.right
+        assert clock.region.y == footer.region.y
+        shown = datetime.datetime.strptime(_text(clock), "%H:%M:%S")
+        age = seconds_of_day(datetime.datetime.now()) - seconds_of_day(shown)
+        # Modulo, in case midnight has just passed.
+        assert age % (24 * 3600) < 10
+
+
+@pytest.mark.anyio
+async def test_footer_clock_is_updated(api, mocker):
+    mocker.patch.object(screens, "_CLOCK_INTERVAL_SEC", 0.5)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        # The footer replaces its clock when the bindings change, so
+        # each clock is compared only with itself.
+        first_texts: dict = {}
+
+        def is_updated():
+            return any(
+                _text(clock) != first_texts.setdefault(clock, _text(clock))
+                for clock in app.screen.query(screens._Clock)
+                if _text(clock)
+            )
+
+        await _wait_until(pilot, is_updated)
 
 
 @pytest.mark.anyio
