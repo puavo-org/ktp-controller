@@ -1,5 +1,6 @@
 import pytest
 
+import ktp_controller.agent.job_lock
 import ktp_controller.agent.tasks.background_jobs as background_jobs
 import ktp_controller.background_jobs
 
@@ -235,3 +236,36 @@ async def test_run_due_jobs_is_not_blocked_by_an_unknown_job(mocker):
     await _make_task()._BackgroundJobExecutionTask__run_due_jobs()
 
     mark_running_mock.assert_awaited_once_with("uuid-1")
+
+
+@pytest.mark.anyio
+async def test_run_due_jobs_leaves_job_pending_when_lock_is_taken(mocker):
+    mark_running_mock = _mock_jobs(mocker, "noop")
+    task = _make_task()
+
+    with ktp_controller.agent.job_lock.try_acquire():
+        await task._BackgroundJobExecutionTask__run_due_jobs()
+
+    mark_running_mock.assert_not_called()
+    assert task.is_running_job() is False
+
+
+@pytest.mark.anyio
+async def test_run_due_jobs_holds_lock_while_running_a_job(mocker):
+    _mock_jobs(mocker, "noop")
+    mocker.patch("ktp_controller.api.client.mark_background_job_finished")
+    locked_in_handler = []
+
+    async def handler(args):
+        with ktp_controller.agent.job_lock.try_acquire() as is_locked:
+            locked_in_handler.append(not is_locked)
+
+    mocker.patch.object(
+        background_jobs,
+        "HANDLERS",
+        {ktp_controller.background_jobs.BackgroundJobType.NOOP: handler},
+    )
+
+    await _make_task()._BackgroundJobExecutionTask__run_due_jobs()
+
+    assert locked_in_handler == [True]

@@ -5,6 +5,7 @@ import pytest
 
 import ktp_controller.abitti2.ktp as ktp
 import ktp_controller.agent.abitti2_install as abitti2_install
+import ktp_controller.agent.job_lock
 
 
 class FakeKtp:
@@ -172,6 +173,44 @@ async def test_recover_without_state_file_does_nothing(fake_ktp):
     await abitti2_install.recover()
 
     assert fake_ktp.calls == []
+
+
+@pytest.mark.anyio
+async def test_recover_without_state_file_does_not_take_job_lock(fake_ktp, mocker):
+    try_acquire = mocker.patch("ktp_controller.agent.job_lock.try_acquire")
+
+    await abitti2_install.recover()
+
+    try_acquire.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_recover_does_nothing_when_job_lock_is_taken(fake_ktp, state_path):
+    write_state(state_path)
+    fake_ktp.state = "stopped"
+
+    with ktp_controller.agent.job_lock.try_acquire():
+        await abitti2_install.recover()
+
+    assert fake_ktp.calls == []
+    assert state_path.exists()
+
+
+@pytest.mark.anyio
+async def test_recover_holds_job_lock(fake_ktp, state_path, mocker):
+    write_state(state_path)
+    fake_ktp.state = "stopped"
+    locked_during_start = []
+
+    async def start():
+        with ktp_controller.agent.job_lock.try_acquire() as is_locked:
+            locked_during_start.append(not is_locked)
+
+    mocker.patch.object(ktp, "start", start)
+
+    await abitti2_install.recover()
+
+    assert locked_during_start == [True]
 
 
 @pytest.mark.parametrize("installed", ["v1.0.0", "v1.9.0"])
