@@ -16,6 +16,7 @@ import typing
 
 # Internal imports
 import ktp_controller.abitti2.ktp as ktp
+import ktp_controller.agent.abitti2_recovery_events
 import ktp_controller.agent.job_lock
 import ktp_controller.pydantic
 import ktp_controller.utils
@@ -48,6 +49,8 @@ _LOCK = asyncio.Lock()
 _STARTED = asyncio.Event()
 _FINISHED = asyncio.Event()
 _FINISHED.set()
+
+_EVENTS = ktp_controller.agent.abitti2_recovery_events.RecoveryEvents()
 
 
 class Abitti2InstallError(Exception):
@@ -169,11 +172,7 @@ async def _roll_back(state: _State) -> None:
     await _restore_running_state(was_running=state.was_running)
 
 
-async def _recover() -> None:
-    state = _read_state()
-    if state is None:
-        return
-
+async def _repair(state: _State) -> None:
     with _in_progress():
         _LOGGER.warning("Recovering from an unfinished Abitti2 installation: %s", state)
 
@@ -198,6 +197,25 @@ async def _recover() -> None:
         _LOGGER.info("Recovered from the unfinished Abitti2 installation.")
 
 
+async def _recover() -> None:
+    """Recover, if there is something to recover from, and record events."""
+    versions: dict[str, typing.Any] = {}
+    try:
+        state = _read_state()
+        if state is None:
+            _EVENTS.end()
+            return
+        versions = state.model_dump(include={"old_version", "target_version"})
+        _EVENTS.started(versions)
+        await _repair(state)
+    except Exception as error:
+        # Also when the state file cannot be read.
+        _EVENTS.started(versions)
+        _EVENTS.failed(versions, str(error) or type(error).__name__)
+        raise
+    _EVENTS.succeeded(versions)
+
+
 async def recover() -> None:
     """Finish what an interrupted or failed install() left undone.
 
@@ -205,9 +223,13 @@ async def recover() -> None:
     Controller is being shut down.
     """
     async with _LOCK:
+        # Those which could not be sent earlier.
+        _EVENTS.flush()
+
         # Do not take the job lock for nothing, holding it makes the
         # launcher refuse to shut down.
         if not is_pending():
+            _EVENTS.end()
             return
 
         with ktp_controller.agent.job_lock.try_acquire() as is_locked:
