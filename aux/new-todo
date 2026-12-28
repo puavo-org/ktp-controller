@@ -14,18 +14,24 @@ cd "$(git rev-parse --show-toplevel)"
 
 shopt -s nullglob
 
-last_id=0
-for path in TODO/[0-9][0-9][0-9][0-9].md DONE/[0-9][0-9][0-9][0-9].md; do
-    name=$(basename "$path" .md)
-    # 10#: the leading zeros do not mean octal.
-    if [ $((10#$name)) -gt "$last_id" ]; then
-        last_id=$((10#$name))
-    fi
-done
+# The highest id found in TODO/ and DONE/ plus one.
+next_id()
+{
+    local last_id=0 name path
 
-id=$((last_id + 1))
+    for path in TODO/[0-9][0-9][0-9][0-9].md DONE/[0-9][0-9][0-9][0-9].md; do
+        name=$(basename "$path" .md)
+        # 10#: the leading zeros do not mean octal.
+        if [ $((10#$name)) -gt "$last_id" ]; then
+            last_id=$((10#$name))
+        fi
+    done
+
+    echo $((last_id + 1))
+}
+
+id=$(next_id)
 title="# TODO${id}"
-todo_file=$(printf 'TODO/%04d.md' "$id")
 
 draft=$(mktemp --tmpdir "TODO${id}-XXXXXX.md")
 printf '%s\n\n' "$title" >"$draft"
@@ -43,13 +49,30 @@ if ! grep -v -x -F "$title" "$draft" | grep -q '[^[:space:]]'; then
     exit 1
 fi
 
-# The same id may have been taken while the editor was open.
-if [ -e "$todo_file" ] || [ -e "DONE/${todo_file#TODO/}" ]; then
-    echo "ERROR: TODO${id} already exists, the draft is left in ${draft}" >&2
-    exit 1
-fi
+# The id may have been taken while the editor was open, so take the
+# next free one until the file can be created.
+while true; do
+    new_id=$(next_id)
+    if [ "$new_id" -ne "$id" ]; then
+        echo "TODO${id} is already taken, using TODO${new_id}." >&2
+        # Only the first title, the text may mention the old id.
+        sed -i -E "0,/^# TODO${id}([^0-9]|$)/s//# TODO${new_id}\\1/" "$draft"
+        id=$new_id
+    fi
+    todo_file=$(printf 'TODO/%04d.md' "$id")
 
-cat "$draft" >"$todo_file"
+    # noclobber: never overwrite an item created just now.
+    if (set -o noclobber && cat "$draft" >"$todo_file"); then
+        break
+    fi
+
+    # Any other failure than an existing file would repeat forever.
+    if [ ! -e "$todo_file" ]; then
+        echo "ERROR: cannot write ${todo_file}, the draft is left in ${draft}" >&2
+        exit 1
+    fi
+done
+
 rm -f "$draft"
 
 git add "$todo_file"
