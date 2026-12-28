@@ -1369,6 +1369,16 @@ class Agent:
 
         cached_files = ktp_controller.agent.files.get_cached_files()
 
+        # Not logged here, a failing recovery logs its own errors.
+        if (
+            ktp_controller.agent.abitti2_install.is_pending()
+            and not ktp_controller.agent.abitti2_install.is_in_progress()
+        ):
+            errors.append(
+                "an unfinished Abitti2 installation is waiting to be recovered, "
+                "Abitti2 may be broken"
+            )
+
         try:
             is_idle = await self.is_idle()
         except Exception:
