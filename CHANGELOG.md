@@ -41,9 +41,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interrupted Abitti2 installation is being recovered, so
   `shutdown-wait --when-reliably-idle` refuses to shut it down then.
 
+- While the launcher is shutting KTP Controller down, no background
+  job or Abitti2 installation recovery is started.
+  `shutdown-wait --when-reliably-idle` refuses to shut down, with exit
+  code 2, if one is already running.
+
 - A command sent while the agent is not connected now fails at once
   with "Agent is not connected", instead of being silently lost and
   leaving the CLI waiting.
+
+### Fixed
+
+- Launcher: `shutdown-wait --wait-timeout` accepts decimals, such as
+  `0.5`, also in locales which use a decimal comma.
 
 ## [0.11.0] - 2026-12-17
 
