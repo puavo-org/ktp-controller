@@ -1,0 +1,356 @@
+"""The status cards, which show what the landing page of the Web UI
+shows.
+"""
+
+# Standard library imports
+import datetime
+import typing
+
+# Third-party imports
+from textual import events
+from textual.app import ComposeResult
+from textual.containers import Container, Vertical
+from textual.content import Content
+from textual.widgets import Static
+
+# Internal imports
+import ktp_controller.wui.landing.info
+import ktp_controller.wui.landing.schemas
+import ktp_controller.wui.schemas
+
+__all__ = [
+    "StatusCards",
+    "format_time",
+]
+
+
+# The narrowest width at which two cards fit side by side without
+# wrapping their values.
+_TWO_COLUMNS_MIN_WIDTH = 128
+
+# The same limit as in the Web UI.
+_CONTROLLER_JUST_STARTED_THRESHOLD = datetime.timedelta(minutes=1)
+
+_Severity = ktp_controller.wui.schemas.Severity
+
+# Theme colors, so that they are readable with any theme.
+_SEVERITY_STYLES = {
+    _Severity.WARNING: "$text-warning",
+    _Severity.ERROR: "$text-error",
+}
+
+_DISK_SPACE_STAGE_LABELS = {
+    ktp_controller.wui.landing.schemas.DiskSpaceStage.PLENTY: "Plenty",
+    ktp_controller.wui.landing.schemas.DiskSpaceStage.MODERATE: "Moderate",
+    ktp_controller.wui.landing.schemas.DiskSpaceStage.LOW: "Low",
+    ktp_controller.wui.landing.schemas.DiskSpaceStage.CRITICAL: "Critical",
+}
+
+
+class _Row(typing.NamedTuple):
+    label: str
+    value: str
+    severity: ktp_controller.wui.schemas.Severity | None = None
+
+
+class _Content(typing.NamedTuple):
+    # None means that there is nothing to show.
+    rows: list[_Row] | None
+    severity: ktp_controller.wui.schemas.Severity | None = None
+
+
+_NOT_AVAILABLE = _Content(None)
+
+
+def format_time(value: datetime.datetime) -> str:
+    """The time in the local time of the host."""
+    return value.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _count(number: int, unit: str) -> str:
+    return f"{number} {unit}" if number == 1 else f"{number} {unit}s"
+
+
+def _duration(seconds: int) -> str:
+    """In whole minutes, hours or days, like in the Web UI."""
+    if seconds < 3600:
+        return _count(seconds // 60, "minute")
+    if seconds < 86400:
+        return _count(seconds // 3600, "hour")
+    return _count(seconds // 86400, "day")
+
+
+def _seconds_until(value: datetime.datetime, now: datetime.datetime) -> int:
+    return round((value - now).total_seconds())
+
+
+def _format_past_time(value: datetime.datetime, now: datetime.datetime) -> str:
+    seconds = max(0, -_seconds_until(value, now))
+    return f"{format_time(value)} ({_duration(seconds)} ago)"
+
+
+def _format_scheduled_time(
+    value: datetime.datetime, now: datetime.datetime, *, past: str
+) -> str:
+    seconds = _seconds_until(value, now)
+    if seconds < 0:
+        relative = f"{_duration(-seconds)} {past}"
+    else:
+        relative = f"in {_duration(seconds)}"
+    return f"{format_time(value)} ({relative})"
+
+
+def _yes_no(value: bool) -> str:
+    return "Yes" if value else "No"
+
+
+def _controller_content(
+    info: ktp_controller.wui.landing.schemas.ControllerInfo | None,
+    now: datetime.datetime,
+) -> _Content:
+    if info is None:
+        return _NOT_AVAILABLE
+
+    started_severity = None
+    uptime = datetime.timedelta(seconds=-_seconds_until(info.started_at, now))
+    if uptime < _CONTROLLER_JUST_STARTED_THRESHOLD:
+        started_severity = _Severity.WARNING
+        # Shown in seconds, unlike the other times.
+        seconds = max(0, int(uptime.total_seconds()))
+        started_at = f"{format_time(info.started_at)} ({_count(seconds, 'second')} ago)"
+    else:
+        started_at = _format_past_time(info.started_at, now)
+
+    return _Content(
+        [
+            _Row("Version", info.version),
+            _Row("Started at", started_at, started_severity),
+            _Row("Auto control", "On" if info.is_auto_control_enabled else "Off"),
+            _Row("Idle", _yes_no(info.is_idle)),
+        ],
+        started_severity,
+    )
+
+
+def _abitti2_content(
+    info: ktp_controller.wui.landing.schemas.Abitti2Info | None,
+    now: datetime.datetime,
+) -> _Content:
+    if info is None or not info.version or not info.server_name:
+        return _NOT_AVAILABLE
+
+    expires = "???"
+    if info.cert_expires_at is not None:
+        expires = format_time(info.cert_expires_at)
+        if info.cert_expiring_soon:
+            seconds = _seconds_until(info.cert_expires_at, now)
+            if seconds <= 0:
+                expires += " (expired)"
+            elif seconds >= 86400:
+                expires += f" ({_count(seconds // 86400, 'day')} left)"
+            else:
+                expires += f" ({_count(seconds // 3600, 'hour')} left)"
+
+    return _Content(
+        [
+            _Row("Version", info.version),
+            _Row("Name", info.server_name),
+            _Row("Certificate expires", expires, info.severity),
+        ],
+        info.severity,
+    )
+
+
+def _host_content(
+    info: ktp_controller.wui.landing.schemas.HostInfo | None,
+    now: datetime.datetime,
+) -> _Content:
+    if info is None:
+        return _NOT_AVAILABLE
+
+    version = info.puavo_os_image_release or "???"
+    if info.puavo_os_image_name:
+        version += f"\n{info.puavo_os_image_name}"
+
+    started_at = "???"
+    if info.started_at is not None:
+        started_at = _format_past_time(info.started_at, now)
+
+    free_disk_space = "???"
+    if info.free_disk_space_stage is not None:
+        free_disk_space = _DISK_SPACE_STAGE_LABELS[info.free_disk_space_stage]
+
+    return _Content(
+        [
+            _Row("Version", version),
+            _Row("Name", info.hostname or "???"),
+            _Row("Started at", started_at, info.uptime_severity),
+            _Row("Free disk space", free_disk_space, info.disk_space_severity),
+        ],
+        info.severity,
+    )
+
+
+def _current_exam_package_content(
+    info: ktp_controller.wui.landing.schemas.ExamPackageInfo | None,
+    now: datetime.datetime,
+) -> _Content:
+    if info is None:
+        return _NOT_AVAILABLE
+
+    state = "???" if info.state is None else info.state.value.capitalize()
+    if info.end_severity:
+        state += " (overtime)"
+
+    # Once started, being late is not worth telling anymore.
+    start_time = format_time(info.scheduled_start_time)
+    if info.started_at is None:
+        start_time = _format_scheduled_time(info.scheduled_start_time, now, past="late")
+
+    started_at = "-"
+    if info.started_at is not None:
+        started_at = _format_past_time(info.started_at, now)
+
+    return _Content(
+        [
+            _Row("State", state, info.end_severity),
+            _Row("Scheduled start time", start_time, info.start_severity),
+            _Row("Started at", started_at),
+            _Row(
+                "Scheduled end time",
+                _format_scheduled_time(info.scheduled_end_time, now, past="ago"),
+                info.end_severity,
+            ),
+        ],
+        info.severity,
+    )
+
+
+def _upcoming_exam_package_content(
+    info: ktp_controller.wui.landing.schemas.UpcomingExamPackageInfo | None,
+    now: datetime.datetime,
+) -> _Content:
+    if info is None:
+        return _NOT_AVAILABLE
+
+    return _Content(
+        [
+            _Row(
+                "Scheduled start time",
+                _format_scheduled_time(info.start_time, now, past="late"),
+                info.start_severity,
+            ),
+            _Row(
+                "Scheduled end time",
+                _format_scheduled_time(info.end_time, now, past="ago"),
+                info.end_severity,
+            ),
+            _Row("Locked", _yes_no(info.locked)),
+        ],
+        info.severity,
+    )
+
+
+class _Card(Vertical):
+    DEFAULT_CSS = """
+    _Card {
+      height: auto;
+    }
+
+    _Card .card-body {
+      padding: 0 1;
+    }
+    """
+
+    def __init__(self, title: str, *, id: str) -> None:
+        super().__init__(id=id, classes="titled-frame")
+        self.__title = title
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.__title, classes="frame-title", markup=False)
+        yield Static("Not available yet.", classes="card-body", markup=False)
+
+    def show(self, content: _Content) -> None:
+        # Assembled instead of using markup, which the values could
+        # contain.
+        title: Content = Content(self.__title)
+        if content.severity is not None:
+            title = Content.assemble(
+                (f"{self.__title} ⚠", _SEVERITY_STYLES[content.severity])
+            )
+        self.query_one(".frame-title", Static).update(title)
+
+        body = self.query_one(".card-body", Static)
+        if content.rows is None:
+            body.update("Not available yet.")
+            return
+
+        # Padded to the width of the longest label, to align the values.
+        width = max(len(row.label) for row in content.rows) + 2
+        lines = []
+        for row in content.rows:
+            # A value of several lines stays in its own column.
+            value = row.value.replace("\n", "\n" + " " * width)
+            styled_value: str | tuple[str, str] = value
+            if row.severity is not None:
+                styled_value = (f"{value} ⚠", _SEVERITY_STYLES[row.severity])
+            lines.append(Content.assemble(f"{row.label}:".ljust(width), styled_value))
+        body.update(Content("\n").join(lines))
+
+
+class StatusCards(Container):
+    """The cards, side by side if there is room for it."""
+
+    DEFAULT_CSS = """
+    StatusCards {
+      layout: grid;
+      grid-size: 1;
+      grid-rows: auto;
+      grid-gutter: 0 1;
+      height: auto;
+    }
+
+    StatusCards.-two-columns {
+      grid-size: 2;
+    }
+    """
+
+    def compose(self) -> ComposeResult:
+        yield _Card("CONTROLLER INFO", id="controller-info")
+        yield _Card("ABITTI2", id="abitti2-info")
+        yield _Card("HOST SYSTEM", id="host-info")
+        yield _Card("CURRENT EXAM PACKAGE", id="current-exam-package")
+        yield _Card("UPCOMING EXAM PACKAGE", id="upcoming-exam-package")
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.set_class(event.size.width >= _TWO_COLUMNS_MIN_WIDTH, "-two-columns")
+
+    def show(
+        self,
+        report: dict[str, typing.Any] | None,
+        upcoming_exam_packages: list[dict[str, typing.Any]],
+    ) -> None:
+        now = datetime.datetime.now(datetime.UTC)
+        info = ktp_controller.wui.landing.info
+        for card_id, content in (
+            (
+                "controller-info",
+                _controller_content(info.get_controller_info(report), now),
+            ),
+            (
+                "abitti2-info",
+                _abitti2_content(info.get_abitti2_info(report, now), now),
+            ),
+            ("host-info", _host_content(info.get_host_info(report), now)),
+            (
+                "current-exam-package",
+                _current_exam_package_content(info.get_exam_package_info(report), now),
+            ),
+            (
+                "upcoming-exam-package",
+                _upcoming_exam_package_content(
+                    info.get_upcoming_exam_package_info(upcoming_exam_packages), now
+                ),
+            ),
+        ):
+            self.query_one(f"#{card_id}", _Card).show(content)
