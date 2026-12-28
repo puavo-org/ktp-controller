@@ -25,6 +25,8 @@ def _is_idle(**overrides):
         "has_locked_exam_packages": False,
         "has_unarchived_answers": False,
         "next_exam_package_scheduled_lock_time": _T0 + datetime.timedelta(hours=9),
+        "is_running_background_job": False,
+        "is_installing_abitti2": False,
     }
     kwargs.update(overrides)
     return agent_main._compute_is_idle(**kwargs)
@@ -46,6 +48,14 @@ def test_not_idle_when_started_less_than_30min_ago():
 
 def test_idle_when_started_at_least_30min_ago():
     assert _is_idle(started_at=_T0 - datetime.timedelta(minutes=30)) is True
+
+
+def test_not_idle_while_running_a_background_job():
+    assert _is_idle(is_running_background_job=True) is False
+
+
+def test_not_idle_while_installing_abitti2():
+    assert _is_idle(is_installing_abitti2=True) is False
 
 
 def test_not_idle_without_last_status_report():
