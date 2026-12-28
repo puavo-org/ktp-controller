@@ -135,7 +135,9 @@ class _FakeApi:
 def api(mocker):
     fake_api = _FakeApi()
     mocker.patch.object(ktp_controller.api.client, "_post", fake_api.post)
-    mocker.patch.object(screens, "_POLL_INTERVAL_SEC", 0.02)
+    # Much shorter would keep the app from ever being idle, which the
+    # pilot waits for, making the tests several times slower.
+    mocker.patch.object(screens, "_POLL_INTERVAL_SEC", 0.1)
     return fake_api
 
 
