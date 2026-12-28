@@ -109,7 +109,7 @@ def _compute_is_idle(
     has_unarchived_answers: bool,
     next_exam_package_scheduled_lock_time: datetime.datetime | None,
     is_running_background_job: bool,
-    is_installing_abitti2: bool,
+    has_unfinished_abitti2_install: bool,
 ) -> bool:
     if started_at is None:
         return False
@@ -127,7 +127,7 @@ def _compute_is_idle(
         return False
     if is_running_background_job:
         return False
-    if is_installing_abitti2:
+    if has_unfinished_abitti2_install:
         return False
     if next_exam_package_scheduled_lock_time is None:
         return True
@@ -1748,7 +1748,7 @@ class Agent:
             has_unarchived_answers=len(cached_files["answers"]) > 0,
             next_exam_package_scheduled_lock_time=next_exam_package_scheduled_lock_time,
             is_running_background_job=self.__background_jobs_task.is_running_job(),
-            is_installing_abitti2=ktp_controller.agent.abitti2_install.is_in_progress(),
+            has_unfinished_abitti2_install=ktp_controller.agent.abitti2_install.is_pending(),
         )
 
 
