@@ -25,6 +25,7 @@ from textual.widgets import (
     Select,
     Static,
 )
+from textual.worker import Worker
 
 # Internal imports
 import ktp_controller.api.client
@@ -117,9 +118,9 @@ class _ApiScreen(Screen[None]):
         api_error_widget.display = bool(error)
 
 
-class _PollingScreen(_ApiScreen):
+class _PollingScreen(_ApiScreen, ConnectionAware):
     """A screen which keeps its content up to date by polling the API,
-    for as long as it is the visible one.
+    for as long as it is the visible one and the API is connected.
     """
 
     async def refresh_data(self) -> None:
@@ -128,18 +129,33 @@ class _PollingScreen(_ApiScreen):
     async def handle_api_availability(self, is_available: bool) -> None:
         """Told after every refresh whether the API answered."""
 
+    async def clear(self) -> None:
+        """Removes the content, which might not be true anymore."""
+        raise NotImplementedError
+
     def poll_now(self) -> None:
         """Refreshes the content without waiting for the next round."""
-        self.run_worker(self.__poll, group="poll", exclusive=True)
+        if _api_state(self).is_connected:
+            self.run_worker(self.__poll, group="poll", exclusive=True)
+
+    def connection_changed(self) -> None:
+        is_connected = _api_state(self).is_connected
+        if is_connected:
+            self.poll_now()
+        elif is_connected is False:
+            self.show_api_error(_NOT_CONNECTED_TEXT)
+            # Replaces the polling. The annotation tells mypy that,
+            # unlike polling, this returns.
+            _: Worker[None] = self.run_worker(self.clear, group="poll", exclusive=True)
 
     def on_mount(self) -> None:
-        self.poll_now()
+        self.connection_changed()
 
     def on_screen_resume(self) -> None:
         # The first resume can come before the widgets are there, then
         # on_mount() starts polling.
         if self.is_mounted:
-            self.poll_now()
+            self.connection_changed()
 
     def on_screen_suspend(self) -> None:
         self.workers.cancel_group(self, "poll")
@@ -319,7 +335,7 @@ _NewJob: typing.TypeAlias = tuple[
 ]
 
 
-class CreateJobScreen(ModalScreen[_NewJob | None]):
+class CreateJobScreen(ModalScreen[_NewJob | None], ConnectionAware):
     """A form for a new background job. Dismissed with the job and
     when to run it, or with None if cancelled.
     """
@@ -395,6 +411,11 @@ class CreateJobScreen(ModalScreen[_NewJob | None]):
 
     def on_mount(self) -> None:
         self.__show_fields_of_selected_type()
+        self.connection_changed()
+
+    def connection_changed(self) -> None:
+        for button in self.query("#create").results(Button):
+            button.disabled = not _api_state(self).is_connected
 
     @on(Select.Changed)
     def __show_fields_of_selected_type(self) -> None:
@@ -659,7 +680,12 @@ class JobsScreen(_PollingScreen):
                 yield Static(
                     "BACKGROUND JOBS OF THE LAST 24 HOURS", classes="frame-title"
                 )
-                yield Button("Create...", id="create-job-action", variant="primary")
+                yield Button(
+                    "Create...",
+                    id="create-job-action",
+                    variant="primary",
+                    disabled=not _api_state(self).is_connected,
+                )
             with VerticalScroll(id="jobs"):
                 yield Vertical(id="job-rows")
         yield Footer()
@@ -687,9 +713,16 @@ class JobsScreen(_PollingScreen):
         self.query_one("#create-job-action", Button).disabled = not is_available
         if not is_available:
             # What was shown might not be true anymore.
-            for row in self.__rows.values():
-                await row.remove()
-            self.__rows.clear()
+            await self.__remove_rows()
+
+    async def clear(self) -> None:
+        self.query_one("#create-job-action", Button).disabled = True
+        await self.__remove_rows()
+
+    async def __remove_rows(self) -> None:
+        # One at a time, so that a cancellation leaves no removed rows.
+        while self.__rows:
+            await self.__rows.popitem()[1].remove()
 
     @on(Collapsible.Expanded)
     def stop_following(self) -> None:
@@ -757,3 +790,7 @@ class EventScreen(_PollingScreen):
 
         if lines:
             self.query_one(Log).write_lines(lines)
+
+    async def clear(self) -> None:
+        self.query_one(Log).clear()
+        self.__shown_uuids.clear()
