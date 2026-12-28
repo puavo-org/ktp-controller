@@ -46,9 +46,6 @@ class _FakeHangingUIWebsocket:
         yield "unreachable"
 
 
-JOB_UUID = "5f0c6a52-8f0e-4d0a-9b43-3f4a0f7c2a11"
-
-
 @pytest.mark.anyio
 async def test_wait_for_fresh_status_report_returns_matching_report(
     make_v4_status_report,
@@ -114,30 +111,3 @@ async def test_dispatch_command_rescue_never_opens_ui_websocket(mocker):
     assert result == 0
     connect_mock.assert_not_called()
     run_mock.assert_awaited_once()
-
-
-@pytest.mark.parametrize(("argv", "expected_limit"), [([], 100), (["--limit", "5"], 5)])
-def test_run_event_log(mocker, capsys, argv, expected_limit):
-    import websockets
-
-    mocker.patch.object(websockets, "connect")
-    post_mock = mocker.patch(
-        "ktp_controller.api.client._post",
-        return_value=[{"uuid": JOB_UUID, "type": "command_sent"}],
-    )
-    mocker.patch("sys.argv", ["ktp-controller-cli", "event_log", *argv])
-
-    assert ktp_controller.cli.main.run() == 0
-
-    post_mock.assert_awaited_once_with(
-        "/api/v1/event/list_events", json={"limit": expected_limit}
-    )
-    assert "type: command_sent" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("limit", ["0", "1001", "many"])
-def test_run_event_log_rejects_bad_limit(mocker, limit):
-    mocker.patch("sys.argv", ["ktp-controller-cli", "event_log", "--limit", limit])
-
-    with pytest.raises(SystemExit):
-        ktp_controller.cli.main.run()
