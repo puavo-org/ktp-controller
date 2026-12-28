@@ -9,7 +9,7 @@ import typing
 import yaml
 
 # Internal imports
-from ktp_controller import VERSION
+from ktp_controller import VERSION, is_prod_mode
 
 
 async def _command_api_async_command(
@@ -173,6 +173,9 @@ _COMMANDS: dict[
     "rescue": _command_rescue,
 }
 
+# Commands for testing only, not offered in prod mode.
+_NON_PROD_COMMANDS = ("crash_agent",)
+
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
     "status": [
         (
@@ -282,6 +285,8 @@ def run() -> int:
     parser.add_argument("--version", action="version", version=VERSION)
     subparsers = parser.add_subparsers(title="Commands", dest="COMMAND", required=True)
     for command in _COMMANDS:
+        if command in _NON_PROD_COMMANDS and is_prod_mode():
+            continue
         subparser = subparsers.add_parser(command)
         for cmd_args, cmd_kwargs in _COMMAND_ARGUMENTS.get(command, []):
             subparser.add_argument(*cmd_args, **cmd_kwargs)

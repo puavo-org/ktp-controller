@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with "Agent is not connected", instead of being silently lost and
   leaving the CLI waiting.
 
+- CLI: the testing command `crash_agent` is not available in production
+  mode.
+
 ### Removed
 
 - CLI: `change_student_access_code`. Change the code in the Web UI
