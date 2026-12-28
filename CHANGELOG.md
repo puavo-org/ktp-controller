@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen creates, lists and cancels background jobs, and the event
   screen shows the event log. The keys are `m` for the main screen, `e`
   for events, `j` for background jobs, `q` to quit, and `R` (Shift+r)
-  on the main screen for rescue.
+  on the main screen for rescue. The status is updated as soon as it
+  changes. When the connection to KTP Controller is lost, the screens
+  are cleared until it is back; rescue can still be run.
 
 - TUI: a background job is run when KTP Controller is idle, optionally
   not before a given time. There can be only one pending or running job
