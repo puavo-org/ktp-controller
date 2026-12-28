@@ -28,6 +28,7 @@ __all__ = [
     "Abitti2InstallError",
     "install",
     "is_in_progress",
+    "is_pending",
     "recover",
     "wait_until_finished",
     "wait_until_started",
@@ -84,6 +85,15 @@ def is_in_progress() -> bool:
     Abitti2 cannot be expected to answer meanwhile.
     """
     return _STARTED.is_set()
+
+
+def is_pending() -> bool:
+    """Tell whether an installation is unfinished.
+
+    True while installing, and after that until a failed or interrupted
+    installation has been recovered. Abitti2 may be broken meanwhile.
+    """
+    return os.path.exists(_STATE_FILEPATH)
 
 
 async def wait_until_started() -> None:
@@ -197,7 +207,7 @@ async def recover() -> None:
     async with _LOCK:
         # Do not take the job lock for nothing, holding it makes the
         # launcher refuse to shut down.
-        if not os.path.exists(_STATE_FILEPATH):
+        if not is_pending():
             return
 
         with ktp_controller.agent.job_lock.try_acquire() as is_locked:
