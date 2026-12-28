@@ -782,6 +782,19 @@ async def test_status_cards_are_cleared_while_the_api_fails(api, make_v4_status_
 
 
 @pytest.mark.anyio
+async def test_invalid_status_report_is_told_about(api):
+    api.report = _status_report()
+    api.report["abitti2"]["domain"] = "not-abitti.example.invalid"
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        api_error = app.screen.query_one(".api-error", Static)
+        await _wait_until(pilot, lambda: "invalid domain" in _text(api_error))
+
+        assert _are_status_cards_empty(app)
+
+
+@pytest.mark.anyio
 async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
