@@ -108,6 +108,8 @@ def _compute_is_idle(
     has_locked_exam_packages: bool,
     has_unarchived_answers: bool,
     next_exam_package_scheduled_lock_time: datetime.datetime | None,
+    is_running_background_job: bool,
+    is_installing_abitti2: bool,
 ) -> bool:
     if started_at is None:
         return False
@@ -122,6 +124,10 @@ def _compute_is_idle(
     if has_locked_exam_packages:
         return False
     if has_unarchived_answers:
+        return False
+    if is_running_background_job:
+        return False
+    if is_installing_abitti2:
         return False
     if next_exam_package_scheduled_lock_time is None:
         return True
@@ -231,6 +237,7 @@ class Agent:
             ktp_controller.agent.tasks.background_jobs.BackgroundJobExecutionTask(
                 interval_sec=SETTINGS.background_jobs_poll_interval_sec,
                 get_is_idle=self.is_idle,
+                on_running_job_change=lambda: self.__status_report_task.mark_dirty(),
             )
         )
         self.__work_on_current_exam_package_lock = asyncio.Lock()
@@ -1740,6 +1747,8 @@ class Agent:
             has_locked_exam_packages=len(locked_exam_packages) > 0,
             has_unarchived_answers=len(cached_files["answers"]) > 0,
             next_exam_package_scheduled_lock_time=next_exam_package_scheduled_lock_time,
+            is_running_background_job=self.__background_jobs_task.is_running_job(),
+            is_installing_abitti2=ktp_controller.agent.abitti2_install.is_in_progress(),
         )
 
 
