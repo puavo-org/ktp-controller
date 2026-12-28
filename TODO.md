@@ -6,7 +6,3 @@ TODO2 and so on. When an item is done, remove it from this document.
 When adding new items, always update the following line to define the
 ID of the next TODO item.
 Next ID: TODO77
-
-## TODO76
-
-Agent must not be idle when a background job executor is running.
