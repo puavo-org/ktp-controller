@@ -158,20 +158,6 @@ async def _command_rescue(args: argparse.Namespace, ui_websock: typing.Any) -> N
     return
 
 
-async def _command_event_log(args: argparse.Namespace, ui_websock: typing.Any) -> None:
-    import ktp_controller.api.client
-
-    _print_as_yaml(await ktp_controller.api.client.list_events(limit=args.limit))
-
-
-def _event_limit(value: str) -> int:
-    # The API accepts this range, see
-    # ktp_controller.api.event.schemas.ListEventsData.
-    if not value.isdecimal() or not 1 <= int(value) <= 1000:
-        raise argparse.ArgumentTypeError(f"not a number from 1 to 1000: {value!r}")
-    return int(value)
-
-
 _COMMANDS: dict[
     str,
     typing.Callable[[argparse.Namespace, typing.Any], typing.Awaitable[str | None]],
@@ -184,22 +170,10 @@ _COMMANDS: dict[
     "prepare_current_exam_package": _command_api_async_command,
     "crash_agent": _command_api_async_command,
     "status": _command_status,
-    "change_student_access_code": _command_api_async_command,
     "rescue": _command_rescue,
-    "event_log": _command_event_log,
 }
 
 _COMMAND_ARGUMENTS: dict[str, list[tuple[tuple[str, ...], dict[str, typing.Any]]]] = {
-    "event_log": [
-        (
-            ("--limit",),
-            {
-                "help": "number of events to show, newest first, at most 1000",
-                "type": _event_limit,
-                "default": 100,
-            },
-        ),
-    ],
     "status": [
         (
             ("--show-cached-files",),
