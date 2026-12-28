@@ -60,6 +60,7 @@ def state_path(tmp_path, mocker):
     path = tmp_path / "data" / "state.json"
     mocker.patch.object(abitti2_install, "_STATE_FILEPATH", str(path))
     mocker.patch.object(abitti2_install, "_START_RETRY_DELAY_SEC", 0)
+    mocker.patch.object(abitti2_install, "_EVENTS")
     return path
 
 
@@ -294,3 +295,51 @@ async def test_install_with_nothing_to_do_is_never_in_progress(
         await abitti2_install.install(version)
 
     in_progress.assert_not_called()
+
+
+def _event_calls():
+    return [call[0] for call in abitti2_install._EVENTS.method_calls]
+
+
+_VERSIONS = {"old_version": "v1.0.0", "target_version": "v1.9.0"}
+
+
+@pytest.mark.anyio
+async def test_recover_records_success(fake_ktp, state_path):
+    write_state(state_path)
+
+    await abitti2_install.recover()
+
+    assert _event_calls() == ["flush", "started", "succeeded"]
+    abitti2_install._EVENTS.succeeded.assert_called_once_with(_VERSIONS)
+
+
+@pytest.mark.anyio
+async def test_recover_records_failure(fake_ktp, state_path):
+    write_state(state_path)
+    fake_ktp.state = "stopped"
+    fake_ktp.broken_starts.add("v1.0.0")
+
+    with pytest.raises(ktp.KtpError):
+        await abitti2_install.recover()
+
+    assert "succeeded" not in _event_calls()
+    abitti2_install._EVENTS.failed.assert_called_once_with(_VERSIONS, "start failed")
+
+
+@pytest.mark.anyio
+async def test_recover_records_unreadable_state_file(fake_ktp, state_path):
+    state_path.parent.mkdir()
+    state_path.write_text("garbage")
+
+    with pytest.raises(ValueError, match="Invalid JSON"):
+        await abitti2_install.recover()
+
+    assert _event_calls() == ["flush", "started", "failed"]
+
+
+@pytest.mark.anyio
+async def test_recover_without_state_file_ends_the_recovery(fake_ktp):
+    await abitti2_install.recover()
+
+    assert _event_calls() == ["flush", "end"]

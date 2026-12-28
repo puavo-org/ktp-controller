@@ -168,3 +168,32 @@ def test_responses_identify_by_uuid_and_never_expose_dbid(client, testdb):
         assert "dbid" not in item
     assert events[0]["uuid"] != job["uuid"]
     assert events[0]["data"]["job_uuid"] == job["uuid"]
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        "abitti2_recovery_started",
+        "abitti2_recovery_succeeded",
+        "abitti2_recovery_failed",
+    ],
+)
+def test_recovery_event_can_be_recorded(client, testdb, event_type):
+    data = {"old_version": "v1.0.0", "target_version": "v1.9.0"}
+
+    response = client.post(
+        "/api/v1/event/record_event", json={"type": event_type, "data": data}
+    )
+
+    assert_response(response, expected_status_code=200)
+    (event,) = _list_events(client)
+    assert (event["type"], event["data"]) == (event_type, data)
+
+
+def test_other_events_cannot_be_recorded(client, testdb):
+    response = client.post(
+        "/api/v1/event/record_event", json={"type": "command_sent", "data": {}}
+    )
+
+    assert_response(response, expected_status_code=422)
+    assert _list_events(client) == []
