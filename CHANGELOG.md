@@ -31,7 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version number) updates Abitti2 when KTP Controller is idle. If the
   installation fails, the previous version is installed back. Note
   that installing destroys all data of the Abitti2 server, including
-  exam answers.
+  exam answers. While Abitti2 is being installed or recovered, the
+  agent does not try to connect to it, so the log does not fill up
+  with connection errors.
 
 ### Changed
 
