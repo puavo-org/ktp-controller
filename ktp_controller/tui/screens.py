@@ -30,10 +30,12 @@ from textual.widgets import (
 import ktp_controller.api.client
 import ktp_controller.background_jobs
 import ktp_controller.cli.rescue
+import ktp_controller.tui.connection
 import ktp_controller.tui.status
 
 __all__ = [
     "RESCUE_REQUESTED",
+    "ConnectionAware",
     "CreateJobScreen",
     "EventScreen",
     "JobsScreen",
@@ -46,7 +48,7 @@ __all__ = [
 RESCUE_REQUESTED = "rescue"
 
 
-_POLL_INTERVAL_SEC = 2.0
+_REFRESH_INTERVAL_SEC = 2.0
 
 # How long a finished background job stays on the list.
 _FINISHED_JOB_VISIBILITY = datetime.timedelta(hours=24)
@@ -68,10 +70,24 @@ def _error_detail(api_error: httpx2.HTTPError) -> str:
     return str(api_error)
 
 
-class _PollingScreen(Screen[None]):
-    """A screen which keeps its content up to date by polling the API,
-    for as long as it is the visible one.
-    """
+_NOT_CONNECTED_TEXT = "Not connected to the API"
+
+
+class ConnectionAware:
+    """Told when the websocket connection to the API is made or lost."""
+
+    def connection_changed(self) -> None:
+        raise NotImplementedError
+
+
+def _api_state(screen: Screen[typing.Any]) -> ktp_controller.tui.connection.ApiState:
+    # The app cannot be imported here, it imports this module.
+    state: ktp_controller.tui.connection.ApiState = screen.app.api_state  # type: ignore[attr-defined]
+    return state
+
+
+class _ApiScreen(Screen[None]):
+    """A screen whose content comes from the API."""
 
     DEFAULT_CSS = """
     .api-error {
@@ -93,6 +109,17 @@ class _PollingScreen(Screen[None]):
       text-style: bold;
       margin-bottom: 1;
     }
+    """
+
+    def show_api_error(self, error: str) -> None:
+        api_error_widget = self.query_one(".api-error", Static)
+        api_error_widget.update(error)
+        api_error_widget.display = bool(error)
+
+
+class _PollingScreen(_ApiScreen):
+    """A screen which keeps its content up to date by polling the API,
+    for as long as it is the visible one.
     """
 
     async def refresh_data(self) -> None:
@@ -123,9 +150,7 @@ class _PollingScreen(Screen[None]):
             await self.refresh_data()
         except (httpx2.HTTPError, ValueError) as api_error:
             error = f"API unreachable: {api_error}"
-        api_error_widget = self.query_one(".api-error", Static)
-        api_error_widget.update(error)
-        api_error_widget.display = bool(error)
+        self.show_api_error(error)
         await self.handle_api_availability(not error)
 
     async def __poll(self) -> typing.NoReturn:
@@ -136,7 +161,7 @@ class _PollingScreen(Screen[None]):
                 # The widgets are removed before this worker is
                 # cancelled when the app is closing.
                 pass
-            await asyncio.sleep(_POLL_INTERVAL_SEC)
+            await asyncio.sleep(_REFRESH_INTERVAL_SEC)
 
 
 def _is_listed_job(job: dict[str, typing.Any], now: datetime.datetime) -> bool:
@@ -497,7 +522,7 @@ class RescueScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-class MainScreen(_PollingScreen):
+class MainScreen(_ApiScreen, ConnectionAware):
     """Actions and the status."""
 
     # Not on Rescue, which would otherwise be a key press away.
@@ -514,12 +539,6 @@ class MainScreen(_PollingScreen):
       margin-right: 1;
     }
     """
-
-    def __init__(self) -> None:
-        super().__init__()
-        # The latest answers of the API.
-        self.__report: dict[str, typing.Any] | None = None
-        self.__upcoming_exam_packages: list[dict[str, typing.Any]] = []
 
     @on(Button.Pressed, "#rescue-action")
     def ask_rescue(self) -> None:
@@ -538,24 +557,35 @@ class MainScreen(_PollingScreen):
             yield ktp_controller.tui.status.StatusCards()
         yield Footer()
 
-    async def refresh_data(self) -> None:
-        self.__report = await ktp_controller.api.client.get_last_status_report()
-        self.__upcoming_exam_packages = (
-            await ktp_controller.api.client.get_upcoming_exam_packages()
-        )
-        self.__show_status()
+    def on_mount(self) -> None:
+        self.status_changed()
+        # The times are relative to now, so they are redrawn also when
+        # nothing new arrives.
+        self.set_interval(_REFRESH_INTERVAL_SEC, self.status_changed)
 
-    async def handle_api_availability(self, is_available: bool) -> None:
-        if not is_available:
-            # What was shown might not be true anymore.
-            self.__report = None
-            self.__upcoming_exam_packages = []
-            self.__show_status()
+    def on_screen_resume(self) -> None:
+        # The first resume can come before the widgets are there.
+        if self.is_mounted:
+            self.status_changed()
 
-    def __show_status(self) -> None:
-        self.query_one(ktp_controller.tui.status.StatusCards).show(
-            self.__report, self.__upcoming_exam_packages
-        )
+    def connection_changed(self) -> None:
+        self.status_changed()
+
+    def status_changed(self) -> None:
+        state = _api_state(self)
+        report = state.status_report
+        upcoming_exam_packages = state.upcoming_exam_packages
+        error = state.status_error
+        if state.is_connected is False:
+            error = _NOT_CONNECTED_TEXT
+        if error:
+            report = None
+            upcoming_exam_packages = []
+        # The widgets are removed before the timer is stopped when the
+        # app is closing.
+        for cards in self.query(ktp_controller.tui.status.StatusCards):
+            self.show_api_error(error)
+            cards.show(report, upcoming_exam_packages)
 
 
 class JobsScreen(_PollingScreen):

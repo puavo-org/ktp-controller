@@ -9,12 +9,15 @@ import logging
 import typing
 
 # Third-party imports
+import httpx2
 from textual.app import App
 from textual.binding import Binding
 from textual.screen import ModalScreen
 
 # Internal imports
+import ktp_controller.api.client
 import ktp_controller.cli.rescue
+import ktp_controller.tui.connection
 import ktp_controller.tui.screens
 
 __all__ = [
@@ -41,6 +44,74 @@ class KtpTuiApp(App[str]):
         "jobs": ktp_controller.tui.screens.JobsScreen,
     }
     DEFAULT_MODE = "main"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.api_state = ktp_controller.tui.connection.ApiState()
+        # Set when the status has to be queried.
+        self.__is_status_outdated = asyncio.Event()
+
+    def on_mount(self) -> None:
+        self.run_worker(
+            ktp_controller.tui.connection.listen(
+                on_connected=self.__handle_connected,
+                on_status_report=self.__handle_status_report,
+                on_disconnected=self.__handle_disconnected,
+            )
+        )
+
+    def __handle_connected(self) -> None:
+        self.api_state.is_connected = True
+        self.__is_status_outdated.set()
+        self.run_worker(self.__query_status, group="status", exclusive=True)
+        self.__show_connection()
+
+    def __handle_status_report(self, status_report: dict[str, typing.Any]) -> None:
+        self.api_state.status_report = status_report
+        # The upcoming exam packages are not in the report.
+        self.__is_status_outdated.set()
+        self.__show_status()
+
+    def __handle_disconnected(self) -> None:
+        self.workers.cancel_group(self, "status")
+        # What was known might not be true anymore.
+        self.api_state = ktp_controller.tui.connection.ApiState(is_connected=False)
+        self.__show_connection()
+
+    async def __query_status(self) -> typing.NoReturn:
+        """Queries what the websocket does not tell, every time the
+        status is outdated.
+        """
+        while True:
+            await self.__is_status_outdated.wait()
+            self.__is_status_outdated.clear()
+            state = self.api_state
+            try:
+                # The latest report is shown until a new one arrives.
+                if state.status_report is None:
+                    status_report = (
+                        await ktp_controller.api.client.get_last_status_report()
+                    )
+                    # A newer one might have arrived in the meantime.
+                    state.status_report = state.status_report or status_report
+                state.upcoming_exam_packages = (
+                    await ktp_controller.api.client.get_upcoming_exam_packages()
+                )
+                state.status_error = ""
+            except (httpx2.HTTPError, ValueError) as api_error:
+                state.status_error = f"API unreachable: {api_error}"
+            self.__show_status()
+
+    def __show_connection(self) -> None:
+        # The screens of other modes catch up when they are resumed.
+        for screen in self.screen_stack:
+            if isinstance(screen, ktp_controller.tui.screens.ConnectionAware):
+                screen.connection_changed()
+
+    def __show_status(self) -> None:
+        for screen in self.screen_stack:
+            if isinstance(screen, ktp_controller.tui.screens.MainScreen):
+                screen.status_changed()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "ask_rescue":
