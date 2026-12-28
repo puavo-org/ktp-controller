@@ -16,6 +16,7 @@ import typing
 
 # Internal imports
 import ktp_controller.abitti2.ktp as ktp
+import ktp_controller.agent.job_lock
 import ktp_controller.pydantic
 import ktp_controller.utils
 from ktp_controller import DATADIR
@@ -190,10 +191,18 @@ async def _recover() -> None:
 async def recover() -> None:
     """Finish what an interrupted or failed install() left undone.
 
-    Does nothing if there is nothing to recover from.
+    Does nothing if there is nothing to recover from, or if KTP
+    Controller is being shut down.
     """
     async with _LOCK:
-        await _recover()
+        # Do not take the job lock for nothing, holding it makes the
+        # launcher refuse to shut down.
+        if not os.path.exists(_STATE_FILEPATH):
+            return
+
+        with ktp_controller.agent.job_lock.try_acquire() as is_locked:
+            if is_locked:
+                await _recover()
 
 
 async def install(version: str) -> None:
