@@ -61,9 +61,21 @@ class BackgroundJobExecutionTask:
         *,
         interval_sec: int,
         get_is_idle: typing.Callable[[], typing.Awaitable[bool]],
+        on_running_job_change: typing.Callable[[], None] | None = None,
     ) -> None:
         self.__interval_sec = interval_sec
         self.__get_is_idle = get_is_idle
+        self.__on_running_job_change = on_running_job_change
+        self.__is_running_job = False
+
+    def is_running_job(self) -> bool:
+        """Tell whether a background job is being run right now."""
+        return self.__is_running_job
+
+    def __set_is_running_job(self, is_running_job: bool) -> None:
+        self.__is_running_job = is_running_job
+        if self.__on_running_job_change is not None:
+            self.__on_running_job_change()
 
     async def __run_due_jobs(self) -> None:
         is_idle = await self.__get_is_idle()
@@ -95,6 +107,18 @@ class BackgroundJobExecutionTask:
             )
             return
 
+        self.__set_is_running_job(True)
+        try:
+            await self.__run_handler(job_uuid, job_type, handler)
+        finally:
+            self.__set_is_running_job(False)
+
+    async def __run_handler(
+        self,
+        job_uuid: str,
+        job_type: ktp_controller.background_jobs.BackgroundJobType | None,
+        handler: BackgroundJobHandler,
+    ) -> None:
         try:
             running_job = await ktp_controller.api.client.mark_background_job_running(
                 job_uuid
