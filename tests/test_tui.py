@@ -6,6 +6,7 @@ import logging
 # Third-party imports
 import httpx2
 import pytest
+import websockets
 from textual.containers import VerticalScroll
 from textual.widgets import (
     Button,
@@ -20,6 +21,9 @@ from textual.widgets._footer import FooterKey
 
 # Internal imports
 import ktp_controller.api.client
+import ktp_controller.messages
+import ktp_controller.schemas
+import ktp_controller.tui.connection
 import ktp_controller.tui.main
 import ktp_controller.tui.screens as screens
 import ktp_controller.tui.status
@@ -93,8 +97,56 @@ def _status_report(
     }
 
 
+class _FakeUiWebsocket:
+    """The ui_websocket of the API, served for real."""
+
+    def __init__(self):
+        self.is_down = False
+        self.connections: set[websockets.ServerConnection] = set()
+
+    def process_request(self, connection, _request):
+        if self.is_down:
+            return connection.respond(503, "down")
+        return None
+
+    async def handle(self, connection):
+        self.connections.add(connection)
+        try:
+            await connection.wait_closed()
+        finally:
+            self.connections.discard(connection)
+
+    async def send(self, message):
+        for connection in list(self.connections):
+            await connection.send(message.model_dump_json())
+
+    async def send_status_report(self, report_dict):
+        report_dict = dict(report_dict)
+        # The default domain of the reports of the tests is not one the
+        # status cards accept.
+        report_dict["abitti2"] = dict(
+            report_dict["abitti2"], domain="some-name.koe.abitti.net"
+        )
+        report_dict.pop("reported_at")
+        report = ktp_controller.schemas.StatusReport.model_validate(report_dict)
+        await self.send(
+            ktp_controller.messages.StatusReportMessage(
+                data=ktp_controller.messages.StatusReportData(status_report=report)
+            )
+        )
+
+    async def go_down(self):
+        self.is_down = True
+        for connection in list(self.connections):
+            await connection.close(code=1012)
+
+    def come_back(self):
+        self.is_down = False
+
+
 class _FakeApi:
     def __init__(self):
+        self.websocket = _FakeUiWebsocket()
         self.jobs: list[dict] = []
         # Newest first, like the API lists them.
         self.events: list[dict] = []
@@ -133,19 +185,36 @@ class _FakeApi:
 
 
 @pytest.fixture
-def api(mocker):
+async def api(mocker):
     fake_api = _FakeApi()
     mocker.patch.object(ktp_controller.api.client, "_post", fake_api.post)
     # Much shorter would keep the app from ever being idle, which the
     # pilot waits for, making the tests several times slower.
     mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 0.1)
-    return fake_api
+    mocker.patch.object(ktp_controller.tui.connection, "_MAX_RECONNECT_DELAY_SEC", 0.1)
+    async with websockets.serve(
+        fake_api.websocket.handle,
+        "127.0.0.1",
+        0,
+        process_request=fake_api.websocket.process_request,
+    ) as server:
+        port = next(iter(server.sockets)).getsockname()[1]
+        mocker.patch.object(
+            ktp_controller.api.client,
+            "get_ui_websock_url",
+            return_value=f"ws://127.0.0.1:{port}",
+        )
+        yield fake_api
 
 
 async def _wait_until(pilot, condition):
     async with asyncio.timeout(10):
         while not condition():
             await pilot.pause(0.02)
+
+
+async def _wait_until_connected(pilot):
+    await _wait_until(pilot, lambda: pilot.app.api_state.is_connected)
 
 
 def _job_rows(app):
@@ -398,6 +467,7 @@ async def test_create_job_form(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await pilot.press("j")
+        await _wait_until_connected(pilot)
         await pilot.click("#create-job-action")
         assert isinstance(app.focused, Select)
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
@@ -526,6 +596,7 @@ async def test_choosing_a_specific_version_focuses_its_field(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await pilot.press("j")
+        await _wait_until_connected(pilot)
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-version-kind", Select).focus()
         # Opens the list and picks "Specific version", the second one.
@@ -540,6 +611,7 @@ async def test_create_job_form_installs_the_latest_version(api):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await pilot.press("j")
+        await _wait_until_connected(pilot)
         await pilot.click("#create-job-action")
         app.screen.query_one("#job-type", Select).value = "install-abitti2"
         app.screen.query_one("#job-version-kind", Select).value = "latest"
@@ -677,29 +749,141 @@ async def test_status_cards_mark_problems(api):
         assert _card_lines(app, "upcoming-exam-package")[0].endswith("(1 hour late) ⚠")
 
 
+def _are_status_cards_empty(app):
+    return all(
+        _card_lines(app, card_id) == ["Not available yet."] for card_id in _CARD_IDS
+    )
+
+
 @pytest.mark.anyio
-async def test_status_cards_are_cleared_while_the_api_fails(api):
+async def test_status_cards_are_cleared_while_the_api_fails(api, make_v4_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         api_error = app.screen.query_one(".api-error", Static)
 
-        def is_empty():
-            return all(
-                _card_lines(app, card_id) == ["Not available yet."]
-                for card_id in _CARD_IDS
-            )
-
         # There is no status report yet.
+        await _wait_until_connected(pilot)
         await pilot.pause(0.2)
-        assert is_empty()
+        assert _are_status_cards_empty(app)
+        assert not api_error.display
 
-        api.report = _status_report(free_bytes=0)
-        await _wait_until(pilot, lambda: not is_empty())
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
 
-        api.errors["get_last_status_report"] = httpx2.ConnectError("refused")
-        await _wait_until(pilot, is_empty)
-        assert api_error.display
-        assert "⚠" not in _card_title(app, "host-info")
+        api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: _are_status_cards_empty(app))
+        assert "unreachable" in _text(api_error)
+
+        del api.errors["get_upcoming_exam_packages"]
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+        assert not api_error.display
+
+
+@pytest.mark.anyio
+async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+
+        def idle_line():
+            return _card_lines(app, "controller-info")[-1]
+
+        await api.websocket.send_status_report(make_v4_status_report(is_idle=False))
+        await _wait_until(pilot, lambda: idle_line() == "Idle: No")
+
+        api.upcoming_exam_packages = [
+            {
+                "start_time": _from_now(days=1),
+                "end_time": _from_now(days=1, hours=1),
+                "locked": False,
+            }
+        ]
+        # Other messages are ignored.
+        await api.websocket.send(ktp_controller.messages.Abitti2StatsChangedMessage())
+        await api.websocket.send_status_report(make_v4_status_report(is_idle=True))
+        await _wait_until(pilot, lambda: idle_line() == "Idle: Yes")
+        # The upcoming exam packages are queried along with a report.
+        await _wait_until(
+            pilot,
+            lambda: _card_lines(app, "upcoming-exam-package")[-1] == "Locked: No",
+        )
+
+
+@pytest.mark.anyio
+async def test_views_are_cleared_while_disconnected(api):
+    api.report = _status_report()
+    api.jobs = [_job("a", "pending")]
+    api.add_events(3)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+
+        def api_error_text():
+            return _text(app.screen.query_one(".api-error", Static))
+
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: _are_status_cards_empty(app))
+        assert api_error_text() == "Not connected to the API"
+
+        await pilot.press("e")
+        await pilot.pause(0.3)
+        log = app.screen.query_one(Log)
+        assert log.line_count == 0
+        assert api_error_text() == "Not connected to the API"
+
+        api.websocket.come_back()
+        await _wait_until(pilot, lambda: log.line_count == 3)
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: log.line_count == 0)
+
+        await pilot.press("j")
+        await pilot.pause(0.3)
+        create = app.screen.query_one("#create-job-action", Button)
+        assert not _job_rows(app)
+        assert create.disabled
+
+        api.websocket.come_back()
+        await _wait_until(pilot, lambda: _job_rows(app) and not create.disabled)
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: not _job_rows(app) and create.disabled)
+
+        api.websocket.come_back()
+        await pilot.press("m")
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+
+
+@pytest.mark.anyio
+async def test_jobs_cannot_be_created_while_disconnected(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press("j")
+        await _wait_until_connected(pilot)
+        await pilot.click("#create-job-action")
+        create = app.screen.query_one("#create", Button)
+        assert not create.disabled
+
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: create.disabled)
+
+        api.websocket.come_back()
+        await _wait_until(pilot, lambda: not create.disabled)
+
+
+@pytest.mark.anyio
+async def test_rescue_can_be_requested_while_disconnected(api):
+    api.websocket.is_down = True
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: app.api_state.is_connected is False)
+        await pilot.press("R", "tab", "enter")
+        await pilot.pause()
+
+    assert app.return_value == screens.RESCUE_REQUESTED
 
 
 @pytest.mark.anyio
