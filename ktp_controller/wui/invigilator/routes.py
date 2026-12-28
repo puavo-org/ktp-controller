@@ -15,6 +15,7 @@ import ktp_controller.schemas
 import ktp_controller.utils
 import ktp_controller.wui.auth
 import ktp_controller.wui.i18n
+import ktp_controller.wui.landing.info
 import ktp_controller.wui.landing.routes
 import ktp_controller.wui.schemas
 import ktp_controller.wui.students
@@ -250,11 +251,11 @@ async def _get_invigilator(
         "current_path": request.url.path,
         "abitti2_domain": ktp_controller.wui.landing.routes.get_abitti2_domain(report),
         "puavo_fqdn": ktp_controller.wui.landing.routes.get_puavo_fqdn(),
-        "current_exam_package_info": ktp_controller.wui.landing.routes.get_exam_package_info(
+        "current_exam_package_info": ktp_controller.wui.landing.info.get_exam_package_info(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.routes.get_upcoming_exam_package_info(
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
                 upcoming_exam_packages
             )
         ),
@@ -311,11 +312,11 @@ async def _get_student_access_code(
         "current_path": request.url.path,
         "abitti2_domain": ktp_controller.wui.landing.routes.get_abitti2_domain(report),
         "puavo_fqdn": ktp_controller.wui.landing.routes.get_puavo_fqdn(),
-        "current_exam_package_info": ktp_controller.wui.landing.routes.get_exam_package_info(
+        "current_exam_package_info": ktp_controller.wui.landing.info.get_exam_package_info(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.routes.get_upcoming_exam_package_info(
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
                 upcoming_exam_packages
             )
         ),

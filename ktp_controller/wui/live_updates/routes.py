@@ -13,6 +13,7 @@ import fastapi.templating
 import ktp_controller.api.client
 import ktp_controller.wui.auth
 import ktp_controller.wui.i18n
+import ktp_controller.wui.landing.info
 import ktp_controller.wui.landing.routes
 import ktp_controller.wui.middleware
 import ktp_controller.wui.utils
@@ -102,11 +103,11 @@ async def _get_footer_exam_times(
     request.state.locale = session.locale
 
     context = {
-        "current_exam_package_info": ktp_controller.wui.landing.routes.get_exam_package_info(
+        "current_exam_package_info": ktp_controller.wui.landing.info.get_exam_package_info(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.routes.get_upcoming_exam_package_info(
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
                 upcoming_exam_packages
             )
         ),

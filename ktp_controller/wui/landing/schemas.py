@@ -104,13 +104,13 @@ class HostInfo(ktp_controller.pydantic.BaseModel):
     uptime: pydantic.NonNegativeFloat | None = None
 
     @property
-    def _disk_space_severity(self) -> ktp_controller.wui.schemas.Severity | None:
+    def disk_space_severity(self) -> ktp_controller.wui.schemas.Severity | None:
         if self.free_disk_space_stage is None:
             return ktp_controller.wui.schemas.Severity.ERROR
         return _DISK_SPACE_STAGE_SEVERITY[self.free_disk_space_stage]
 
     @property
-    def _uptime_severity(self) -> ktp_controller.wui.schemas.Severity | None:
+    def uptime_severity(self) -> ktp_controller.wui.schemas.Severity | None:
         if self.uptime is None:
             return None
         uptime = datetime.timedelta(seconds=self.uptime)
@@ -121,7 +121,7 @@ class HostInfo(ktp_controller.pydantic.BaseModel):
     @property
     def severity(self) -> ktp_controller.wui.schemas.Severity | None:
         return ktp_controller.wui.schemas.highest_severity(
-            [self._disk_space_severity, self._uptime_severity]
+            [self.disk_space_severity, self.uptime_severity]
         )
 
 
