@@ -555,7 +555,14 @@ def _card_title(app, card_id):
 
 def _card_lines(app, card_id):
     body = app.screen.query_one(f"#{card_id} .card-body", Static)
-    return [" ".join(line.split()) for line in _text(body).splitlines()]
+    lines: list[str] = []
+    for line in _text(body).splitlines():
+        # An indented line continues the value of the line before.
+        if line.startswith(" "):
+            lines[-1] += f" {line.strip()}"
+        else:
+            lines.append(" ".join(line.split()))
+    return lines
 
 
 def _local(value):
@@ -610,13 +617,12 @@ async def test_status_cards_show_the_status_report(api):
             f"Certificate expires: {_local(api.report['abitti2']['cert']['expires_at'])}",
         ]
         host_lines = _card_lines(app, "host-info")
-        assert host_lines[:3] == [
-            "Version: Indium",
-            "indium.img",
+        assert host_lines[:2] == [
+            "Version: Indium indium.img",
             "Name: [not markup]",
         ]
-        assert host_lines[3].endswith("(9 days ago)")
-        assert host_lines[4] == "Free disk space: Plenty"
+        assert host_lines[2].endswith("(9 days ago)")
+        assert host_lines[3] == "Free disk space: Plenty"
         assert _card_lines(app, "current-exam-package") == [
             "State: Running",
             # No lateness once started.
@@ -663,7 +669,7 @@ async def test_status_cards_mark_problems(api):
             assert _card_title(app, card_id).endswith("⚠")
         assert _card_lines(app, "controller-info")[1].endswith("seconds ago) ⚠")
         assert _card_lines(app, "abitti2-info")[2].endswith("(2 days left) ⚠")
-        assert _card_lines(app, "host-info")[4] == "Free disk space: Critical ⚠"
+        assert _card_lines(app, "host-info")[3] == "Free disk space: Critical ⚠"
         package_lines = _card_lines(app, "current-exam-package")
         assert package_lines[0] == "State: Running (overtime) ⚠"
         assert package_lines[3].endswith("(1 minute ago) ⚠")
@@ -696,7 +702,7 @@ async def test_status_cards_are_cleared_while_the_api_fails(api):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("width", "columns"), [(80, 1), (160, 2)])
+@pytest.mark.parametrize(("width", "columns"), [(80, 1), (120, 2), (160, 3)])
 async def test_status_cards_are_side_by_side_if_there_is_room(api, width, columns):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=(width, 40)) as pilot:
