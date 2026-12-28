@@ -126,6 +126,10 @@ clean:
 gitclean:
 	git clean -fdx -- '$(project_root)/'
 
+.PHONY: todo
+todo:
+	'$(project_root)/aux/new-todo'
+
 .PHONY: fix
 fix:
 	uv run ruff check --fix
