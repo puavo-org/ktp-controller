@@ -10,16 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - TUI: `ktp-controller tui` opens a terminal user interface for super
-  admins. The main screen runs rescue and shows the same status
-  information as the front page of the Web UI: the controller, Abitti2,
-  the host system and the current and upcoming exam packages. The jobs
-  screen creates, lists and cancels background jobs, and the event
-  screen shows the event log. The keys are `m` for the main screen, `e`
-  for events, `j` for background jobs, `q` to quit, and `R` (Shift+r)
-  on the main screen for rescue. The status is updated as soon as it
-  changes. When the connection to KTP Controller is lost, the screens
-  are cleared until it is back; rescue can still be run. The local
-  time of the host is shown at the right end of the footer.
+  admins. The main screen shows the same status information as the
+  front page of the Web UI: the controller, Abitti2, the host system
+  and the current and upcoming exam packages. The jobs screen creates,
+  lists and cancels background jobs, and the event screen shows the
+  event log. The keys are `m` for the main screen, `e` for events, `j`
+  for background jobs and `q` to quit. The status is updated as soon as
+  it changes. When the connection to KTP Controller is lost, the
+  screens are cleared until it is back. The local time of the host is
+  shown at the right end of the footer.
 
 - TUI: a background job is run when KTP Controller is idle, optionally
   not before a given time. There can be only one pending or running job
