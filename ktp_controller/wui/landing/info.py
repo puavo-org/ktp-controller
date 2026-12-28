@@ -99,8 +99,10 @@ def get_host_info(
     else:
         most_critical_disk_space_stage = None
     uptime = _get_host_uptime(report)
+    # The uptime is as of the report, which can be a while ago.
     started_at = (
-        ktp_controller.utils.utcnow() - datetime.timedelta(seconds=uptime)
+        datetime.datetime.fromisoformat(report["created_at"])
+        - datetime.timedelta(seconds=uptime)
         if uptime is not None
         else None
     )

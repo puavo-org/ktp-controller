@@ -63,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Web UI: the host system's start time on the front page was too late
+  by the age of the latest status report, so it changed from one page
+  load to another.
+
 - Launcher: `shutdown-wait --wait-timeout` accepts decimals, such as
   `0.5`, also in locales which use a decimal comma.
 
