@@ -9,8 +9,10 @@ recover() keeps trying to get there.
 
 # Standard library imports
 import asyncio
+import contextlib
 import logging
 import os
+import typing
 
 # Internal imports
 import ktp_controller.abitti2.ktp as ktp
@@ -24,7 +26,10 @@ _LOGGER = logging.getLogger(__name__)
 __all__ = [
     "Abitti2InstallError",
     "install",
+    "is_in_progress",
     "recover",
+    "wait_until_finished",
+    "wait_until_started",
 ]
 
 
@@ -35,6 +40,12 @@ _START_RETRY_DELAY_SEC = 30
 
 # The installation and the recovery must not run at the same time.
 _LOCK = asyncio.Lock()
+
+# Exactly one of these is set at any time. Two events, because one can
+# only be waited to become set.
+_STARTED = asyncio.Event()
+_FINISHED = asyncio.Event()
+_FINISHED.set()
 
 
 class Abitti2InstallError(Exception):
@@ -64,6 +75,33 @@ def _write_state(state: _State) -> None:
 
 def _remove_state() -> None:
     os.remove(_STATE_FILEPATH)
+
+
+def is_in_progress() -> bool:
+    """Tell whether Abitti2 is being installed or recovered right now.
+
+    Abitti2 cannot be expected to answer meanwhile.
+    """
+    return _STARTED.is_set()
+
+
+async def wait_until_started() -> None:
+    await _STARTED.wait()
+
+
+async def wait_until_finished() -> None:
+    await _FINISHED.wait()
+
+
+@contextlib.contextmanager
+def _in_progress() -> typing.Iterator[None]:
+    _FINISHED.clear()
+    _STARTED.set()
+    try:
+        yield
+    finally:
+        _STARTED.clear()
+        _FINISHED.set()
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -125,27 +163,28 @@ async def _recover() -> None:
     if state is None:
         return
 
-    _LOGGER.warning("Recovering from an unfinished Abitti2 installation: %s", state)
+    with _in_progress():
+        _LOGGER.warning("Recovering from an unfinished Abitti2 installation: %s", state)
 
-    installed = (await ktp.get_status()).installed
+        installed = (await ktp.get_status()).installed
 
-    if installed not in (state.old_version, state.target_version):
-        # With no previous version there is nothing to restore.
-        if state.old_version is not None:
-            await _roll_back(state)
-    else:
-        try:
-            await _restore_running_state(was_running=state.was_running)
-        except ktp.KtpError:
-            # A failure to start the old version may be temporary, and
-            # reinstalling it would destroy its data for nothing.
-            if installed == state.old_version or state.old_version is None:
-                raise
-            _LOGGER.exception("Failed to start Abitti2 %s.", installed)
-            await _roll_back(state)
+        if installed not in (state.old_version, state.target_version):
+            # With no previous version there is nothing to restore.
+            if state.old_version is not None:
+                await _roll_back(state)
+        else:
+            try:
+                await _restore_running_state(was_running=state.was_running)
+            except ktp.KtpError:
+                # A failure to start the old version may be temporary, and
+                # reinstalling it would destroy its data for nothing.
+                if installed == state.old_version or state.old_version is None:
+                    raise
+                _LOGGER.exception("Failed to start Abitti2 %s.", installed)
+                await _roll_back(state)
 
-    _remove_state()
-    _LOGGER.info("Recovered from the unfinished Abitti2 installation.")
+        _remove_state()
+        _LOGGER.info("Recovered from the unfinished Abitti2 installation.")
 
 
 async def recover() -> None:
@@ -184,35 +223,36 @@ async def install(version: str) -> None:
         )
         _write_state(state)
 
-        try:
-            await ktp.stop()
-        except ktp.KtpError as stop_error:
-            # Nothing has been destroyed yet, so there is no need to
-            # install anything.
-            await _restore_running_state(was_running=state.was_running)
-            _remove_state()
-            raise Abitti2InstallError(
-                f"failed to stop Abitti2, nothing was installed: {stop_error}"
-            ) from stop_error
-
-        try:
-            await ktp.install(target_version)
-            await _restore_running_state(was_running=state.was_running)
-        except ktp.KtpError as install_error:
-            failure = f"failed to install Abitti2 {target_version}: {install_error}"
-            _LOGGER.error("%s", failure)
+        with _in_progress():
             try:
-                await _roll_back(state)
-            except (ktp.KtpError, Abitti2InstallError) as rollback_error:
-                # The state file stays, recover() tries again.
+                await ktp.stop()
+            except ktp.KtpError as stop_error:
+                # Nothing has been destroyed yet, so there is no need to
+                # install anything.
+                await _restore_running_state(was_running=state.was_running)
+                _remove_state()
                 raise Abitti2InstallError(
-                    f"{failure}; restoring the previous version "
-                    f"{state.old_version} failed too: {rollback_error}"
-                ) from install_error
-            _remove_state()
-            raise Abitti2InstallError(
-                f"{failure}; restored the previous version {state.old_version}"
-            ) from install_error
+                    f"failed to stop Abitti2, nothing was installed: {stop_error}"
+                ) from stop_error
 
-        _remove_state()
-        _LOGGER.info("Installed Abitti2 %s.", target_version)
+            try:
+                await ktp.install(target_version)
+                await _restore_running_state(was_running=state.was_running)
+            except ktp.KtpError as install_error:
+                failure = f"failed to install Abitti2 {target_version}: {install_error}"
+                _LOGGER.error("%s", failure)
+                try:
+                    await _roll_back(state)
+                except (ktp.KtpError, Abitti2InstallError) as rollback_error:
+                    # The state file stays, recover() tries again.
+                    raise Abitti2InstallError(
+                        f"{failure}; restoring the previous version "
+                        f"{state.old_version} failed too: {rollback_error}"
+                    ) from install_error
+                _remove_state()
+                raise Abitti2InstallError(
+                    f"{failure}; restored the previous version {state.old_version}"
+                ) from install_error
+
+            _remove_state()
+            _LOGGER.info("Installed Abitti2 %s.", target_version)
