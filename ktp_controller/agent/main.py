@@ -701,6 +701,8 @@ class Agent:
                     if started:
                         await asyncio.sleep(self.__approx_answers_download_interval_sec)
                     started = True
+                    if ktp_controller.agent.abitti2_install.is_in_progress():
+                        continue
                     await self.__download_answers(
                         current_exam_package,
                         is_final=ktp_controller.examomatic.client.IsFinal.FALSE,
@@ -712,9 +714,9 @@ class Agent:
 
     async def __work_on_current_exam_package(self, *, trigger: Trigger) -> bool:
         trigger = Trigger(trigger)  # Raises ValueError if trigger is not a Trigger.
-        if (
-            trigger == Trigger.TIME
-            and self.__work_on_current_exam_package_lock.locked()
+        if trigger == Trigger.TIME and (
+            self.__work_on_current_exam_package_lock.locked()
+            or ktp_controller.agent.abitti2_install.is_in_progress()
         ):
             return False
         async with self.__work_on_current_exam_package_lock:
@@ -1296,12 +1298,13 @@ class Agent:
             _LOGGER.exception(warnings[-1])
             domain = None
 
-        try:
-            abitti2_version = await self.__get_abitti2_version()
-        except Exception:
-            warnings.append("failed to get current Abitti2 version")
-            _LOGGER.exception(warnings[-1])
-            abitti2_version = None
+        abitti2_version = None
+        if not ktp_controller.agent.abitti2_install.is_in_progress():
+            try:
+                abitti2_version = await self.__get_abitti2_version()
+            except Exception:
+                warnings.append("failed to get current Abitti2 version")
+                _LOGGER.exception(warnings[-1])
 
         try:
             cert = ktp_controller.abitti2.naksu2.read_cert()
