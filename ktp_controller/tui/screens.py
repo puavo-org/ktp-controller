@@ -51,6 +51,8 @@ RESCUE_REQUESTED = "rescue"
 
 _REFRESH_INTERVAL_SEC = 2.0
 
+_CLOCK_INTERVAL_SEC = 5.0
+
 # How long a finished background job stays on the list.
 _FINISHED_JOB_VISIBILITY = datetime.timedelta(hours=24)
 
@@ -72,6 +74,36 @@ def _error_detail(api_error: httpx2.HTTPError) -> str:
 
 
 _NOT_CONNECTED_TEXT = "Not connected to the API"
+
+
+class _Clock(Static):
+    """The local time."""
+
+    DEFAULT_CSS = """
+    _Clock {
+      dock: right;
+      width: auto;
+      padding: 0 1;
+      color: $footer-description-foreground;
+      background: $footer-description-background;
+    }
+    """
+
+    def on_mount(self) -> None:
+        self.__show_time()
+        self.set_interval(_CLOCK_INTERVAL_SEC, self.__show_time)
+
+    def __show_time(self) -> None:
+        now = datetime.datetime.now().astimezone()
+        self.update(now.strftime("%H:%M:%S"))
+
+
+class _ClockFooter(Footer):
+    """The footer with the local time at its right end."""
+
+    def compose(self) -> ComposeResult:
+        yield from super().compose()
+        yield _Clock()
 
 
 class ConnectionAware:
@@ -576,7 +608,7 @@ class MainScreen(_ApiScreen, ConnectionAware):
             yield Button("Rescue", id="rescue-action", variant="error")
         with VerticalScroll(id="status"):
             yield ktp_controller.tui.status.StatusCards()
-        yield Footer()
+        yield _ClockFooter()
 
     def on_mount(self) -> None:
         self.status_changed()
@@ -692,7 +724,7 @@ class JobsScreen(_PollingScreen):
                 )
             with VerticalScroll(id="jobs"):
                 yield Vertical(id="job-rows")
-        yield Footer()
+        yield _ClockFooter()
 
     async def refresh_data(self) -> None:
         now = datetime.datetime.now(datetime.UTC)
@@ -780,7 +812,7 @@ class EventScreen(_PollingScreen):
         with Vertical(classes="titled-frame"):
             yield Static("EVENTS", classes="frame-title")
             yield Log(auto_scroll=False)
-        yield Footer()
+        yield _ClockFooter()
 
     async def refresh_data(self) -> None:
         events = await ktp_controller.api.client.list_events(limit=_EVENT_LIMIT)
