@@ -172,6 +172,7 @@ def make_status_report():
                 "expires_at": abitti2_cert_expires_at,
             }
         return {
+            "created_at": "2026-05-03T16:29:20.495+0000",
             "ktp_controller": {
                 "version": ktp_controller_version,
                 "started_at": "2026-05-03T16:28:51.975+0000",

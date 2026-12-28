@@ -68,6 +68,7 @@ def _status_report(
     exam_package=None,
 ):
     return {
+        "created_at": _from_now(),
         "ktp_controller": {
             "version": "1.2.3",
             "started_at": _from_now(seconds=-started_ago),
@@ -719,3 +720,22 @@ async def test_rescue_is_not_focused_initially(api):
         await pilot.press("enter")
 
         assert isinstance(app.screen, screens.MainScreen)
+
+
+@pytest.mark.anyio
+async def test_host_start_time_does_not_depend_on_the_age_of_the_report(api):
+    api.report = _status_report()
+    # A report made an hour ago, when the uptime was what it says.
+    created_at = _from_now(hours=-1)
+    api.report["created_at"] = created_at
+    started_at = datetime.datetime.fromisoformat(created_at) - datetime.timedelta(
+        seconds=api.report["os"]["stats"]["uptime"]
+    )
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, "host-info") != ["Not available yet."]
+        )
+
+        assert _local(started_at.isoformat()) in _card_lines(app, "host-info")[2]
