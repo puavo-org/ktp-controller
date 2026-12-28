@@ -16,6 +16,7 @@ __all__ = [
     "DeleteOldEventsData",
     "Event",
     "ListEventsData",
+    "RecordEventData",
 ]
 
 
@@ -26,6 +27,17 @@ class Event(ktp_controller.pydantic.BaseModel):
     uuid: pydantic.UUID4
     dbrow_created_at: ktp_controller.pydantic.DateTime
     type: ktp_controller.events.EventType
+    data: dict[str, typing.Any]
+
+
+class RecordEventData(ktp_controller.pydantic.BaseModel):
+    # Only the events which happen outside the API. It records the
+    # rest by itself.
+    type: typing.Literal[
+        ktp_controller.events.EventType.ABITTI2_RECOVERY_STARTED,
+        ktp_controller.events.EventType.ABITTI2_RECOVERY_SUCCEEDED,
+        ktp_controller.events.EventType.ABITTI2_RECOVERY_FAILED,
+    ]
     data: dict[str, typing.Any]
 
 

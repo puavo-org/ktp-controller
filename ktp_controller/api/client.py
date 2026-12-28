@@ -10,6 +10,7 @@ import ktp_controller.api.exam.schemas
 import ktp_controller.api.system.schemas
 import ktp_controller.api.user.schemas
 import ktp_controller.background_jobs
+import ktp_controller.events
 import ktp_controller.httpx2
 import ktp_controller.messages
 import ktp_controller.schemas
@@ -34,6 +35,7 @@ __all__ = [
     "list_background_jobs",
     "mark_background_job_finished",
     "mark_background_job_running",
+    "record_event",
     "requeue_stale_background_jobs",
     "set_current_exam_package_state",
     "get_role_permissions",
@@ -331,6 +333,16 @@ async def list_events(
         "list[dict[str, typing.Any]]",
         await _post("/api/v1/event/list_events", **kwargs),
     )
+
+
+async def record_event(
+    event_type: ktp_controller.events.EventType,
+    data: dict[str, typing.Any],
+    **kwargs: typing.Any,
+) -> None:
+    kwargs["json"] = {"type": str(event_type), "data": data}
+
+    await _post("/api/v1/event/record_event", **kwargs)
 
 
 async def delete_old_events(*, older_than_days: int, **kwargs: typing.Any) -> None:

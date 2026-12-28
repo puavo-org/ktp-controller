@@ -14,6 +14,7 @@ from ktp_controller.api.database import get_db
 
 # Relative imports
 from . import schemas
+from .log import record_event
 
 __all__ = [
     "router",
@@ -47,6 +48,18 @@ async def _list_events(
         }
         for db_event in db_events
     ]
+
+
+@router.post(
+    "/record_event",
+    summary="Record an event which happened outside the API",
+)
+async def _record_event(
+    data: schemas.RecordEventData,
+    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
+) -> None:
+    record_event(db, data.type, data=data.data)
+    db.commit()
 
 
 @router.post(
