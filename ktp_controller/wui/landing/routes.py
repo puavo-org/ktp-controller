@@ -246,6 +246,50 @@ async def _get_controller_info_card(
     )
 
 
+@router.get("/abitti2_info", response_class=fastapi.responses.HTMLResponse)
+@ktp_controller.wui.auth.require_permission("wui.landing.view")
+async def _get_abitti2_info_card(
+    request: fastapi.Request,
+    session: ktp_controller.wui.auth.Session = fastapi.Depends(
+        ktp_controller.wui.auth.get_current_session
+    ),
+) -> fastapi.responses.HTMLResponse:
+    report = await ktp_controller.api.client.get_last_status_report()
+
+    request.state.locale = session.locale
+
+    context = {
+        "abitti2_info": _get_abitti2_info(report, session.locale),
+        "locale": session.locale,
+    }
+    return _templates.TemplateResponse(
+        request, name="partials/abitti2_info_card.html.j2", context=context
+    )
+
+
+@router.get("/host_info", response_class=fastapi.responses.HTMLResponse)
+@ktp_controller.wui.auth.require_permission("wui.landing.view")
+async def _get_host_info_card(
+    request: fastapi.Request,
+    session: ktp_controller.wui.auth.Session = fastapi.Depends(
+        ktp_controller.wui.auth.get_current_session
+    ),
+) -> fastapi.responses.HTMLResponse:
+    report = await ktp_controller.api.client.get_last_status_report()
+
+    request.state.locale = session.locale
+    _ = ktp_controller.wui.i18n.get_gettext(session.locale)
+
+    context = {
+        "host_info": info.get_host_info(report),
+        "disk_space_stage_labels": _get_disk_space_stage_labels(_),
+        "locale": session.locale,
+    }
+    return _templates.TemplateResponse(
+        request, name="partials/host_info_card.html.j2", context=context
+    )
+
+
 @router.get("/current_exam_package", response_class=fastapi.responses.HTMLResponse)
 @ktp_controller.wui.auth.require_permission("wui.landing.view")
 async def _get_exam_package_card(

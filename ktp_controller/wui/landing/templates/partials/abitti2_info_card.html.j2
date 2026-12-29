@@ -1,5 +1,9 @@
 {% import "partials/_severity.html.j2" as severity_macros %}
-<article>
+<article id="abitti2-info-card"
+         hx-get="{{ prefix }}/abitti2_info"
+         hx-trigger="live-update from:body throttle:2s"
+         hx-target="this"
+         hx-swap="outerHTML">
     {{ severity_macros.card_header(_("Abitti2"), abitti2_info.severity if abitti2_info else None) }}
     {% if abitti2_info and abitti2_info.version and abitti2_info.server_name %}
     <div class="landing-card-table-scroll">

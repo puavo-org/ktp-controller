@@ -20,4 +20,6 @@
   // this first call to find.
   update();
   document.addEventListener("DOMContentLoaded", update);
+  // A live-update swap brings back the server-rendered date.
+  document.addEventListener("htmx:afterSwap", update);
 })();

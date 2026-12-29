@@ -43,8 +43,8 @@ msgid "Finished"
 msgstr "Finished"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:12
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:21
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:16
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:25
 msgid "Name"
 msgstr "Name"
 
@@ -298,24 +298,24 @@ msgstr ""
 msgid "Exam server"
 msgstr "Exam server"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:3
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:7
 msgid "Abitti2"
 msgstr "Abitti2"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:8
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:12
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:19
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:15
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:19
 msgid "Version"
 msgstr ""
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:16
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:20
 msgid "Certificate expires"
 msgstr ""
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:35
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:68
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:98
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:52
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:56
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:70
 msgid "Not available yet."
 msgstr "Not available yet."
@@ -326,7 +326,7 @@ msgstr "Controller info"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:23
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:60
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:25
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:29
 msgid "Started at"
 msgstr ""
 
@@ -343,7 +343,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:31
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:64
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:86
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:30
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:34
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:54
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:20
 #, python-brace-format
@@ -353,7 +353,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:32
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:65
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:87
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:35
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:55
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:21
 #, python-brace-format
@@ -363,7 +363,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:33
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:66
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:88
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:32
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:36
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:56
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:22
 #, python-brace-format
@@ -373,7 +373,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:34
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:67
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:89
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:33
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:37
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:57
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:23
 #, python-brace-format
@@ -383,7 +383,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:35
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:68
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:90
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:34
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:38
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:58
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:24
 #, python-brace-format
@@ -393,7 +393,7 @@ msgstr ""
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:36
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:69
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:91
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:35
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:39
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:59
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:25
 #, python-brace-format
@@ -526,11 +526,11 @@ msgstr ""
 msgid "Scheduled end time"
 msgstr ""
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:7
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:11
 msgid "Host system"
 msgstr ""
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:41
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:45
 msgid "Free disk space"
 msgstr ""
 
