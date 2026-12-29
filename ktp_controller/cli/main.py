@@ -162,10 +162,6 @@ _COMMANDS: dict[
     str,
     typing.Callable[[argparse.Namespace, typing.Any], typing.Awaitable[str | None]],
 ] = {
-    "start_current_exam_package": _command_api_async_command,
-    "stop_current_exam_package": _command_api_async_command,
-    "archive_current_exam_package": _command_api_async_command,
-    "prepare_current_exam_package": _command_api_async_command,
     "crash_agent": _command_api_async_command,
     "status": _command_status,
     "rescue": _command_rescue,
