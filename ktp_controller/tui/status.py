@@ -8,14 +8,16 @@ import textwrap
 import typing
 
 # Third-party imports
-from textual import events
+from textual import events, on
 from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.content import Content
 from textual.message import Message
-from textual.widgets import Static, Switch
+from textual.widgets import Button, Static, Switch
 
 # Internal imports
+import ktp_controller.api.exam.schemas
+import ktp_controller.messages
 import ktp_controller.wui.landing.info
 import ktp_controller.wui.landing.schemas
 import ktp_controller.wui.schemas
@@ -72,6 +74,32 @@ class _Content(typing.NamedTuple):
 
 
 _NOT_AVAILABLE = _Content(None)
+
+_Command = ktp_controller.messages.Command
+_ExamPackageState = ktp_controller.api.exam.schemas.ScheduledExamPackageState
+
+
+class _StateButtonSpec(typing.NamedTuple):
+    caption: str
+    # None means that there is nothing to do by hand.
+    command: ktp_controller.messages.Command | None
+
+
+# The button of the current exam package, by its state.
+_STATE_BUTTONS = {
+    None: _StateButtonSpec("prepare", _Command.PREPARE_CURRENT_EXAM_PACKAGE),
+    _ExamPackageState.READY: _StateButtonSpec(
+        "start", _Command.START_CURRENT_EXAM_PACKAGE
+    ),
+    _ExamPackageState.RUNNING: _StateButtonSpec(
+        "stop", _Command.STOP_CURRENT_EXAM_PACKAGE
+    ),
+    _ExamPackageState.STOPPING: _StateButtonSpec("stop", None),
+    _ExamPackageState.STOPPED: _StateButtonSpec(
+        "archive", _Command.ARCHIVE_CURRENT_EXAM_PACKAGE
+    ),
+    _ExamPackageState.ARCHIVED: _StateButtonSpec("archive", None),
+}
 
 
 def format_time(value: datetime.datetime) -> str:
@@ -359,11 +387,103 @@ def _format_rows(rows: list[_Row], width: int) -> Content:
     for row in rows:
         # A value of several lines stays in its own column.
         value = row.value.replace("\n", "\n" + " " * width)
-        styled_value: str | tuple[str, str] = value
-        if row.severity is not None:
-            styled_value = (f"{value} ⚠", _SEVERITY_STYLES[row.severity])
-        lines.append(Content.assemble(f"{row.label}:".ljust(width), styled_value))
+        lines.append(
+            Content.assemble(
+                f"{row.label}:".ljust(width), _styled_value(value, row.severity)
+            )
+        )
     return Content("\n").join(lines)
+
+
+def _styled_value(
+    value: str, severity: ktp_controller.wui.schemas.Severity | None
+) -> Content:
+    if severity is None:
+        return Content(value)
+    return Content.assemble((f"{value} ⚠", _SEVERITY_STYLES[severity]))
+
+
+class _ExamPackageCard(_Card):
+    """Like other cards, but the first row, the state, has a button
+    for changing it. The other rows are in a body of their own.
+    """
+
+    DEFAULT_CSS = """
+    _ExamPackageCard #exam-package-state {
+      height: auto;
+      padding: 0 1;
+    }
+
+    _ExamPackageCard #exam-package-state Static {
+      width: auto;
+    }
+
+    _ExamPackageCard #exam-package-state Button {
+      width: auto;
+      min-width: 9;
+      margin-left: 1;
+    }
+    """
+
+    class CommandRequested(Message):
+        def __init__(self, command: ktp_controller.messages.Command) -> None:
+            super().__init__()
+            self.command = command
+
+    def __init__(self, title: str, *, id: str) -> None:
+        super().__init__(title, id=id)
+        self.__command: ktp_controller.messages.Command | None = None
+
+    def compose(self) -> ComposeResult:
+        yield from super().compose()
+        with Horizontal(id="exam-package-state"):
+            yield Static(id="exam-package-state-label", markup=False)
+            yield Static(id="exam-package-state-value", markup=False)
+            yield Button("", compact=True)
+        yield Static(classes="card-body-rest", markup=False)
+
+    def on_mount(self) -> None:
+        self.__show_state_row(False)
+
+    def __show_state_row(self, show: bool) -> None:
+        self.query_one("#exam-package-state").display = show
+        self.query_one(".card-body-rest").display = show
+        self.query_one(".card-body").display = not show
+
+    def show_exam_package(
+        self,
+        content: _Content,
+        *,
+        state: ktp_controller.api.exam.schemas.ScheduledExamPackageState | None,
+        is_changeable: bool,
+    ) -> None:
+        """The first of the rows has to be that of the state."""
+        self.show(content)
+        self.__show_state_row(content.rows is not None)
+        if content.rows is None:
+            self.__command = None
+            return
+
+        width = _values_column(content.rows)
+        state_row, *rows = content.rows
+        self.query_one("#exam-package-state-label", Static).update(
+            f"{state_row.label}:".ljust(width)
+        )
+        self.query_one("#exam-package-state-value", Static).update(
+            _styled_value(state_row.value, state_row.severity)
+        )
+        spec = _STATE_BUTTONS[state]
+        self.__command = spec.command
+        button = self.query_one(Button)
+        button.label = spec.caption
+        button.disabled = not is_changeable or spec.command is None
+        self.query_one(".card-body-rest", Static).update(_format_rows(rows, width))
+
+    @on(Button.Pressed)
+    def request_command(self, event: Button.Pressed) -> None:
+        event.stop()
+        if self.__command is not None:
+            self.post_message(self.CommandRequested(self.__command))
 
 
 class _ControllerCard(_Card):
