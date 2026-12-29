@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Web UI: the front page tells in words, too, whether auto control is
+  on or off.
+
 - Web UI and TUI: a card's title is marked whenever something on the
   card is. Auto control being off is now such a warning, and the
   Controller info title is also marked right after KTP Controller has
