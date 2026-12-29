@@ -3,6 +3,8 @@ import asyncio
 import datetime
 import logging
 import re
+import typing
+import uuid
 
 # Third-party imports
 import httpx2
@@ -154,6 +156,8 @@ class _FakeApi:
         self.events: list[dict] = []
         self.requests: list[tuple[str, dict]] = []
         self.errors: dict[str, Exception] = {}
+        # Replies to requests which otherwise get an empty one.
+        self.replies: dict[str, typing.Any] = {}
         self.report: dict | None = None
         self.upcoming_exam_packages: list[dict] = []
 
@@ -183,7 +187,7 @@ class _FakeApi:
         if action == "get_upcoming_exam_packages":
             return list(self.upcoming_exam_packages)
         self.requests.append((action, kwargs["json"]))
-        return {}
+        return self.replies.get(action, {})
 
 
 @pytest.fixture
@@ -634,7 +638,18 @@ def _body_lines(body):
 
 def _card_lines(app, card_id):
     card = app.screen.query_one(f"#{card_id}")
-    lines = _body_lines(card.query_one(".card-body", Static))
+    lines = []
+    body = card.query_one(".card-body", Static)
+    if body.display:
+        lines = _body_lines(body)
+    # The exam package card has its first row apart, with a button.
+    for row in card.query("#exam-package-state"):
+        if not row.display:
+            continue
+        label = _text(row.query_one("#exam-package-state-label", Static)).strip()
+        value = _text(row.query_one("#exam-package-state-value", Static))
+        lines.append(f"{label} {' '.join(value.split())}")
+        lines += _body_lines(card.query_one(".card-body-rest", Static))
     # The controller card has a row with a switch in the middle.
     for row in card.query("#auto-control"):
         if not row.display:
@@ -1203,3 +1218,254 @@ async def test_auto_control_failure_is_told_about(api, make_v4_status_report):
             "Enabling auto control failed: Agent is not connected"
         ]
         assert not _switch(app).value
+
+
+# Everything of the cards fits, so that the button can be clicked.
+_TALL = (120, 60)
+
+
+def _state_button(app):
+    # Also while a modal is on top of it.
+    return app.screen_stack[0].query_one("#exam-package-state Button", Button)
+
+
+def _state_row_is_shown(app):
+    return app.screen_stack[0].query_one("#exam-package-state").display
+
+
+async def _push_exam_package(
+    api, make_v4_status_report, state, *, auto_control=False, created_at=None
+):
+    now = datetime.datetime.now(datetime.UTC)
+    await api.websocket.send_status_report(
+        make_v4_status_report(
+            is_auto_control_enabled=auto_control,
+            created_at=created_at or now,
+            current_exam_package={
+                "uuid": str(uuid.uuid4()),
+                "state": state,
+                "state_changed_at": None if state is None else now,
+                "started_at": None if state in (None, "ready") else now,
+                "archived_at": now if state == "archived" else None,
+                "scheduled_start_time": now,
+                "scheduled_end_time": now + datetime.timedelta(hours=1),
+                "scheduled_lock_time": now,
+            },
+        )
+    )
+
+
+async def _wait_until_button(pilot, caption, *, enabled):
+    await _wait_until(
+        pilot,
+        lambda: (
+            _state_row_is_shown(pilot.app)
+            and str(_state_button(pilot.app).label) == caption
+            and _state_button(pilot.app).disabled is not enabled
+        ),
+    )
+
+
+async def _send_command_result(api, command_uuid, *, error_message=None):
+    status = ktp_controller.messages.CommandStatus.OK
+    if error_message is not None:
+        status = ktp_controller.messages.CommandStatus.ERROR
+    await api.websocket.send(
+        ktp_controller.messages.CommandResultMessage(
+            data=ktp_controller.messages.CommandResultData(
+                command_uuid=command_uuid,
+                command_status=status,
+                error_message=error_message,
+            )
+        )
+    )
+
+
+def _notifications(app):
+    return [notification.message for notification in app._notifications]
+
+
+@pytest.mark.anyio
+async def test_exam_package_button_follows_the_state(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        assert not _state_row_is_shown(app)
+
+        for state, caption, enabled in (
+            (None, "prepare", True),
+            ("ready", "start", True),
+            ("running", "stop", True),
+            ("stopping", "stop", False),
+            ("stopped", "archive", True),
+            ("archived", "archive", False),
+        ):
+            await _push_exam_package(api, make_v4_status_report, state)
+            await _wait_until_button(pilot, caption, enabled=enabled)
+            value = app.screen.query_one("#exam-package-state-value", Static)
+            assert _text(value) == ("???" if state is None else state.capitalize())
+
+        # Without a current exam package there is nothing to change.
+        await api.websocket.send_status_report(
+            make_v4_status_report(created_at=datetime.datetime.now(datetime.UTC))
+        )
+        await _wait_until(pilot, lambda: not _state_row_is_shown(app))
+        assert _card_lines(app, "current-exam-package") == ["Not available yet."]
+
+
+@pytest.mark.anyio
+async def test_exam_package_button_needs_manual_control_and_a_fresh_report(
+    api, make_v4_status_report
+):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, "ready", auto_control=True)
+        await _wait_until_button(pilot, "start", enabled=False)
+
+        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _wait_until_button(pilot, "start", enabled=True)
+
+        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=61)
+        await _push_exam_package(api, make_v4_status_report, "ready", created_at=old)
+        await _wait_until_button(pilot, "start", enabled=False)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("state", "caption", "command"),
+    [
+        (None, "prepare", "prepare_current_exam_package"),
+        ("ready", "start", "start_current_exam_package"),
+        ("stopped", "archive", "archive_current_exam_package"),
+    ],
+)
+async def test_exam_package_command_is_sent_at_once(
+    api, make_v4_status_report, state, caption, command
+):
+    command_uuid = str(uuid.uuid4())
+    api.replies["async_command"] = command_uuid
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=_TALL, notifications=True) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, state)
+        await _wait_until_button(pilot, caption, enabled=True)
+
+        await pilot.click("#exam-package-state Button")
+        await _wait_until(pilot, lambda: _commands(api) == [command])
+        assert isinstance(app.screen, screens.MainScreen)
+        # Not again before the result has arrived.
+        await _wait_until_button(pilot, caption, enabled=False)
+
+        await _send_command_result(api, command_uuid)
+        await _wait_until_button(pilot, caption, enabled=True)
+        assert _notifications(app) == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("confirm", [True, False])
+async def test_exam_package_stopping_is_confirmed(api, make_v4_status_report, confirm):
+    api.replies["async_command"] = str(uuid.uuid4())
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=_TALL) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, "running")
+        await _wait_until_button(pilot, "stop", enabled=True)
+
+        await pilot.click("#exam-package-state Button")
+        await _wait_until(
+            pilot, lambda: isinstance(app.screen, screens.StopExamPackageScreen)
+        )
+        assert app.focused is not None
+        assert app.focused.id == "cancel"
+        assert _commands(api) == []
+
+        await pilot.click("#stop" if confirm else "#cancel")
+        await _wait_until(pilot, lambda: isinstance(app.screen, screens.MainScreen))
+        await pilot.pause(0.2)
+
+        assert _commands(api) == (["stop_current_exam_package"] if confirm else [])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("is_result_early", [False, True])
+async def test_exam_package_command_refusal_is_told_about(
+    api, make_v4_status_report, mocker, is_result_early
+):
+    command_uuid = str(uuid.uuid4())
+    reply = asyncio.Event()
+
+    async def async_command(_command):
+        await reply.wait()
+        return command_uuid
+
+    mocker.patch.object(ktp_controller.api.client, "async_command", async_command)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=_TALL, notifications=True) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _wait_until_button(pilot, "start", enabled=True)
+        await pilot.click("#exam-package-state Button")
+        await _wait_until_button(pilot, "start", enabled=False)
+
+        # The result of a command of someone else is of no interest.
+        await _send_command_result(api, str(uuid.uuid4()), error_message="other")
+        if not is_result_early:
+            reply.set()
+        await _send_command_result(api, command_uuid, error_message="not now")
+        if is_result_early:
+            await pilot.pause(0.2)
+            assert _notifications(app) == []
+            reply.set()
+
+        await _wait_until_button(pilot, "start", enabled=True)
+        await _wait_until(pilot, lambda: bool(app._notifications))
+        assert _notifications(app) == ["Starting the exam package failed: not now"]
+
+
+@pytest.mark.anyio
+async def test_exam_package_command_send_failure_is_told_about(
+    api, make_v4_status_report
+):
+    api.errors["async_command"] = _http_error(503, "Agent is not connected")
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=_TALL, notifications=True) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _wait_until_button(pilot, "start", enabled=True)
+
+        await pilot.click("#exam-package-state Button")
+        await _wait_until(pilot, lambda: bool(app._notifications))
+
+        assert _notifications(app) == [
+            "Starting the exam package failed: Agent is not connected"
+        ]
+        await _wait_until_button(pilot, "start", enabled=True)
+
+
+@pytest.mark.anyio
+async def test_exam_package_command_is_forgotten_after_a_disconnect(
+    api, make_v4_status_report
+):
+    api.replies["async_command"] = str(uuid.uuid4())
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=_TALL) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _wait_until_button(pilot, "start", enabled=True)
+        await pilot.click("#exam-package-state Button")
+        await _wait_until_button(pilot, "start", enabled=False)
+
+        # No result is going to arrive anymore.
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: not app.api_state.is_connected)
+        api.websocket.come_back()
+        await _wait_until_connected(pilot)
+
+        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _wait_until_button(pilot, "start", enabled=True)
