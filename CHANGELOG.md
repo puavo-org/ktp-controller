@@ -89,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI: `enable_auto_control` and `disable_auto_control`. Use the
   switch on the main screen of the TUI (`ktp-controller tui`) instead.
 
+- CLI: `prepare_current_exam_package`, `start_current_exam_package`,
+  `stop_current_exam_package` and `archive_current_exam_package`. Use
+  the button beside the state of the current exam package on the main
+  screen of the TUI instead.
+
 ### Fixed
 
 - Web UI: the Controller info, Abitti2 and Host system cards on the
