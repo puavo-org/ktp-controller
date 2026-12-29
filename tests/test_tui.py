@@ -979,6 +979,7 @@ async def test_auto_control_switch_follows_the_reports(api, make_v4_status_repor
             # Auto control being off is worth a warning.
             state = "On" if enabled else "Off ⚠"
             assert f"Auto control: {state}" in _card_lines(app, "controller-info")
+            assert _card_title(app, "controller-info").endswith("⚠") is not enabled
 
         assert _commands(api) == []
 

@@ -416,15 +416,16 @@ def test_landing_view_no_warning_for_cert_expiring_far_in_the_future(
     assert response.status_code == 200
     assert 'class="value-warning"' not in response.text
     assert "severity-caption" not in response.text
-    for title in ("Abitti2", "Host system"):
+    abitti2_header = _header_tag(response.text, "Abitti2")
+    assert "value-warning" not in abitti2_header
+    assert "value-error" not in abitti2_header
+    assert "severity-icon" not in abitti2_header
+    # Hidden icons, which the scripts show if needed.
+    for title in ("Controller info", "Host system"):
         header = _header_tag(response.text, title)
         assert "value-warning" not in header
         assert "value-error" not in header
-        assert "severity-icon" not in header
-    controller_header = _header_tag(response.text, "Controller info")
-    assert "value-warning" not in controller_header
-    assert "value-error" not in controller_header
-    assert 'class="severity-icon" hidden' in controller_header
+        assert 'class="severity-icon" hidden' in header
     nav_item = _nav_item_tag(response.text, "Exam server")
     assert "value-warning" not in nav_item
     assert "value-error" not in nav_item
@@ -618,12 +619,57 @@ def test_landing_view_shows_warning_for_host_uptime(
 
     assert response.status_code == 200
     host_header = _header_tag(response.text, "Host system")
+    hidden_icon = 'id="host-info-header-icon" class="severity-icon" hidden'
     if expect_warning:
         assert 'class="value-warning"' in host_header
-        assert "severity-icon" in host_header
+        assert hidden_icon not in host_header
     else:
         assert "value-warning" not in host_header
         assert "value-error" not in host_header
+        assert hidden_icon in host_header
+    # Uptime is no reason to warn about the disk space.
+    assert '<td class="value-' not in response.text
+
+
+@pytest.mark.parametrize("is_auto_control_enabled", [True, False])
+def test_landing_view_shows_warning_for_auto_control_being_off(
+    wui_client, override_session, mocker, make_status_report, is_auto_control_enabled
+):
+    report = make_status_report()
+    report["ktp_controller"]["is_auto_control_enabled"] = is_auto_control_enabled
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report", return_value=report
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_upcoming_exam_packages",
+        return_value=[],
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_raw_abitti2_stats_messages",
+        return_value=[],
+    )
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.landing.view"}),
+            locale="en",
+        )
+    )
+
+    response = wui_client.get("/")
+
+    assert response.status_code == 200
+    header = _header_tag(response.text, "Controller info")
+    nav_item = _nav_item_tag(response.text, "Exam server")
+    warns = not is_auto_control_enabled
+    assert ('class="value-warning"' in header) is warns
+    # The script keeps the title marked by this.
+    assert ("data-auto-control-off" in response.text) is warns
+    assert (
+        'id="controller-auto-control-cell" class="value-warning"' in response.text
+    ) is warns
+    assert ("severity-icon" in nav_item) is warns
 
 
 def test_landing_view_shows_question_marks_without_host_uptime(
