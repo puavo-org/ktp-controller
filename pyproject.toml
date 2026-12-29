@@ -53,6 +53,7 @@ dev = [
     "selenium",
     "ruff",
     "mypy",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.uv.build-backend]
