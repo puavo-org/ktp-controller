@@ -12,7 +12,8 @@ from textual import events
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical
 from textual.content import Content
-from textual.widgets import Static
+from textual.message import Message
+from textual.widgets import Static, Switch
 
 # Internal imports
 import ktp_controller.wui.landing.info
@@ -20,6 +21,7 @@ import ktp_controller.wui.landing.schemas
 import ktp_controller.wui.schemas
 
 __all__ = [
+    "AutoControlSwitch",
     "StatusCards",
     "format_time",
 ]
@@ -257,6 +259,39 @@ def _upcoming_exam_package_content(
         ],
         info.severity,
     )
+
+
+class AutoControlSwitch(Switch):
+    """Shows whether auto control is enabled. Toggling only requests a
+    change: the value is what the agent has last reported.
+    """
+
+    DEFAULT_CSS = """
+    AutoControlSwitch {
+      border: none;
+      height: 1;
+      padding: 0;
+    }
+
+    AutoControlSwitch:focus {
+      border: none;
+      background-tint: $foreground 20%;
+    }
+    """
+
+    class ChangeRequested(Message):
+        def __init__(self, enable: bool) -> None:
+            super().__init__()
+            self.enable = enable
+
+    def toggle(self) -> typing.Self:
+        # Clicking and pressing Enter or Space all end up here.
+        self.post_message(self.ChangeRequested(not self.value))
+        return self
+
+    def show(self, value: bool) -> None:
+        with self.prevent(Switch.Changed):
+            self.value = value
 
 
 class _Card(Vertical):

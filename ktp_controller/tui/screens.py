@@ -36,6 +36,7 @@ import ktp_controller.tui.status
 __all__ = [
     "ConnectionAware",
     "CreateJobScreen",
+    "DisableAutoControlScreen",
     "EventScreen",
     "JobsScreen",
     "MainScreen",
@@ -510,6 +511,68 @@ class CreateJobScreen(ModalScreen[_NewJob | None], ConnectionAware):
     @on(Button.Pressed, "#cancel")
     def cancel(self) -> None:
         self.dismiss(None)
+
+
+class DisableAutoControlScreen(ModalScreen[bool], ConnectionAware):
+    """Asks whether to really disable auto control. Dismissed with
+    True if so.
+    """
+
+    AUTO_FOCUS = "#cancel"
+
+    BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(False)", "Cancel")]
+
+    DEFAULT_CSS = """
+    DisableAutoControlScreen {
+      align: center middle;
+    }
+
+    #disable-auto-control {
+      width: 64;
+      height: auto;
+      max-height: 100%;
+      border: solid $accent;
+      background: $surface;
+      padding: 0 2;
+    }
+
+    #disable-auto-control-buttons {
+      height: auto;
+      align: center middle;
+      margin-top: 1;
+    }
+
+    #disable-auto-control-buttons Button {
+      margin: 0 1;
+    }
+    """
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="disable-auto-control", can_focus=False):
+            yield Static("Disable auto control?")
+            yield Static(
+                "Exam packages will no longer be prepared, started, stopped or "
+                "archived automatically, and Exam-O-Matic cannot change the "
+                "student access code."
+            )
+            with Horizontal(id="disable-auto-control-buttons"):
+                yield Button("Cancel", id="cancel")
+                yield Button("Disable", id="disable", variant="error")
+
+    def on_mount(self) -> None:
+        self.connection_changed()
+
+    def connection_changed(self) -> None:
+        for button in self.query("#disable").results(Button):
+            button.disabled = not _api_state(self).is_connected
+
+    @on(Button.Pressed, "#disable")
+    def disable(self) -> None:
+        self.dismiss(True)
+
+    @on(Button.Pressed, "#cancel")
+    def cancel(self) -> None:
+        self.dismiss(False)
 
 
 class MainScreen(_ApiScreen, ConnectionAware):
