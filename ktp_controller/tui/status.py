@@ -389,7 +389,7 @@ class _ControllerCard(_Card):
     }
 
     /* The switch alone shows the focus too faintly. */
-    _ControllerCard #auto-control:focus-within #auto-control-state {
+    _ControllerCard #auto-control-state.-switch-focused {
       text-style: reverse;
     }
     """
@@ -404,6 +404,17 @@ class _ControllerCard(_Card):
 
     def on_mount(self) -> None:
         self.__show_switch_row(False)
+
+    # A :focus-within selector would leave the style on after the focus
+    # has left. The switch is the only widget here which takes focus.
+    def on_descendant_focus(self) -> None:
+        self.__mark_switch_focused(True)
+
+    def on_descendant_blur(self) -> None:
+        self.__mark_switch_focused(False)
+
+    def __mark_switch_focused(self, focused: bool) -> None:
+        self.query_one("#auto-control-state").set_class(focused, "-switch-focused")
 
     def __show_switch_row(self, show: bool) -> None:
         self.query_one("#auto-control").display = show
