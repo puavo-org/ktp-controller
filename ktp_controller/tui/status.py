@@ -41,7 +41,7 @@ _IMAGE_NAME_WIDTH = 28
 
 # The agent reports at least every 30 seconds, so this old a report
 # means that reports are no longer arriving.
-_STALE_REPORT_AGE = datetime.timedelta(seconds=60)
+_STALE_REPORT_AGE = datetime.timedelta(seconds=35)
 
 # The row of the controller card which has a switch.
 _AUTO_CONTROL_LABEL = "Auto control"
