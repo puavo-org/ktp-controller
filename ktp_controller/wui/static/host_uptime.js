@@ -29,6 +29,19 @@
     if (valueIcon !== null) {
       KtpWui.setHidden(valueIcon, !warn);
     }
+
+    // The title is marked for the disk space, too.
+    const header = document.getElementById("host-info-header");
+    if (header !== null) {
+      const error = header.dataset.diskSeverity === "error";
+      const warnTitle = !error && (warn || header.dataset.diskSeverity === "warning");
+      header.classList.toggle("value-error", error);
+      header.classList.toggle("value-warning", warnTitle);
+      const headerIcon = document.getElementById("host-info-header-icon");
+      if (headerIcon !== null) {
+        KtpWui.setHidden(headerIcon, !(error || warnTitle));
+      }
+    }
   }
 
   KtpWui.startTicking(update, TICK_MS);
