@@ -2,6 +2,7 @@
 import asyncio
 import datetime
 import logging
+import re
 
 # Third-party imports
 import httpx2
@@ -807,6 +808,12 @@ def _age_line(app):
     return _text(widget) if widget.display else None
 
 
+def _age_seconds(app):
+    match = re.fullmatch(r"Status received (\d+) seconds? ago", _age_line(app))
+    assert match
+    return int(match.group(1))
+
+
 @pytest.mark.anyio
 async def test_age_of_the_queried_status_report_is_shown(api):
     api.report = _status_report()
@@ -816,9 +823,8 @@ async def test_age_of_the_queried_status_report_is_shown(api):
     async with app.run_test() as pilot:
         await _wait_until(pilot, lambda: _age_line(app) is not None)
 
-        assert _age_line(app) == (
-            f"Status received {_local(api.report['created_at'])} (5 minutes ago)"
-        )
+        # Counted in seconds, however long ago it was.
+        assert 310 <= _age_seconds(app) < 330
 
 
 @pytest.mark.anyio
@@ -830,23 +836,43 @@ async def test_age_of_the_status_report_grows(api, mocker):
     async with app.run_test() as pilot:
         await _wait_until(pilot, lambda: _age_line(app) is not None)
 
-        await _wait_until(pilot, lambda: _age_line(app).endswith("(2 seconds ago)"))
+        await _wait_until(
+            pilot, lambda: _age_line(app) == "Status received 2 seconds ago"
+        )
 
 
 @pytest.mark.anyio
 async def test_status_age_follows_the_pushed_reports(api, make_v4_status_report):
     api.report = _status_report()
     api.report["created_at"] = _from_now(hours=-2)
-    pushed_report = make_v4_status_report()
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until(pilot, lambda: _age_line(app) is not None)
-        assert _age_line(app).endswith("(2 hours ago)")
+        assert _age_seconds(app) >= 7200
 
+        pushed_report = make_v4_status_report()
+        pushed_report["created_at"] = _from_now()
         await api.websocket.send_status_report(pushed_report)
-        received = f"Status received {_local(pushed_report['created_at'])} ("
-        await _wait_until(pilot, lambda: _age_line(app).startswith(received))
+        await _wait_until(pilot, lambda: _age_seconds(app) < 60)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("width", [80, 160])
+async def test_status_age_is_centered_below_the_cards(api, width):
+    api.report = _status_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(width, 80)) as pilot:
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+        await pilot.pause()
+
+        line = app.screen.query_one("#status-age", Static)
+        cards = app.screen.query_one(ktp_controller.tui.status.StatusCards)
+        assert line.region.y == cards.region.bottom + 1
+        assert line.region.x == cards.region.x
+        assert line.region.width == cards.region.width
+        assert line.styles.text_align == "center"
 
 
 @pytest.mark.anyio
