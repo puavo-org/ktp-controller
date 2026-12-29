@@ -41,6 +41,7 @@ __all__ = [
     "EventScreen",
     "JobsScreen",
     "MainScreen",
+    "StopExamPackageScreen",
 ]
 
 
@@ -69,6 +70,14 @@ def _error_detail(api_error: httpx2.HTTPError) -> str:
 
 
 _NOT_CONNECTED_TEXT = "Not connected to the API"
+
+# What is being done by a command for the current exam package.
+_EXAM_PACKAGE_ACTIONS = {
+    ktp_controller.messages.Command.PREPARE_CURRENT_EXAM_PACKAGE: "Preparing",
+    ktp_controller.messages.Command.START_CURRENT_EXAM_PACKAGE: "Starting",
+    ktp_controller.messages.Command.STOP_CURRENT_EXAM_PACKAGE: "Stopping",
+    ktp_controller.messages.Command.ARCHIVE_CURRENT_EXAM_PACKAGE: "Archiving",
+}
 
 
 class _Clock(Static):
@@ -607,6 +616,21 @@ class DisableAutoControlScreen(_ConfirmScreen):
         )
 
 
+class StopExamPackageScreen(_ConfirmScreen):
+    """Asks whether to really stop the current exam package."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            question="Stop the current exam package?",
+            consequences=(
+                "The exams of all students who have not finished are ended. "
+                "This cannot be undone."
+            ),
+            confirm_label="Stop",
+            confirm_id="stop",
+        )
+
+
 class MainScreen(_ApiScreen, ConnectionAware):
     """The status."""
 
@@ -677,6 +701,55 @@ class MainScreen(_ApiScreen, ConnectionAware):
                 markup=False,
             )
 
+    @on(ktp_controller.tui.status.ExamPackageCommandRequested)
+    def change_exam_package_state(
+        self, event: ktp_controller.tui.status.ExamPackageCommandRequested
+    ) -> None:
+        command = event.command
+        if command != ktp_controller.messages.Command.STOP_CURRENT_EXAM_PACKAGE:
+            self.__send_exam_package_command(command)
+            return
+
+        def stop(confirmed: bool | None) -> None:
+            if confirmed:
+                self.__send_exam_package_command(command)
+
+        self.app.push_screen(StopExamPackageScreen(), stop)
+
+    def __send_exam_package_command(
+        self, command: ktp_controller.messages.Command
+    ) -> None:
+        state = _api_state(self)
+        # The button can be pressed again before it gets disabled.
+        if state.is_exam_package_command_pending:
+            return
+        state.is_exam_package_command_pending = True
+        self.status_changed()
+        self.run_worker(self.__command_exam_package(state, command))
+
+    async def __command_exam_package(
+        self,
+        state: ktp_controller.tui.connection.ApiState,
+        command: ktp_controller.messages.Command,
+    ) -> None:
+        error = None
+        try:
+            command_uuid = await ktp_controller.api.client.async_command(command)
+            result = await state.command_results.wait(command_uuid)
+        except httpx2.HTTPError as api_error:
+            error = _error_detail(api_error)
+        else:
+            if not result.command_status.is_ok:
+                error = result.error_message
+        state.is_exam_package_command_pending = False
+        self.status_changed()
+        if error is not None:
+            self.notify(
+                f"{_EXAM_PACKAGE_ACTIONS[command]} the exam package failed: {error}",
+                severity="error",
+                markup=False,
+            )
+
     def status_changed(self) -> None:
         state = _api_state(self)
         report = state.status_report
@@ -691,7 +764,13 @@ class MainScreen(_ApiScreen, ConnectionAware):
         # app is closing.
         for cards in self.query(ktp_controller.tui.status.StatusCards):
             try:
-                cards.show(report, upcoming_exam_packages)
+                cards.show(
+                    report,
+                    upcoming_exam_packages,
+                    is_exam_package_command_pending=(
+                        state.is_exam_package_command_pending
+                    ),
+                )
             except ValueError as value_error:
                 error = f"Invalid status from the API: {value_error}"
                 cards.show(None, [])

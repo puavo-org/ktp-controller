@@ -90,6 +90,8 @@ class ApiState:
     # Why the latest query of the status failed, empty if it did not.
     status_error: str = ""
     command_results: CommandResults = dataclasses.field(default_factory=CommandResults)
+    # A command for the current exam package has no result yet.
+    is_exam_package_command_pending: bool = False
 
 
 def _parse_message(

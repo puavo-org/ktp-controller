@@ -24,6 +24,7 @@ import ktp_controller.wui.schemas
 
 __all__ = [
     "AutoControlSwitch",
+    "ExamPackageCommandRequested",
     "StatusCards",
     "format_report_age",
     "format_time",
@@ -252,7 +253,8 @@ def _current_exam_package_content(
 
     state = "???" if info.state is None else info.state.value.capitalize()
     if info.end_severity:
-        state += " (overtime)"
+        # On a line of its own, to leave room for the button.
+        state += "\n(overtime)"
 
     # Once started, being late is not worth telling anymore.
     start_time = format_time(info.scheduled_start_time)
@@ -403,6 +405,14 @@ def _styled_value(
     return Content.assemble((f"{value} ⚠", _SEVERITY_STYLES[severity]))
 
 
+class ExamPackageCommandRequested(Message):
+    """The button of the current exam package was pressed."""
+
+    def __init__(self, command: ktp_controller.messages.Command) -> None:
+        super().__init__()
+        self.command = command
+
+
 class _ExamPackageCard(_Card):
     """Like other cards, but the first row, the state, has a button
     for changing it. The other rows are in a body of their own.
@@ -424,11 +434,6 @@ class _ExamPackageCard(_Card):
       margin-left: 1;
     }
     """
-
-    class CommandRequested(Message):
-        def __init__(self, command: ktp_controller.messages.Command) -> None:
-            super().__init__()
-            self.command = command
 
     def __init__(self, title: str, *, id: str) -> None:
         super().__init__(title, id=id)
@@ -483,7 +488,7 @@ class _ExamPackageCard(_Card):
     def request_command(self, event: Button.Pressed) -> None:
         event.stop()
         if self.__command is not None:
-            self.post_message(self.CommandRequested(self.__command))
+            self.post_message(ExamPackageCommandRequested(self.__command))
 
 
 class _ControllerCard(_Card):
@@ -598,7 +603,7 @@ class StatusCards(Container):
         yield _ControllerCard("CONTROLLER INFO", id="controller-info")
         yield _Card("ABITTI2", id="abitti2-info")
         yield _Card("HOST SYSTEM", id="host-info")
-        yield _Card("CURRENT EXAM PACKAGE", id="current-exam-package")
+        yield _ExamPackageCard("CURRENT EXAM PACKAGE", id="current-exam-package")
         yield _Card("UPCOMING EXAM PACKAGE", id="upcoming-exam-package")
 
     def on_resize(self, event: events.Resize) -> None:
@@ -610,16 +615,30 @@ class StatusCards(Container):
         self,
         report: dict[str, typing.Any] | None,
         upcoming_exam_packages: list[dict[str, typing.Any]],
+        *,
+        is_exam_package_command_pending: bool = False,
     ) -> None:
         now = datetime.datetime.now(datetime.UTC)
         info = ktp_controller.wui.landing.info
         controller_info = info.get_controller_info(report)
+        is_stale = report is not None and _is_stale(report, now)
         self.query_one(_ControllerCard).show_controller(
             _controller_content(controller_info, now),
             is_enabled=(
                 controller_info is not None and controller_info.is_auto_control_enabled
             ),
-            is_stale=report is not None and _is_stale(report, now),
+            is_stale=is_stale,
+        )
+        exam_package_info = info.get_exam_package_info(report)
+        self.query_one(_ExamPackageCard).show_exam_package(
+            _current_exam_package_content(exam_package_info, now),
+            state=None if exam_package_info is None else exam_package_info.state,
+            is_changeable=(
+                controller_info is not None
+                and not controller_info.is_auto_control_enabled
+                and not is_stale
+                and not is_exam_package_command_pending
+            ),
         )
         for card_id, content in (
             (
@@ -627,10 +646,6 @@ class StatusCards(Container):
                 _abitti2_content(info.get_abitti2_info(report, now), now),
             ),
             ("host-info", _host_content(info.get_host_info(report), now)),
-            (
-                "current-exam-package",
-                _current_exam_package_content(info.get_exam_package_info(report), now),
-            ),
             (
                 "upcoming-exam-package",
                 _upcoming_exam_package_content(
