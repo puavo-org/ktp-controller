@@ -581,9 +581,20 @@ class MainScreen(_ApiScreen, ConnectionAware):
 
     AUTO_FOCUS = "#status"
 
+    DEFAULT_CSS = """
+    #status-age {
+      width: 1fr;
+      height: 1;
+      padding: 0 1;
+      color: $foreground 60%;
+    }
+    """
+
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
+        # Outside of the scrolled area, so that it stays in sight.
+        yield Static(id="status-age", markup=False)
         with VerticalScroll(id="status"):
             yield ktp_controller.tui.status.StatusCards()
         yield _ClockFooter()
@@ -653,7 +664,16 @@ class MainScreen(_ApiScreen, ConnectionAware):
             except ValueError as value_error:
                 error = f"Invalid status from the API: {value_error}"
                 cards.show(None, [])
+                report = None
             self.show_api_error(error)
+            self.__show_report_age(report)
+
+    def __show_report_age(self, report: dict[str, typing.Any] | None) -> None:
+        widget = self.query_one("#status-age", Static)
+        widget.display = report is not None
+        if report is not None:
+            now = datetime.datetime.now(datetime.UTC)
+            widget.update(ktp_controller.tui.status.format_report_age(report, now))
 
 
 class JobsScreen(_PollingScreen):
