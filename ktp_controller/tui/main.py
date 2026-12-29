@@ -45,8 +45,8 @@ class KtpTuiApp(App[None]):
     def __init__(self) -> None:
         super().__init__()
         self.api_state = ktp_controller.tui.connection.ApiState()
-        # Set when the status has to be queried.
-        self.__is_status_outdated = asyncio.Event()
+        # Set when the upcoming exam packages have to be queried.
+        self.__are_upcoming_exam_packages_outdated = asyncio.Event()
 
     def on_mount(self) -> None:
         self.run_worker(
@@ -60,14 +60,16 @@ class KtpTuiApp(App[None]):
 
     def __handle_connected(self) -> None:
         self.api_state.is_connected = True
-        self.__is_status_outdated.set()
-        self.run_worker(self.__query_status, group="status", exclusive=True)
+        self.__are_upcoming_exam_packages_outdated.set()
+        self.run_worker(
+            self.__query_upcoming_exam_packages, group="status", exclusive=True
+        )
         self.__show_connection()
 
     def __handle_status_report(self, status_report: dict[str, typing.Any]) -> None:
         self.api_state.status_report = status_report
-        # The upcoming exam packages are not in the report.
-        self.__is_status_outdated.set()
+        # They might have changed along with the status.
+        self.__are_upcoming_exam_packages_outdated.set()
         self.__show_status()
 
     def __handle_command_result(
@@ -82,22 +84,15 @@ class KtpTuiApp(App[None]):
         self.api_state = ktp_controller.tui.connection.ApiState(is_connected=False)
         self.__show_connection()
 
-    async def __query_status(self) -> typing.NoReturn:
-        """Queries what the websocket does not tell, every time the
-        status is outdated.
+    async def __query_upcoming_exam_packages(self) -> typing.NoReturn:
+        """The status report comes over the websocket, but the upcoming
+        exam packages are not in it.
         """
         while True:
-            await self.__is_status_outdated.wait()
-            self.__is_status_outdated.clear()
+            await self.__are_upcoming_exam_packages_outdated.wait()
+            self.__are_upcoming_exam_packages_outdated.clear()
             state = self.api_state
             try:
-                # The latest report is shown until a new one arrives.
-                if state.status_report is None:
-                    status_report = (
-                        await ktp_controller.api.client.get_last_status_report()
-                    )
-                    # A newer one might have arrived in the meantime.
-                    state.status_report = state.status_report or status_report
                 state.upcoming_exam_packages = (
                     await ktp_controller.api.client.get_upcoming_exam_packages()
                 )
