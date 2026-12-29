@@ -16,6 +16,7 @@ from textual.screen import ModalScreen
 
 # Internal imports
 import ktp_controller.api.client
+import ktp_controller.messages
 import ktp_controller.tui.connection
 import ktp_controller.tui.screens
 
@@ -52,6 +53,7 @@ class KtpTuiApp(App[None]):
             ktp_controller.tui.connection.listen(
                 on_connected=self.__handle_connected,
                 on_status_report=self.__handle_status_report,
+                on_command_result=self.__handle_command_result,
                 on_disconnected=self.__handle_disconnected,
             )
         )
@@ -68,8 +70,14 @@ class KtpTuiApp(App[None]):
         self.__is_status_outdated.set()
         self.__show_status()
 
+    def __handle_command_result(
+        self, result: ktp_controller.messages.CommandResultData
+    ) -> None:
+        self.api_state.command_results.add(result)
+
     def __handle_disconnected(self) -> None:
         self.workers.cancel_group(self, "status")
+        self.api_state.command_results.close()
         # What was known might not be true anymore.
         self.api_state = ktp_controller.tui.connection.ApiState(is_connected=False)
         self.__show_connection()
