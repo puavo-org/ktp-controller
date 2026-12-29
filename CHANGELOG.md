@@ -80,8 +80,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Web UI: the Controller info card on the front page, including the
-  auto control switch, follows changes without a page load.
+- Web UI: the Controller info, Abitti2 and Host system cards on the
+  front page, including the auto control switch, follow changes
+  without a page load, like the exam package cards.
 
 - Web UI: a warning about the host's uptime no longer marks the free
   disk space as well.
