@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shows what the agent has last reported, and it cannot be used when
   there has been no report for a minute.
 
+- TUI: when auto control is disabled, a button beside the state of the
+  current exam package prepares, starts, stops or archives it. Stopping
+  asks for a confirmation first. A refused or failed command is told
+  about.
+
 - TUI: a background job is run when KTP Controller is idle, optionally
   not before a given time. There can be only one pending or running job
   of each type, and only a pending one can be cancelled.
