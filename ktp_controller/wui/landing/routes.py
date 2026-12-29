@@ -59,6 +59,10 @@ class _Card:
     required_permission: str | None
 
 
+# Hardcoded until a "wui.actions.toggle-auto-control" permission and
+# its action endpoint exist.
+_CAN_TOGGLE_AUTO_CONTROL = False
+
 # Cards shown on the landing page, in display order.
 _CARDS = (
     _Card(key="controller_info", required_permission=None),
@@ -200,9 +204,7 @@ async def _get_landing(
         "exam_package_state_labels": _get_exam_package_state_labels(_),
         "nav_severity": get_nav_severity(report, session.locale),
         "current_path": request.url.path,
-        # Hardcoded until a "wui.actions.toggle-auto-control" permission
-        # and its action endpoint exist.
-        "can_toggle_auto_control": False,
+        "can_toggle_auto_control": _CAN_TOGGLE_AUTO_CONTROL,
         "student_state_counts": student_state_counts,
         "state_labels": state_labels,
         "disk_space_stage_labels": disk_space_stage_labels,
@@ -219,6 +221,28 @@ async def _get_landing(
     # Otherwise return the full page
     return _templates.TemplateResponse(
         request, name="landing_index.html.j2", context=context
+    )
+
+
+@router.get("/controller_info", response_class=fastapi.responses.HTMLResponse)
+@ktp_controller.wui.auth.require_permission("wui.landing.view")
+async def _get_controller_info_card(
+    request: fastapi.Request,
+    session: ktp_controller.wui.auth.Session = fastapi.Depends(
+        ktp_controller.wui.auth.get_current_session
+    ),
+) -> fastapi.responses.HTMLResponse:
+    report = await ktp_controller.api.client.get_last_status_report()
+
+    request.state.locale = session.locale
+
+    context = {
+        "controller_info": info.get_controller_info(report),
+        "can_toggle_auto_control": _CAN_TOGGLE_AUTO_CONTROL,
+        "locale": session.locale,
+    }
+    return _templates.TemplateResponse(
+        request, name="partials/controller_info_card.html.j2", context=context
     )
 
 

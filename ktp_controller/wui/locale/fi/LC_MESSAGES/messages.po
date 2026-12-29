@@ -78,7 +78,7 @@ msgid "Disconnected"
 msgstr "Yhteys katkennut"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:217
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:58
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:62
 msgid "Idle"
 msgstr "Jouten"
 
@@ -106,14 +106,14 @@ msgstr ""
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/invigilator_index.html.j2:33
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:26
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:59
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:63
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:66
 msgid "Yes"
 msgstr "Kyllä"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/invigilator_index.html.j2:34
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:27
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:59
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:63
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:66
 msgid "No"
 msgstr "Ei"
@@ -239,57 +239,57 @@ msgstr "Ei hakua '%(query)s' vastaavia kokelaita"
 msgid "No students"
 msgstr "Ei kokelaita"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:85
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:89
 msgid "Expired"
 msgstr "Vanhentunut"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:91
 #, python-format
 msgid "%(num)s day left"
 msgid_plural "%(num)s days left"
 msgstr[0] "%(num)s päivä jäljellä"
 msgstr[1] "%(num)s päivää jäljellä"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:91
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:95
 #, python-format
 msgid "%(num)s hour left"
 msgid_plural "%(num)s hours left"
 msgstr[0] "%(num)s tunti jäljellä"
 msgstr[1] "%(num)s tuntia jäljellä"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:132
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:136
 msgid "Plenty"
 msgstr "Runsaasti"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:133
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:137
 msgid "Moderate"
 msgstr "Kohtalaisesti"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:134
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:138
 msgid "Low"
 msgstr "Vähän"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:135
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:139
 msgid "Critical"
 msgstr "Loppunut"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:144
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:148
 msgid "Ready"
 msgstr "Valmis"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:145
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:149
 msgid "Running"
 msgstr "Käynnissä"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:146
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:150
 msgid "Stopping"
 msgstr "Pysäytetään"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:147
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:151
 msgid "Stopped"
 msgstr "Pysäytetty"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:148
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/routes.py:152
 msgid "Archived"
 msgstr "Arkistoitu"
 
@@ -306,7 +306,7 @@ msgstr "Abitti2"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:36
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:78
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:15
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:19
 msgid "Version"
 msgstr "Versio"
 
@@ -316,7 +316,7 @@ msgstr "Varmenne vanhenee"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:59
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:115
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:64
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:68
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:98
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:70
 msgid "Not available yet."
@@ -327,13 +327,13 @@ msgid "Host system"
 msgstr "Isäntäjärjestelmä"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:88
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:19
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:23
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:60
 msgid "Started at"
 msgstr "Käynnistetty"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:93
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:27
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:31
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:64
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:86
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:54
@@ -343,7 +343,7 @@ msgid "{n} minute ago"
 msgstr "{n} minuutti sitten"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:94
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:28
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:32
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:65
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:87
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:55
@@ -353,7 +353,7 @@ msgid "{n} minutes ago"
 msgstr "{n} minuuttia sitten"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:95
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:29
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:33
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:66
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:88
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:56
@@ -363,7 +363,7 @@ msgid "{n} hour ago"
 msgstr "{n} tunti sitten"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:96
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:30
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:34
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:67
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:89
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:57
@@ -373,7 +373,7 @@ msgid "{n} hours ago"
 msgstr "{n} tuntia sitten"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:97
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:35
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:68
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:90
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:58
@@ -383,7 +383,7 @@ msgid "{n} day ago"
 msgstr "{n} päivä sitten"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:98
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:32
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:36
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:69
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:91
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:59
@@ -396,22 +396,22 @@ msgstr "{n} päivää sitten"
 msgid "Free disk space"
 msgstr "Vapaa levytila"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:7
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:11
 msgid "Controller info"
 msgstr "Ohjaimen tiedot"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:25
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:29
 #, python-brace-format
 msgid "{n} second ago"
 msgstr "{n} sekunti sitten"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:26
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:30
 #, python-brace-format
 msgid "{n} seconds ago"
 msgstr "{n} sekuntia sitten"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:38
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:50
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:42
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:54
 msgid "Auto control"
 msgstr "Automaattiohjaus"
 

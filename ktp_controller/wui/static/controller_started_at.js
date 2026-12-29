@@ -44,5 +44,8 @@
     }
   }
 
+  // A live-update swap replaces the whole card - refresh immediately
+  // instead of waiting up to TICK_MS for the next tick.
+  document.addEventListener("htmx:afterSwap", update);
   KtpWui.startTicking(update, TICK_MS);
 })();

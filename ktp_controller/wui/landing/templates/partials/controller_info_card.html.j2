@@ -1,5 +1,9 @@
 {% import "partials/_severity.html.j2" as severity_macros %}
-<article>
+<article id="controller-info-card"
+         hx-get="{{ prefix }}/controller_info"
+         hx-trigger="live-update from:body throttle:2s"
+         hx-target="this"
+         hx-swap="outerHTML">
     {% set controller_severity = controller_info.severity if controller_info else None %}
     {% set auto_control_severity = controller_info.auto_control_severity if controller_info else None %}
     <header id="controller-info-header"{% if controller_severity %} class="value-{{ controller_severity }}"{% endif %}{% if auto_control_severity %} data-auto-control-off{% endif %}>
