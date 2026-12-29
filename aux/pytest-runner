@@ -28,8 +28,24 @@ case "$mode" in
                     --log-level=WARNING \
                     --doctest-modules \
                     -vv \
+                    --ignore="${tests_dir}/test_tui.py" \
                     "${tests_dir}" \
                     "${src_dir}"
+        # The TUI tests are slow, mostly waiting for the app under
+        # test, so they are run in parallel.
+        ${MAYBE_UV} coverage run \
+                    --rcfile="${project_root}/aux/coveragerc-parallel-tests" \
+                    --context=unit-test \
+                    --data-file=.coverage.pytest-tui \
+                    -m pytest \
+                    -rA \
+                    --show-capture=all \
+                    --ff \
+                    -x \
+                    --log-level=WARNING \
+                    -vv \
+                    -n 4 \
+                    "${tests_dir}/test_tui.py"
     ;;
     integration-test)
         ${MAYBE_UV} pytest \

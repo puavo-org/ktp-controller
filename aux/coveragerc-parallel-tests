@@ -1,0 +1,3 @@
+# For tests run by several pytest-xdist workers: measure them too.
+[run]
+patch = subprocess
