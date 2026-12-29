@@ -31,13 +31,16 @@
     if (valueIcon !== null) {
       KtpWui.setHidden(valueIcon, !warn);
     }
+    // The title is marked also when auto control is off.
     const header = document.getElementById("controller-info-header");
+    const warnTitle =
+      warn || (header !== null && header.dataset.autoControlOff !== undefined);
     if (header !== null) {
-      header.classList.toggle("value-warning", warn);
+      header.classList.toggle("value-warning", warnTitle);
     }
     const headerIcon = document.getElementById("controller-info-header-icon");
     if (headerIcon !== null) {
-      KtpWui.setHidden(headerIcon, !warn);
+      KtpWui.setHidden(headerIcon, !warnTitle);
     }
   }
 

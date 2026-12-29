@@ -24,10 +24,12 @@
 
         {% if "controller_info" in visible_card_keys %}
         <article>
-            <header id="controller-info-header">
+            {% set controller_severity = controller_info.severity if controller_info else None %}
+            {% set auto_control_severity = controller_info.auto_control_severity if controller_info else None %}
+            <header id="controller-info-header"{% if controller_severity %} class="value-{{ controller_severity }}"{% endif %}{% if auto_control_severity %} data-auto-control-off{% endif %}>
                 <span class="value-with-icon">
                     {{ _("Controller info") }}
-                    {{ severity_macros.icon(id="controller-info-header-icon", hidden=True) }}
+                    {{ severity_macros.icon(id="controller-info-header-icon", hidden=not controller_severity) }}
                 </span>
             </header>
             {% if controller_info %}
@@ -58,7 +60,8 @@
                 </tr>
                 <tr>
                     <td>{{ _("Auto control") }}</td>
-                    <td>
+                    <td id="controller-auto-control-cell"{% if auto_control_severity %} class="value-{{ auto_control_severity }}"{% endif %}>
+                        <span class="value-with-icon">
                         {# Not wired to an action yet: add
                            hx-post="{{ prefix }}/actions/toggle-auto-control"
                            hx-swap="none" (dispatching
@@ -71,6 +74,8 @@
                                aria-label="{{ _('Auto control') }}"
                                {{ "checked" if controller_info.is_auto_control_enabled else "" }}
                                {{ "" if can_toggle_auto_control else "disabled" }}>
+                        {% if auto_control_severity %}{{ severity_macros.icon() }}{% endif %}
+                        </span>
                     </td>
                 </tr>
                 <tr>
