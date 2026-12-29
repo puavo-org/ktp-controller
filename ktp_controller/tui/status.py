@@ -379,9 +379,9 @@ class _ControllerCard(_Card):
       width: auto;
     }
 
-    /* As wide as "Off", so that the switch stays put. */
+    /* As wide as "Off ⚠", so that the switch stays put. */
     _ControllerCard #auto-control-state {
-      min-width: 3;
+      min-width: 5;
     }
 
     _ControllerCard AutoControlSwitch {
@@ -435,9 +435,11 @@ class _ControllerCard(_Card):
         switch = self.query_one(AutoControlSwitch)
         switch.show(is_enabled)
         switch.disabled = is_stale
-        state = "On" if is_enabled else "Off"
+        state = Content("On")
+        if not is_enabled:
+            state = Content.assemble(("Off ⚠", _SEVERITY_STYLES[_Severity.WARNING]))
         if is_stale:
-            state += " (no recent status)"
+            state = Content.assemble(state, " (no recent status)")
         self.query_one("#auto-control-state", Static).update(state)
 
         index = [row.label for row in content.rows].index(_AUTO_CONTROL_LABEL)
