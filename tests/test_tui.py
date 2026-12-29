@@ -31,7 +31,7 @@ import ktp_controller.tui.connection
 import ktp_controller.tui.main
 import ktp_controller.tui.screens as screens
 import ktp_controller.tui.status
-from ktp_controller import WORKDIR
+from ktp_controller import VERSION, WORKDIR
 
 
 def _job(uuid, state, *, finished_ago=None):
@@ -68,43 +68,72 @@ def _from_now(**delta):
     ).isoformat()
 
 
-def _status_report(
-    *,
-    started_ago=3 * 3600,
-    free_bytes=100 * 1024**3,
-    cert_expires_in_days=100,
-    exam_package=None,
-):
-    return {
-        "created_at": _from_now(),
-        "ktp_controller": {
-            "version": "1.2.3",
-            "started_at": _from_now(seconds=-started_ago),
-            "is_auto_control_enabled": True,
-            "is_idle": False,
-            "settings": {"hostname": "[not markup]"},
-            "current_exam_package": exam_package,
-        },
-        "abitti2": {
-            "version": "1.42.0",
-            "domain": "some-name.koe.abitti.net",
-            "cert": {"expires_at": _from_now(days=cert_expires_in_days, hours=1)},
-        },
-        "os": {
-            "puavo_os_image_release": "Indium",
-            "puavo_os_image_name": "indium.img",
-            "stats": {
-                "disk_usage": [{"dirpath": WORKDIR, "free": free_bytes}],
-                "uptime": 9 * 86400 + 60,
-            },
-        },
-    }
+@pytest.fixture
+def make_report(make_v4_status_report):
+    """A status report which has something on every card."""
+
+    def _make(
+        *,
+        started_ago=3 * 3600,
+        free_bytes=100 * 1024**3,
+        cert_expires_in_days=100,
+        exam_package=None,
+    ):
+        current_exam_package = None
+        if exam_package is not None:
+            current_exam_package = {
+                "uuid": str(uuid.uuid4()),
+                "state_changed_at": None,
+                "archived_at": None,
+                "scheduled_lock_time": _from_now(),
+                **exam_package,
+            }
+        report = make_v4_status_report(
+            created_at=_from_now(),
+            domain="some-name.koe.abitti.net",
+            abitti2_version="1.42.0",
+            is_auto_control_enabled=True,
+            current_exam_package=current_exam_package,
+        )
+        report["ktp_controller"]["started_at"] = _from_now(seconds=-started_ago)
+        report["ktp_controller"]["settings"]["hostname"] = "[not markup]"
+        report["abitti2"]["cert"] = {
+            "domains": ["some-name.koe.abitti.net"],
+            "expires_at": _from_now(days=cert_expires_in_days, hours=1),
+        }
+        report["os"].update(
+            puavo_os_image_release="Indium", puavo_os_image_name="indium.img"
+        )
+        report["os"]["stats"].update(
+            disk_usage=[
+                {
+                    "dirpath": WORKDIR,
+                    "total": 200 * 1024**3,
+                    "used": 100 * 1024**3,
+                    "free": free_bytes,
+                }
+            ],
+            uptime=9 * 86400 + 60,
+        )
+        return report
+
+    return _make
+
+
+def _status_report_message(report_dict):
+    report_dict = dict(report_dict)
+    report_dict.pop("reported_at", None)
+    report = ktp_controller.schemas.StatusReport.model_validate(report_dict)
+    return ktp_controller.messages.StatusReportMessage(
+        data=ktp_controller.messages.StatusReportData(status_report=report)
+    )
 
 
 class _FakeUiWebsocket:
     """The ui_websocket of the API, served for real."""
 
-    def __init__(self):
+    def __init__(self, get_report):
+        self.__get_report = get_report
         self.is_down = False
         self.connections: set[websockets.ServerConnection] = set()
 
@@ -116,6 +145,11 @@ class _FakeUiWebsocket:
     async def handle(self, connection):
         self.connections.add(connection)
         try:
+            # The API asks the agent for a report when a client connects.
+            report = self.__get_report()
+            if report is not None:
+                message = _status_report_message(report)
+                await connection.send(message.model_dump_json())
             await connection.wait_closed()
         finally:
             self.connections.discard(connection)
@@ -131,13 +165,7 @@ class _FakeUiWebsocket:
         report_dict["abitti2"] = dict(
             report_dict["abitti2"], domain="some-name.koe.abitti.net"
         )
-        report_dict.pop("reported_at")
-        report = ktp_controller.schemas.StatusReport.model_validate(report_dict)
-        await self.send(
-            ktp_controller.messages.StatusReportMessage(
-                data=ktp_controller.messages.StatusReportData(status_report=report)
-            )
-        )
+        await self.send(_status_report_message(report_dict))
 
     async def go_down(self):
         self.is_down = True
@@ -150,7 +178,7 @@ class _FakeUiWebsocket:
 
 class _FakeApi:
     def __init__(self):
-        self.websocket = _FakeUiWebsocket()
+        self.websocket = _FakeUiWebsocket(lambda: self.report)
         self.jobs: list[dict] = []
         # Newest first, like the API lists them.
         self.events: list[dict] = []
@@ -675,8 +703,8 @@ _CARD_IDS = (
 
 
 @pytest.mark.anyio
-async def test_status_cards_show_the_status_report(api):
-    api.report = _status_report(
+async def test_status_cards_show_the_status_report(api, make_report):
+    api.report = make_report(
         exam_package={
             "state": "running",
             "scheduled_start_time": _from_now(hours=-1),
@@ -702,7 +730,7 @@ async def test_status_cards_show_the_status_report(api):
         exam_package = report["current_exam_package"]
         upcoming = api.upcoming_exam_packages[0]
         assert _card_lines(app, "controller-info") == [
-            "Version: 1.2.3",
+            f"Version: {VERSION}",
             f"Started at: {_local(report['started_at'])} (3 hours ago)",
             "Auto control: On",
             "Idle: No",
@@ -737,8 +765,8 @@ async def test_status_cards_show_the_status_report(api):
 
 
 @pytest.mark.anyio
-async def test_status_cards_mark_problems(api):
-    api.report = _status_report(
+async def test_status_cards_mark_problems(api, make_report):
+    api.report = make_report(
         started_ago=10,
         free_bytes=0,
         cert_expires_in_days=2,
@@ -805,8 +833,8 @@ async def test_status_cards_are_cleared_while_the_api_fails(api, make_v4_status_
 
 
 @pytest.mark.anyio
-async def test_invalid_status_report_is_told_about(api):
-    api.report = _status_report()
+async def test_invalid_status_report_is_told_about(api, make_report):
+    api.report = make_report()
     api.report["abitti2"]["domain"] = "not-abitti.example.invalid"
 
     app = ktp_controller.tui.main.KtpTuiApp()
@@ -830,8 +858,8 @@ def _age_seconds(app):
 
 
 @pytest.mark.anyio
-async def test_age_of_the_queried_status_report_is_shown(api):
-    api.report = _status_report()
+async def test_age_of_the_queried_status_report_is_shown(api, make_report):
+    api.report = make_report()
     api.report["created_at"] = _from_now(minutes=-5, seconds=-10)
 
     app = ktp_controller.tui.main.KtpTuiApp()
@@ -843,9 +871,9 @@ async def test_age_of_the_queried_status_report_is_shown(api):
 
 
 @pytest.mark.anyio
-async def test_age_of_the_status_report_grows(api, mocker):
+async def test_age_of_the_status_report_grows(api, make_report, mocker):
     mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 0.2)
-    api.report = _status_report()
+    api.report = make_report()
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
@@ -857,8 +885,10 @@ async def test_age_of_the_status_report_grows(api, mocker):
 
 
 @pytest.mark.anyio
-async def test_status_age_follows_the_pushed_reports(api, make_v4_status_report):
-    api.report = _status_report()
+async def test_status_age_follows_the_pushed_reports(
+    api, make_report, make_v4_status_report
+):
+    api.report = make_report()
     api.report["created_at"] = _from_now(hours=-2)
 
     app = ktp_controller.tui.main.KtpTuiApp()
@@ -874,8 +904,8 @@ async def test_status_age_follows_the_pushed_reports(api, make_v4_status_report)
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("width", [80, 160])
-async def test_status_age_is_centered_below_the_cards(api, width):
-    api.report = _status_report()
+async def test_status_age_is_centered_below_the_cards(api, make_report, width):
+    api.report = make_report()
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=(width, 80)) as pilot:
@@ -945,8 +975,8 @@ async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report
 
 
 @pytest.mark.anyio
-async def test_views_are_cleared_while_disconnected(api):
-    api.report = _status_report()
+async def test_views_are_cleared_while_disconnected(api, make_report):
+    api.report = make_report()
     api.jobs = [_job("a", "pending")]
     api.add_events(3)
 
@@ -1018,8 +1048,10 @@ async def test_status_cards_are_side_by_side_if_there_is_room(api, width, column
 
 
 @pytest.mark.anyio
-async def test_host_start_time_does_not_depend_on_the_age_of_the_report(api):
-    api.report = _status_report()
+async def test_host_start_time_does_not_depend_on_the_age_of_the_report(
+    api, make_report
+):
+    api.report = make_report()
     # A report made an hour ago, when the uptime was what it says.
     created_at = _from_now(hours=-1)
     api.report["created_at"] = created_at
@@ -1037,8 +1069,8 @@ async def test_host_start_time_does_not_depend_on_the_age_of_the_report(api):
 
 
 @pytest.mark.anyio
-async def test_status_cards_of_a_row_are_equally_tall(api):
-    api.report = _status_report()
+async def test_status_cards_of_a_row_are_equally_tall(api, make_report):
+    api.report = make_report()
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=(160, 40)) as pilot:
