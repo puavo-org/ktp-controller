@@ -42,6 +42,8 @@
             <td>{{ _("Auto control") }}</td>
             <td id="controller-auto-control-cell"{% if auto_control_severity %} class="value-{{ auto_control_severity }}"{% endif %}>
                 <span class="value-with-icon">
+                <span id="controller-auto-control-state">{{ _("On") if controller_info.is_auto_control_enabled else _("Off") }}</span>
+                {% if auto_control_severity %}{{ severity_macros.icon() }}{% endif %}
                 {# Not wired to an action yet: add
                    hx-post="{{ prefix }}/actions/toggle-auto-control"
                    hx-swap="none" (dispatching
@@ -54,7 +56,6 @@
                        aria-label="{{ _('Auto control') }}"
                        {{ "checked" if controller_info.is_auto_control_enabled else "" }}
                        {{ "" if can_toggle_auto_control else "disabled" }}>
-                {% if auto_control_severity %}{{ severity_macros.icon() }}{% endif %}
                 </span>
             </td>
         </tr>
