@@ -23,6 +23,7 @@ import ktp_controller.wui.schemas
 __all__ = [
     "AutoControlSwitch",
     "StatusCards",
+    "format_report_age",
     "format_time",
 ]
 
@@ -109,6 +110,14 @@ def _format_scheduled_time(
     else:
         relative = f"in {_duration(seconds)}"
     return f"{format_time(value)}\n({relative})"
+
+
+def format_report_age(report: dict[str, typing.Any], now: datetime.datetime) -> str:
+    """Tells how old the information of a status report is."""
+    created_at = datetime.datetime.fromisoformat(report["created_at"])
+    seconds = max(0, -_seconds_until(created_at, now))
+    age = _count(seconds, "second") if seconds < 60 else _duration(seconds)
+    return f"Status received {format_time(created_at)} ({age} ago)"
 
 
 def _yes_no(value: bool) -> str:
