@@ -162,8 +162,6 @@ _COMMANDS: dict[
     str,
     typing.Callable[[argparse.Namespace, typing.Any], typing.Awaitable[str | None]],
 ] = {
-    "enable_auto_control": _command_api_async_command,
-    "disable_auto_control": _command_api_async_command,
     "start_current_exam_package": _command_api_async_command,
     "stop_current_exam_package": _command_api_async_command,
     "archive_current_exam_package": _command_api_async_command,
