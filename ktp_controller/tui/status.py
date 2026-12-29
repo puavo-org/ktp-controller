@@ -379,7 +379,12 @@ class _ControllerCard(_Card):
       width: auto;
     }
 
+    /* As wide as "Off", so that the switch stays put. */
     _ControllerCard #auto-control-state {
+      min-width: 3;
+    }
+
+    _ControllerCard AutoControlSwitch {
       margin-left: 1;
     }
 
@@ -393,8 +398,8 @@ class _ControllerCard(_Card):
         yield from super().compose()
         with Horizontal(id="auto-control"):
             yield Static(id="auto-control-label", markup=False)
-            yield AutoControlSwitch()
             yield Static(id="auto-control-state", markup=False)
+            yield AutoControlSwitch()
         yield Static(classes="card-body-rest", markup=False)
 
     def on_mount(self) -> None:
