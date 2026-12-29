@@ -585,7 +585,8 @@ class MainScreen(_ApiScreen, ConnectionAware):
     #status-age {
       width: 1fr;
       height: 1;
-      padding: 0 1;
+      margin-top: 1;
+      text-align: center;
       color: $foreground 60%;
     }
     """
@@ -593,10 +594,9 @@ class MainScreen(_ApiScreen, ConnectionAware):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(classes="api-error", markup=False)
-        # Outside of the scrolled area, so that it stays in sight.
-        yield Static(id="status-age", markup=False)
         with VerticalScroll(id="status"):
             yield ktp_controller.tui.status.StatusCards()
+            yield Static(id="status-age", markup=False)
         yield _ClockFooter()
 
     def on_mount(self) -> None:

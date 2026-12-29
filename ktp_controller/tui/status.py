@@ -116,8 +116,7 @@ def format_report_age(report: dict[str, typing.Any], now: datetime.datetime) -> 
     """Tells how old the information of a status report is."""
     created_at = datetime.datetime.fromisoformat(report["created_at"])
     seconds = max(0, -_seconds_until(created_at, now))
-    age = _count(seconds, "second") if seconds < 60 else _duration(seconds)
-    return f"Status received {format_time(created_at)} ({age} ago)"
+    return f"Status received {_count(seconds, 'second')} ago"
 
 
 def _yes_no(value: bool) -> str:

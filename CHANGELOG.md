@@ -20,8 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screens are cleared until it is back. The local time of the host is
   shown at the right end of the footer.
 
-- TUI: the main screen tells when the shown status was received, and
-  how long ago that was.
+- TUI: the main screen tells below the cards how many seconds ago the
+  shown status was received.
 
 - TUI: auto control can be enabled and disabled with a switch on the
   main screen. Disabling asks for a confirmation first. The switch
