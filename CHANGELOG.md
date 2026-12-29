@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI: `change_student_access_code`. Change the code in the Web UI
   instead.
 
+- CLI: `enable_auto_control` and `disable_auto_control`. Use the
+  switch on the main screen of the TUI (`ktp-controller tui`) instead.
+
 ### Fixed
 
 - Web UI: the host system's start time on the front page was too late
