@@ -27,16 +27,35 @@ _DISK_SPACE_CRITICAL_THRESHOLD = 100 * _MIB
 _DISK_SPACE_LOW_THRESHOLD = 3 * _GIB
 _DISK_SPACE_MODERATE_THRESHOLD = 10 * _GIB
 
+# Below this, KTP Controller has just (re)started.
+_CONTROLLER_JUST_STARTED_THRESHOLD = datetime.timedelta(minutes=1)
+
 
 class ControllerInfo(ktp_controller.pydantic.BaseModel):
     version: pydantic.StrictStr
     started_at: ktp_controller.pydantic.DateTime
     is_auto_control_enabled: pydantic.StrictBool
     is_idle: pydantic.StrictBool
+    # The wall-clock time the start time is judged against.
+    now: ktp_controller.pydantic.DateTime
+
+    @property
+    def started_severity(self) -> ktp_controller.wui.schemas.Severity | None:
+        if self.now - self.started_at < _CONTROLLER_JUST_STARTED_THRESHOLD:
+            return ktp_controller.wui.schemas.Severity.WARNING
+        return None
+
+    @property
+    def auto_control_severity(self) -> ktp_controller.wui.schemas.Severity | None:
+        if not self.is_auto_control_enabled:
+            return ktp_controller.wui.schemas.Severity.WARNING
+        return None
 
     @property
     def severity(self) -> ktp_controller.wui.schemas.Severity | None:
-        return None
+        return ktp_controller.wui.schemas.highest_severity(
+            [self.started_severity, self.auto_control_severity]
+        )
 
 
 class Abitti2Info(ktp_controller.pydantic.BaseModel):

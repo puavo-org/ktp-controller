@@ -35,9 +35,6 @@ _CARD_GUTTER = 1
 # Long image names are folded to this width.
 _IMAGE_NAME_WIDTH = 28
 
-# The same limit as in the Web UI.
-_CONTROLLER_JUST_STARTED_THRESHOLD = datetime.timedelta(minutes=1)
-
 # The agent reports at least every 30 seconds, so this old a report
 # means that reports are no longer arriving.
 _STALE_REPORT_AGE = datetime.timedelta(seconds=60)
@@ -130,12 +127,9 @@ def _controller_content(
     if info is None:
         return _NOT_AVAILABLE
 
-    started_severity = None
-    uptime = datetime.timedelta(seconds=-_seconds_until(info.started_at, now))
-    if uptime < _CONTROLLER_JUST_STARTED_THRESHOLD:
-        started_severity = _Severity.WARNING
+    if info.started_severity is not None:
         # Shown in seconds, unlike the other times.
-        seconds = max(0, int(uptime.total_seconds()))
+        seconds = max(0, -_seconds_until(info.started_at, now))
         started_at = (
             f"{format_time(info.started_at)}\n({_count(seconds, 'second')} ago)"
         )
@@ -145,11 +139,11 @@ def _controller_content(
     return _Content(
         [
             _Row("Version", info.version),
-            _Row("Started at", started_at, started_severity),
+            _Row("Started at", started_at, info.started_severity),
             _Row(_AUTO_CONTROL_LABEL, "On" if info.is_auto_control_enabled else "Off"),
             _Row("Idle", _yes_no(info.is_idle)),
         ],
-        started_severity,
+        info.severity,
     )
 
 
