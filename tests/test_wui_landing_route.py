@@ -670,6 +670,8 @@ def test_landing_view_shows_warning_for_auto_control_being_off(
         'id="controller-auto-control-cell" class="value-warning"' in response.text
     ) is warns
     assert ("severity-icon" in nav_item) is warns
+    state = "On" if is_auto_control_enabled else "Off"
+    assert f'<span id="controller-auto-control-state">{state}</span>' in response.text
 
 
 def test_landing_view_shows_question_marks_without_host_uptime(
