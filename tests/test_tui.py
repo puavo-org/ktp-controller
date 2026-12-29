@@ -620,8 +620,7 @@ def _card_title(app, card_id):
     return _text(app.screen.query_one(f"#{card_id} .frame-title", Static))
 
 
-def _card_lines(app, card_id):
-    body = app.screen.query_one(f"#{card_id} .card-body", Static)
+def _body_lines(body):
     lines: list[str] = []
     for line in _text(body).splitlines():
         # An indented line continues the value of the line before.
@@ -629,6 +628,20 @@ def _card_lines(app, card_id):
             lines[-1] += f" {line.strip()}"
         else:
             lines.append(" ".join(line.split()))
+    return lines
+
+
+def _card_lines(app, card_id):
+    card = app.screen.query_one(f"#{card_id}")
+    lines = _body_lines(card.query_one(".card-body", Static))
+    # The controller card has a row with a switch in the middle.
+    for row in card.query("#auto-control"):
+        if not row.display:
+            continue
+        label = _text(row.query_one("#auto-control-label", Static)).strip()
+        state = _text(row.query_one("#auto-control-state", Static))
+        lines.append(f"{label} {state}")
+        lines += _body_lines(card.query_one(".card-body-rest", Static))
     return lines
 
 
@@ -925,3 +938,166 @@ async def test_status_cards_of_a_row_are_equally_tall(api):
         for card in app.screen.query_one("StatusCards").children:
             heights.setdefault(card.region.y, set()).add(card.region.height)
         assert [len(row_heights) for row_heights in heights.values()] == [1, 1]
+
+
+def _switch(app):
+    # Also while a modal is on top of it.
+    return app.screen_stack[0].query_one(ktp_controller.tui.status.AutoControlSwitch)
+
+
+def _commands(api):
+    return [
+        json["command"] for action, json in api.requests if action == "async_command"
+    ]
+
+
+async def _push_auto_control(api, make_v4_status_report, enabled, **kwargs):
+    kwargs.setdefault("created_at", datetime.datetime.now(datetime.UTC))
+    await api.websocket.send_status_report(
+        make_v4_status_report(is_auto_control_enabled=enabled, **kwargs)
+    )
+
+
+@pytest.mark.anyio
+async def test_auto_control_switch_follows_the_reports(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        # There is nothing to switch without a report.
+        assert not app.screen.query_one("#auto-control").display
+
+        for enabled in (True, False, True):
+            await _push_auto_control(api, make_v4_status_report, enabled)
+            await _wait_until(
+                pilot,
+                lambda enabled=enabled: (
+                    app.screen.query_one("#auto-control").display
+                    and _switch(app).value is enabled
+                ),
+            )
+            assert not _switch(app).disabled
+
+        assert _commands(api) == []
+
+
+@pytest.mark.anyio
+async def test_auto_control_is_enabled_at_once(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v4_status_report, False)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
+        await _wait_until(pilot, lambda: _commands(api) == ["enable_auto_control"])
+
+        assert isinstance(app.screen, screens.MainScreen)
+        # Not before a report says so.
+        assert not _switch(app).value
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["enter", "escape"])
+async def test_auto_control_disabling_is_cancelled_by_default(
+    api, make_v4_status_report, key
+):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v4_status_report, True)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        _switch(app).focus()
+        await pilot.press("space")
+        await _wait_until(
+            pilot,
+            lambda: isinstance(app.screen, screens.DisableAutoControlScreen),
+        )
+        assert app.focused is not None
+        assert app.focused.id == "cancel"
+
+        await pilot.press(key)
+        await _wait_until(pilot, lambda: isinstance(app.screen, screens.MainScreen))
+        await pilot.pause(0.2)
+
+        assert _commands(api) == []
+        assert _switch(app).value
+
+
+@pytest.mark.anyio
+async def test_auto_control_is_disabled_after_confirming(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v4_status_report, True)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
+        await _wait_until(
+            pilot,
+            lambda: isinstance(app.screen, screens.DisableAutoControlScreen),
+        )
+        await pilot.click("#disable")
+        await _wait_until(pilot, lambda: _commands(api) == ["disable_auto_control"])
+
+        assert _switch(app).value
+
+
+@pytest.mark.anyio
+async def test_auto_control_disabling_needs_a_connection(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v4_status_report, True)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+        await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
+        await _wait_until(
+            pilot,
+            lambda: isinstance(app.screen, screens.DisableAutoControlScreen),
+        )
+        disable = app.screen.query_one("#disable", Button)
+
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: disable.disabled)
+        api.websocket.come_back()
+        await _wait_until(pilot, lambda: not disable.disabled)
+
+
+@pytest.mark.anyio
+async def test_auto_control_switch_is_disabled_by_an_old_report(
+    api, make_v4_status_report
+):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=61)
+        await _push_auto_control(api, make_v4_status_report, True, created_at=old)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        assert _switch(app).disabled
+        assert "Auto control: On (no recent status)" in _card_lines(
+            app, "controller-info"
+        )
+
+        await _push_auto_control(api, make_v4_status_report, True)
+        await _wait_until(pilot, lambda: not _switch(app).disabled)
+        assert "Auto control: On" in _card_lines(app, "controller-info")
+
+
+@pytest.mark.anyio
+async def test_auto_control_failure_is_told_about(api, make_v4_status_report):
+    api.errors["async_command"] = _http_error(503, "Agent is not connected")
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(notifications=True) as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v4_status_report, False)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
+        await _wait_until(pilot, lambda: bool(app._notifications))
+
+        assert [notification.message for notification in app._notifications] == [
+            "Enabling auto control failed: Agent is not connected"
+        ]
+        assert not _switch(app).value
