@@ -514,9 +514,9 @@ class CreateJobScreen(ModalScreen[_NewJob | None], ConnectionAware):
         self.dismiss(None)
 
 
-class DisableAutoControlScreen(ModalScreen[bool], ConnectionAware):
-    """Asks whether to really disable auto control. Dismissed with
-    True if so.
+class _ConfirmScreen(ModalScreen[bool], ConnectionAware):
+    """Asks whether to really send a command. Dismissed with True if
+    so.
     """
 
     AUTO_FOCUS = "#cancel"
@@ -524,11 +524,11 @@ class DisableAutoControlScreen(ModalScreen[bool], ConnectionAware):
     BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(False)", "Cancel")]
 
     DEFAULT_CSS = """
-    DisableAutoControlScreen {
+    _ConfirmScreen {
       align: center middle;
     }
 
-    #disable-auto-control {
+    _ConfirmScreen .dialog {
       width: 64;
       height: auto;
       max-height: 100%;
@@ -537,43 +537,74 @@ class DisableAutoControlScreen(ModalScreen[bool], ConnectionAware):
       padding: 0 2;
     }
 
-    #disable-auto-control-buttons {
+    _ConfirmScreen .dialog-buttons {
       height: auto;
       align: center middle;
       margin-top: 1;
     }
 
-    #disable-auto-control-buttons Button {
+    _ConfirmScreen .dialog-buttons Button {
       margin: 0 1;
     }
     """
 
+    def __init__(
+        self,
+        *,
+        question: str,
+        consequences: str,
+        confirm_label: str,
+        confirm_id: str,
+    ) -> None:
+        super().__init__()
+        self.__question = question
+        self.__consequences = consequences
+        self.__confirm_label = confirm_label
+        self.__confirm_id = confirm_id
+
     def compose(self) -> ComposeResult:
-        with VerticalScroll(id="disable-auto-control", can_focus=False):
-            yield Static("Disable auto control?")
-            yield Static(
-                "Exam packages will no longer be prepared, started, stopped or "
-                "archived automatically, and Exam-O-Matic cannot change the "
-                "student access code."
-            )
-            with Horizontal(id="disable-auto-control-buttons"):
+        with VerticalScroll(classes="dialog", can_focus=False):
+            yield Static(self.__question)
+            yield Static(self.__consequences)
+            with Horizontal(classes="dialog-buttons"):
                 yield Button("Cancel", id="cancel")
-                yield Button("Disable", id="disable", variant="error")
+                yield Button(
+                    self.__confirm_label,
+                    id=self.__confirm_id,
+                    classes="confirm",
+                    variant="error",
+                )
 
     def on_mount(self) -> None:
         self.connection_changed()
 
     def connection_changed(self) -> None:
-        for button in self.query("#disable").results(Button):
+        for button in self.query(".confirm").results(Button):
             button.disabled = not _api_state(self).is_connected
 
-    @on(Button.Pressed, "#disable")
-    def disable(self) -> None:
+    @on(Button.Pressed, ".confirm")
+    def confirm(self) -> None:
         self.dismiss(True)
 
     @on(Button.Pressed, "#cancel")
     def cancel(self) -> None:
         self.dismiss(False)
+
+
+class DisableAutoControlScreen(_ConfirmScreen):
+    """Asks whether to really disable auto control."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            question="Disable auto control?",
+            consequences=(
+                "Exam packages will no longer be prepared, started, stopped or "
+                "archived automatically, and Exam-O-Matic cannot change the "
+                "student access code."
+            ),
+            confirm_label="Disable",
+            confirm_id="disable",
+        )
 
 
 class MainScreen(_ApiScreen, ConnectionAware):
