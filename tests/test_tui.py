@@ -799,6 +799,78 @@ async def test_invalid_status_report_is_told_about(api):
         await _wait_until(pilot, lambda: "invalid domain" in _text(api_error))
 
         assert _are_status_cards_empty(app)
+        assert not app.screen.query_one("#status-age").display
+
+
+def _age_line(app):
+    widget = app.screen.query_one("#status-age", Static)
+    return _text(widget) if widget.display else None
+
+
+@pytest.mark.anyio
+async def test_age_of_the_queried_status_report_is_shown(api):
+    api.report = _status_report()
+    api.report["created_at"] = _from_now(minutes=-5, seconds=-10)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+
+        assert _age_line(app) == (
+            f"Status received {_local(api.report['created_at'])} (5 minutes ago)"
+        )
+
+
+@pytest.mark.anyio
+async def test_age_of_the_status_report_grows(api, mocker):
+    mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 0.2)
+    api.report = _status_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+
+        await _wait_until(pilot, lambda: _age_line(app).endswith("(2 seconds ago)"))
+
+
+@pytest.mark.anyio
+async def test_status_age_follows_the_pushed_reports(api, make_v4_status_report):
+    api.report = _status_report()
+    api.report["created_at"] = _from_now(hours=-2)
+    pushed_report = make_v4_status_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+        assert _age_line(app).endswith("(2 hours ago)")
+
+        await api.websocket.send_status_report(pushed_report)
+        received = f"Status received {_local(pushed_report['created_at'])} ("
+        await _wait_until(pilot, lambda: _age_line(app).startswith(received))
+
+
+@pytest.mark.anyio
+async def test_status_age_is_hidden_without_a_status(api, make_v4_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        # There is no status report yet.
+        await _wait_until_connected(pilot)
+        await pilot.pause(0.2)
+        assert _age_line(app) is None
+
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+
+        api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: _age_line(app) is None)
+
+        del api.errors["get_upcoming_exam_packages"]
+        await api.websocket.send_status_report(make_v4_status_report())
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+
+        await api.websocket.go_down()
+        await _wait_until(pilot, lambda: _age_line(app) is None)
 
 
 @pytest.mark.anyio
