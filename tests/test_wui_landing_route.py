@@ -1454,12 +1454,21 @@ def test_upcoming_exam_package_route_returns_partial(
     assert ">Yes<" in response.text
 
 
-def test_controller_info_card_is_updated_live(
+_LIVE_CARDS = (
+    "controller_info",
+    "abitti2_info",
+    "host_info",
+    "current_exam_package",
+    "upcoming_exam_package",
+)
+
+
+def test_landing_view_cards_are_all_updated_live(
     wui_client, override_session, mocker, make_status_report
 ):
-    report = make_status_report()
     mocker.patch(
-        "ktp_controller.api.client.get_last_status_report", return_value=report
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=make_status_report(),
     )
     mocker.patch(
         "ktp_controller.api.client.get_upcoming_exam_packages",
@@ -1478,24 +1487,48 @@ def test_controller_info_card_is_updated_live(
         )
     )
 
-    # The page tells htmx to fetch the card again on live updates.
     page = wui_client.get("/").text
-    assert 'hx-get="/controller_info"' in page
 
-    for enabled in (True, False):
-        report["ktp_controller"]["is_auto_control_enabled"] = enabled
-        response = wui_client.get("/controller_info")
-
+    assert page.count("<article") == len(_LIVE_CARDS)
+    for card in _LIVE_CARDS:
+        # The page tells htmx to fetch the card again on live updates.
+        assert f'hx-get="/{card}"' in page
+        response = wui_client.get(f"/{card}")
         assert response.status_code == 200
-        assert response.text.lstrip().startswith("<article")
-        assert 'id="controller-info-card"' in response.text
-        switch = response.text[response.text.index('role="switch"') :]
-        assert ("checked" in switch[: switch.index(">")]) is enabled
+        assert response.text.count("<article") == 1
+        assert f'hx-get="/{card}"' in response.text
 
 
-def test_controller_info_card_forbidden_without_permission(
-    wui_client, override_session
+def test_live_cards_follow_the_status_report(
+    wui_client, override_session, mocker, make_status_report
 ):
+    get_report = mocker.patch("ktp_controller.api.client.get_last_status_report")
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.landing.view"}),
+            locale="en",
+        )
+    )
+
+    for enabled, abitti2_version, hostname in (
+        (True, "1.27.0", "first-host"),
+        (False, "1.28.0", "second-host"),
+    ):
+        report = make_status_report(abitti2_version=abitti2_version, hostname=hostname)
+        report["ktp_controller"]["is_auto_control_enabled"] = enabled
+        get_report.return_value = report
+
+        controller = wui_client.get("/controller_info").text
+        switch = controller[controller.index('role="switch"') :]
+        assert ("checked" in switch[: switch.index(">")]) is enabled
+        assert abitti2_version in wui_client.get("/abitti2_info").text
+        assert hostname in wui_client.get("/host_info").text
+
+
+@pytest.mark.parametrize("card", _LIVE_CARDS[:3])
+def test_live_card_forbidden_without_permission(wui_client, override_session, card):
     override_session(
         ktp_controller.wui.auth.Session(
             session_id="test-session",
@@ -1505,4 +1538,4 @@ def test_controller_info_card_forbidden_without_permission(
         )
     )
 
-    assert wui_client.get("/controller_info").status_code == 403
+    assert wui_client.get(f"/{card}").status_code == 403
