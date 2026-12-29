@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI: auto control can be enabled and disabled with a switch on the
   main screen. Disabling asks for a confirmation first. The switch
   shows what the agent has last reported, and it cannot be used when
-  there has been no report for a minute.
+  there has been no report for 35 seconds.
 
 - TUI: when auto control is disabled, a button beside the state of the
   current exam package prepares, starts, stops or archives it. Stopping
