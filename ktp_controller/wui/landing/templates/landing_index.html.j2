@@ -23,71 +23,7 @@
     <div class="grid landing-cards">
 
         {% if "controller_info" in visible_card_keys %}
-        <article>
-            {% set controller_severity = controller_info.severity if controller_info else None %}
-            {% set auto_control_severity = controller_info.auto_control_severity if controller_info else None %}
-            <header id="controller-info-header"{% if controller_severity %} class="value-{{ controller_severity }}"{% endif %}{% if auto_control_severity %} data-auto-control-off{% endif %}>
-                <span class="value-with-icon">
-                    {{ _("Controller info") }}
-                    {{ severity_macros.icon(id="controller-info-header-icon", hidden=not controller_severity) }}
-                </span>
-            </header>
-            {% if controller_info %}
-            <div class="landing-card-table-scroll">
-            <table class="landing-card-table">
-                <tr>
-                    <td>{{ _("Version") }}</td>
-                    <td>{{ controller_info.version }}</td>
-                </tr>
-                <tr>
-                    <td>{{ _("Started at") }}</td>
-                    <td id="controller-started-at-cell">
-                        <span class="value-with-icon">
-                            <span id="controller-started-at"
-                                  data-tooltip="{{ controller_info.started_at|localize_datetime(locale) }}"
-                                  data-started-at="{{ controller_info.started_at.isoformat() }}"
-                                  data-seconds-one="{{ _('{n} second ago') }}"
-                                  data-seconds-other="{{ _('{n} seconds ago') }}"
-                                  data-minutes-one="{{ _('{n} minute ago') }}"
-                                  data-minutes-other="{{ _('{n} minutes ago') }}"
-                                  data-hours-one="{{ _('{n} hour ago') }}"
-                                  data-hours-other="{{ _('{n} hours ago') }}"
-                                  data-days-one="{{ _('{n} day ago') }}"
-                                  data-days-other="{{ _('{n} days ago') }}"></span>
-                            {{ severity_macros.icon(id="controller-started-at-icon", hidden=True) }}
-                        </span>
-                    </td>
-                </tr>
-                <tr>
-                    <td>{{ _("Auto control") }}</td>
-                    <td id="controller-auto-control-cell"{% if auto_control_severity %} class="value-{{ auto_control_severity }}"{% endif %}>
-                        <span class="value-with-icon">
-                        {# Not wired to an action yet: add
-                           hx-post="{{ prefix }}/actions/toggle-auto-control"
-                           hx-swap="none" (dispatching
-                           Command.ENABLE_AUTO_CONTROL /
-                           Command.DISABLE_AUTO_CONTROL) once that endpoint
-                           and its wui.actions.toggle-auto-control permission
-                           exist. #}
-                        <input type="checkbox"
-                               role="switch"
-                               aria-label="{{ _('Auto control') }}"
-                               {{ "checked" if controller_info.is_auto_control_enabled else "" }}
-                               {{ "" if can_toggle_auto_control else "disabled" }}>
-                        {% if auto_control_severity %}{{ severity_macros.icon() }}{% endif %}
-                        </span>
-                    </td>
-                </tr>
-                <tr>
-                    <td>{{ _("Idle") }}</td>
-                    <td id="controller-is-idle">{{ _("Yes") if controller_info.is_idle else _("No") }}</td>
-                </tr>
-            </table>
-            </div>
-            {% else %}
-            <p>{{ _("Not available yet.") }}</p>
-            {% endif %}
-        </article>
+        {% include "partials/controller_info_card.html.j2" %}
         {% endif %}
 
         {% if "abitti2_info" in visible_card_keys %}
