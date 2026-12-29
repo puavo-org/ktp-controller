@@ -1231,7 +1231,7 @@ async def test_auto_control_switch_is_disabled_by_an_old_report(
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=61)
+        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
         await _push_auto_control(api, make_v4_status_report, True, created_at=old)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
@@ -1240,7 +1240,8 @@ async def test_auto_control_switch_is_disabled_by_an_old_report(
             app, "controller-info"
         )
 
-        await _push_auto_control(api, make_v4_status_report, True)
+        recent = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=30)
+        await _push_auto_control(api, make_v4_status_report, True, created_at=recent)
         await _wait_until(pilot, lambda: not _switch(app).disabled)
         assert "Auto control: On" in _card_lines(app, "controller-info")
 
@@ -1370,7 +1371,7 @@ async def test_exam_package_button_needs_manual_control_and_a_fresh_report(
         await _push_exam_package(api, make_v4_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
 
-        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=61)
+        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
         await _push_exam_package(api, make_v4_status_report, "ready", created_at=old)
         await _wait_until_button(pilot, "start", enabled=False)
 
