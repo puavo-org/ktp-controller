@@ -1452,3 +1452,57 @@ def test_upcoming_exam_package_route_returns_partial(
     assert "<html" not in response.text
     assert 'id="upcoming-exam-package-card"' in response.text
     assert ">Yes<" in response.text
+
+
+def test_controller_info_card_is_updated_live(
+    wui_client, override_session, mocker, make_status_report
+):
+    report = make_status_report()
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report", return_value=report
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_upcoming_exam_packages",
+        return_value=[],
+    )
+    mocker.patch(
+        "ktp_controller.api.client.get_raw_abitti2_stats_messages",
+        return_value=[],
+    )
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.landing.view"}),
+            locale="en",
+        )
+    )
+
+    # The page tells htmx to fetch the card again on live updates.
+    page = wui_client.get("/").text
+    assert 'hx-get="/controller_info"' in page
+
+    for enabled in (True, False):
+        report["ktp_controller"]["is_auto_control_enabled"] = enabled
+        response = wui_client.get("/controller_info")
+
+        assert response.status_code == 200
+        assert response.text.lstrip().startswith("<article")
+        assert 'id="controller-info-card"' in response.text
+        switch = response.text[response.text.index('role="switch"') :]
+        assert ("checked" in switch[: switch.index(">")]) is enabled
+
+
+def test_controller_info_card_forbidden_without_permission(
+    wui_client, override_session
+):
+    override_session(
+        ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset(),
+            locale="en",
+        )
+    )
+
+    assert wui_client.get("/controller_info").status_code == 403
