@@ -220,9 +220,10 @@ class _FakeApi:
 async def api(mocker):
     fake_api = _FakeApi()
     mocker.patch.object(ktp_controller.api.client, "_post", fake_api.post)
-    # Much shorter would keep the app from ever being idle, which the
-    # pilot waits for, making the tests several times slower.
-    mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 0.1)
+    # Shorter than for real, for the tests of the polling screens. The
+    # shorter it is, the slower the tests are: the pilot waits for the
+    # app to be idle.
+    mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 1)
     mocker.patch.object(ktp_controller.tui.connection, "_MAX_RECONNECT_DELAY_SEC", 0.1)
     async with websockets.serve(
         fake_api.websocket.handle,
