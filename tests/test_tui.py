@@ -210,8 +210,6 @@ class _FakeApi:
             return list(self.jobs)
         if action == "list_events":
             return list(self.events)
-        if action == "get_last_status_report":
-            return self.report
         if action == "get_upcoming_exam_packages":
             return list(self.upcoming_exam_packages)
         self.requests.append((action, kwargs["json"]))
@@ -765,6 +763,20 @@ async def test_status_cards_show_the_status_report(api, make_report):
 
 
 @pytest.mark.anyio
+async def test_status_report_is_not_queried(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: _age_line(app) is not None)
+        await pilot.pause(0.2)
+
+        # The report came over the websocket, nothing else was asked for
+        # beyond what the fake API always answers.
+        assert api.requests == []
+
+
+@pytest.mark.anyio
 async def test_status_cards_mark_problems(api, make_report):
     api.report = make_report(
         started_ago=10,
@@ -858,7 +870,7 @@ def _age_seconds(app):
 
 
 @pytest.mark.anyio
-async def test_age_of_the_queried_status_report_is_shown(api, make_report):
+async def test_age_of_the_first_status_report_is_shown(api, make_report):
     api.report = make_report()
     api.report["created_at"] = _from_now(minutes=-5, seconds=-10)
 
