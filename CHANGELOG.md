@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Web UI and TUI: a card's title is marked whenever something on the
+  card is. Auto control being off is now such a warning, and the
+  Controller info title is also marked right after KTP Controller has
+  started. In the Web UI the navigation bar shows these warnings too,
+  and the Host system title follows the host's uptime without a page
+  load.
+
 - KTP Controller is not idle while a background job is running or an
   interrupted or failed Abitti2 installation has not been recovered
   yet, so `shutdown-wait --when-reliably-idle` refuses to shut it down
@@ -72,6 +79,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   switch on the main screen of the TUI (`ktp-controller tui`) instead.
 
 ### Fixed
+
+- Web UI: a warning about the host's uptime no longer marks the free
+  disk space as well.
 
 - Web UI: the host system's start time on the front page was too late
   by the age of the latest status report, so it changed from one page
