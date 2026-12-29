@@ -10,7 +10,7 @@ import typing
 # Third-party imports
 from textual import events
 from textual.app import ComposeResult
-from textual.containers import Container, Vertical
+from textual.containers import Container, Horizontal, Vertical
 from textual.content import Content
 from textual.message import Message
 from textual.widgets import Static, Switch
@@ -37,6 +37,13 @@ _IMAGE_NAME_WIDTH = 28
 
 # The same limit as in the Web UI.
 _CONTROLLER_JUST_STARTED_THRESHOLD = datetime.timedelta(minutes=1)
+
+# The agent reports at least every 30 seconds, so this old a report
+# means that reports are no longer arriving.
+_STALE_REPORT_AGE = datetime.timedelta(seconds=60)
+
+# The row of the controller card which has a switch.
+_AUTO_CONTROL_LABEL = "Auto control"
 
 _Severity = ktp_controller.wui.schemas.Severity
 
@@ -111,6 +118,11 @@ def _yes_no(value: bool) -> str:
     return "Yes" if value else "No"
 
 
+def _is_stale(report: dict[str, typing.Any], now: datetime.datetime) -> bool:
+    created_at = datetime.datetime.fromisoformat(report["created_at"])
+    return now - created_at >= _STALE_REPORT_AGE
+
+
 def _controller_content(
     info: ktp_controller.wui.landing.schemas.ControllerInfo | None,
     now: datetime.datetime,
@@ -134,7 +146,7 @@ def _controller_content(
         [
             _Row("Version", info.version),
             _Row("Started at", started_at, started_severity),
-            _Row("Auto control", "On" if info.is_auto_control_enabled else "Off"),
+            _Row(_AUTO_CONTROL_LABEL, "On" if info.is_auto_control_enabled else "Off"),
             _Row("Idle", _yes_no(info.is_idle)),
         ],
         started_severity,
@@ -301,7 +313,8 @@ class _Card(Vertical):
       height: 100%;
     }
 
-    _Card .card-body {
+    _Card .card-body,
+    _Card .card-body-rest {
       padding: 0 1;
     }
     """
@@ -324,22 +337,100 @@ class _Card(Vertical):
             )
         self.query_one(".frame-title", Static).update(title)
 
+        self._show_rows(content.rows)
+
+    def _show_rows(self, rows: list[_Row] | None) -> None:
         body = self.query_one(".card-body", Static)
-        if content.rows is None:
+        if rows is None:
             body.update("Not available yet.")
             return
+        body.update(_format_rows(rows, _values_column(rows)))
 
-        # Padded to the width of the longest label, to align the values.
-        width = max(len(row.label) for row in content.rows) + 2
-        lines = []
-        for row in content.rows:
-            # A value of several lines stays in its own column.
-            value = row.value.replace("\n", "\n" + " " * width)
-            styled_value: str | tuple[str, str] = value
-            if row.severity is not None:
-                styled_value = (f"{value} ⚠", _SEVERITY_STYLES[row.severity])
-            lines.append(Content.assemble(f"{row.label}:".ljust(width), styled_value))
-        body.update(Content("\n").join(lines))
+
+def _values_column(rows: list[_Row]) -> int:
+    # Padded to the width of the longest label, to align the values.
+    return max(len(row.label) for row in rows) + 2
+
+
+def _format_rows(rows: list[_Row], width: int) -> Content:
+    lines = []
+    for row in rows:
+        # A value of several lines stays in its own column.
+        value = row.value.replace("\n", "\n" + " " * width)
+        styled_value: str | tuple[str, str] = value
+        if row.severity is not None:
+            styled_value = (f"{value} ⚠", _SEVERITY_STYLES[row.severity])
+        lines.append(Content.assemble(f"{row.label}:".ljust(width), styled_value))
+    return Content("\n").join(lines)
+
+
+class _ControllerCard(_Card):
+    """Like other cards, but auto control has a switch. The rows after
+    it are in a body of their own.
+    """
+
+    DEFAULT_CSS = """
+    _ControllerCard #auto-control {
+      height: 1;
+      padding: 0 1;
+    }
+
+    _ControllerCard #auto-control Static {
+      width: auto;
+    }
+
+    _ControllerCard #auto-control-state {
+      margin-left: 1;
+    }
+
+    /* The switch alone shows the focus too faintly. */
+    _ControllerCard #auto-control:focus-within #auto-control-state {
+      text-style: reverse;
+    }
+    """
+
+    def compose(self) -> ComposeResult:
+        yield from super().compose()
+        with Horizontal(id="auto-control"):
+            yield Static(id="auto-control-label", markup=False)
+            yield AutoControlSwitch()
+            yield Static(id="auto-control-state", markup=False)
+        yield Static(classes="card-body-rest", markup=False)
+
+    def on_mount(self) -> None:
+        self.__show_switch_row(False)
+
+    def __show_switch_row(self, show: bool) -> None:
+        self.query_one("#auto-control").display = show
+        self.query_one(".card-body-rest").display = show
+
+    def show_controller(
+        self, content: _Content, *, is_enabled: bool, is_stale: bool
+    ) -> None:
+        self.show(content)
+        self.__show_switch_row(content.rows is not None)
+        if content.rows is None:
+            return
+
+        width = _values_column(content.rows)
+        self.query_one("#auto-control-label", Static).update(
+            f"{_AUTO_CONTROL_LABEL}:".ljust(width)
+        )
+        switch = self.query_one(AutoControlSwitch)
+        switch.show(is_enabled)
+        switch.disabled = is_stale
+        state = "On" if is_enabled else "Off"
+        if is_stale:
+            state += " (no recent status)"
+        self.query_one("#auto-control-state", Static).update(state)
+
+        index = [row.label for row in content.rows].index(_AUTO_CONTROL_LABEL)
+        self.query_one(".card-body", Static).update(
+            _format_rows(content.rows[:index], width)
+        )
+        self.query_one(".card-body-rest", Static).update(
+            _format_rows(content.rows[index + 1 :], width)
+        )
 
 
 class StatusCards(Container):
@@ -364,7 +455,7 @@ class StatusCards(Container):
     """
 
     def compose(self) -> ComposeResult:
-        yield _Card("CONTROLLER INFO", id="controller-info")
+        yield _ControllerCard("CONTROLLER INFO", id="controller-info")
         yield _Card("ABITTI2", id="abitti2-info")
         yield _Card("HOST SYSTEM", id="host-info")
         yield _Card("CURRENT EXAM PACKAGE", id="current-exam-package")
@@ -382,11 +473,15 @@ class StatusCards(Container):
     ) -> None:
         now = datetime.datetime.now(datetime.UTC)
         info = ktp_controller.wui.landing.info
-        for card_id, content in (
-            (
-                "controller-info",
-                _controller_content(info.get_controller_info(report), now),
+        controller_info = info.get_controller_info(report)
+        self.query_one(_ControllerCard).show_controller(
+            _controller_content(controller_info, now),
+            is_enabled=(
+                controller_info is not None and controller_info.is_auto_control_enabled
             ),
+            is_stale=report is not None and _is_stale(report, now),
+        )
+        for card_id, content in (
             (
                 "abitti2-info",
                 _abitti2_content(info.get_abitti2_info(report, now), now),

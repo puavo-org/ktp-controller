@@ -30,6 +30,7 @@ from textual.worker import Worker
 # Internal imports
 import ktp_controller.api.client
 import ktp_controller.background_jobs
+import ktp_controller.messages
 import ktp_controller.tui.connection
 import ktp_controller.tui.status
 
@@ -600,6 +601,39 @@ class MainScreen(_ApiScreen, ConnectionAware):
 
     def connection_changed(self) -> None:
         self.status_changed()
+
+    @on(ktp_controller.tui.status.AutoControlSwitch.ChangeRequested)
+    def change_auto_control(
+        self, event: ktp_controller.tui.status.AutoControlSwitch.ChangeRequested
+    ) -> None:
+        if event.enable:
+            self.__send_auto_control(True)
+        else:
+            self.app.push_screen(DisableAutoControlScreen(), self.__disable)
+
+    def __disable(self, confirmed: bool | None) -> None:
+        if confirmed:
+            self.__send_auto_control(False)
+
+    def __send_auto_control(self, enable: bool) -> None:
+        # In a worker, so that a slow API does not freeze the screen.
+        self.run_worker(self.__command_auto_control(enable))
+
+    async def __command_auto_control(self, enable: bool) -> None:
+        command = (
+            ktp_controller.messages.Command.ENABLE_AUTO_CONTROL
+            if enable
+            else ktp_controller.messages.Command.DISABLE_AUTO_CONTROL
+        )
+        try:
+            await ktp_controller.api.client.async_command(command)
+        except httpx2.HTTPError as api_error:
+            action = "Enabling" if enable else "Disabling"
+            self.notify(
+                f"{action} auto control failed: {_error_detail(api_error)}",
+                severity="error",
+                markup=False,
+            )
 
     def status_changed(self) -> None:
         state = _api_state(self)
