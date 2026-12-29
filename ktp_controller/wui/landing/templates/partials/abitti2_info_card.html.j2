@@ -1,0 +1,33 @@
+{% import "partials/_severity.html.j2" as severity_macros %}
+<article>
+    {{ severity_macros.card_header(_("Abitti2"), abitti2_info.severity if abitti2_info else None) }}
+    {% if abitti2_info and abitti2_info.version and abitti2_info.server_name %}
+    <div class="landing-card-table-scroll">
+    <table class="landing-card-table">
+        <tr>
+            <td>{{ _("Version") }}</td>
+            <td>{{ abitti2_info.version }}</td>
+        </tr>
+        <tr>
+            <td>{{ _("Name") }}</td>
+            <td>{{ abitti2_info.server_name }}</td>
+        </tr>
+        <tr>
+            <td>{{ _("Certificate expires") }}</td>
+            <td{% if abitti2_info.severity %} class="value-{{ abitti2_info.severity }}"{% endif %}>
+                <span class="value-with-icon">
+                    <span id="abitti2-cert-expires-at"
+                          {% if abitti2_info.cert_expires_at %}data-tooltip="{{ abitti2_info.cert_expires_at|localize_datetime(locale) }}" data-cert-expires-at="{{ abitti2_info.cert_expires_at.isoformat() }}"{% endif %}>{{ abitti2_info.cert_expires_at|localize_date(locale) if abitti2_info.cert_expires_at else "???" }}</span>
+                    {% if abitti2_info.severity %}{{ severity_macros.icon() }}{% endif %}
+                </span>
+                {% if abitti2_info.cert_expiry_countdown_text %}
+                <small class="severity-caption">{{ abitti2_info.cert_expiry_countdown_text }}</small>
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+    </div>
+    {% else %}
+    <p>{{ _("Not available yet.") }}</p>
+    {% endif %}
+</article>

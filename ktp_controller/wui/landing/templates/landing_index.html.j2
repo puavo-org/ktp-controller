@@ -1,5 +1,4 @@
 {% extends "_base.html.j2" %}
-{% import "partials/_severity.html.j2" as severity_macros %}
 
 {% block title %}{{ _("Exam server") }}{% endblock %}
 
@@ -27,94 +26,11 @@
         {% endif %}
 
         {% if "abitti2_info" in visible_card_keys %}
-        <article>
-            {{ severity_macros.card_header(_("Abitti2"), abitti2_info.severity if abitti2_info else None) }}
-            {% if abitti2_info and abitti2_info.version and abitti2_info.server_name %}
-            <div class="landing-card-table-scroll">
-            <table class="landing-card-table">
-                <tr>
-                    <td>{{ _("Version") }}</td>
-                    <td>{{ abitti2_info.version }}</td>
-                </tr>
-                <tr>
-                    <td>{{ _("Name") }}</td>
-                    <td>{{ abitti2_info.server_name }}</td>
-                </tr>
-                <tr>
-                    <td>{{ _("Certificate expires") }}</td>
-                    <td{% if abitti2_info.severity %} class="value-{{ abitti2_info.severity }}"{% endif %}>
-                        <span class="value-with-icon">
-                            <span id="abitti2-cert-expires-at"
-                                  {% if abitti2_info.cert_expires_at %}data-tooltip="{{ abitti2_info.cert_expires_at|localize_datetime(locale) }}" data-cert-expires-at="{{ abitti2_info.cert_expires_at.isoformat() }}"{% endif %}>{{ abitti2_info.cert_expires_at|localize_date(locale) if abitti2_info.cert_expires_at else "???" }}</span>
-                            {% if abitti2_info.severity %}{{ severity_macros.icon() }}{% endif %}
-                        </span>
-                        {% if abitti2_info.cert_expiry_countdown_text %}
-                        <small class="severity-caption">{{ abitti2_info.cert_expiry_countdown_text }}</small>
-                        {% endif %}
-                    </td>
-                </tr>
-            </table>
-            </div>
-            {% else %}
-            <p>{{ _("Not available yet.") }}</p>
-            {% endif %}
-        </article>
+        {% include "partials/abitti2_info_card.html.j2" %}
         {% endif %}
 
         {% if "host_info" in visible_card_keys %}
-        <article>
-            {% set host_severity = host_info.severity if host_info else None %}
-            {% set disk_severity = host_info.disk_space_severity if host_info else None %}
-            <header id="host-info-header"{% if host_severity %} class="value-{{ host_severity }}"{% endif %} data-disk-severity="{{ disk_severity or '' }}">
-                <span class="value-with-icon">
-                    {{ _("Host system") }}
-                    {{ severity_macros.icon(id="host-info-header-icon", hidden=not host_severity) }}
-                </span>
-            </header>
-            {% if host_info %}
-            <div class="landing-card-table-scroll">
-            <table class="landing-card-table">
-                <tr>
-                    <td>{{ _("Version") }}</td>
-                    <td>
-                      <span {% if host_info.puavo_os_image_name %} data-tooltip="{{ host_info.puavo_os_image_name }}"{% endif %}>{{ host_info.puavo_os_image_release or "???" }}</span>
-                    </td>
-                </tr>
-                <tr>
-                    <td>{{ _("Name") }}</td>
-                    <td>{{ host_info.hostname or "???" }}</td>
-                </tr>
-                <tr>
-                    <td>{{ _("Started at") }}</td>
-                    <td id="host-uptime-cell">
-                        <span class="value-with-icon">
-                            <span id="host-uptime"
-                                  {% if host_info.started_at %}data-tooltip="{{ host_info.started_at|localize_datetime(locale) }}" data-started-at="{{ host_info.started_at.isoformat() }}"{% endif %}
-                                  data-minutes-one="{{ _('{n} minute ago') }}"
-                                  data-minutes-other="{{ _('{n} minutes ago') }}"
-                                  data-hours-one="{{ _('{n} hour ago') }}"
-                                  data-hours-other="{{ _('{n} hours ago') }}"
-                                  data-days-one="{{ _('{n} day ago') }}"
-                                  data-days-other="{{ _('{n} days ago') }}">{{ "" if host_info.started_at else "???" }}</span>
-                            {{ severity_macros.icon(id="host-uptime-icon", hidden=True) }}
-                        </span>
-                    </td>
-                </tr>
-                <tr>
-                    <td>{{ _("Free disk space") }}</td>
-                    <td{% if disk_severity %} class="value-{{ disk_severity }}"{% endif %}>
-                        <span class="value-with-icon">
-                            <span>{{ disk_space_stage_labels[host_info.free_disk_space_stage] if host_info.free_disk_space_stage else "???" }}</span>
-                            {% if disk_severity %}{{ severity_macros.icon() }}{% endif %}
-                        </span>
-                    </td>
-                </tr>
-            </table>
-            </div>
-            {% else %}
-            <p>{{ _("Not available yet.") }}</p>
-            {% endif %}
-        </article>
+        {% include "partials/host_info_card.html.j2" %}
         {% endif %}
 
         {% if "current_exam_package_info" in visible_card_keys %}

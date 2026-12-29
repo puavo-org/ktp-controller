@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 21:55+0200\n"
+"POT-Creation-Date: 2026-12-29 22:00+0200\n"
 "PO-Revision-Date: 2026-09-27 20:42+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: sv\n"
@@ -43,8 +43,8 @@ msgid "Finished"
 msgstr "Avslutad"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:40
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:84
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:12
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:21
 msgid "Name"
 msgstr "Namn"
 
@@ -293,112 +293,44 @@ msgstr "Stoppad"
 msgid "Archived"
 msgstr "Arkiverad"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:4
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:3
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:9
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:32
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/nav_exam_server_link.html.j2:11
 msgid "Exam server"
 msgstr "Provserver"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:3
 msgid "Abitti2"
 msgstr "Abitti2"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:36
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:78
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:8
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:19
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:15
 msgid "Version"
 msgstr "Version"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:44
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:16
 msgid "Certificate expires"
 msgstr "Certifikatet upphör"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:59
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:115
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:31
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:68
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:98
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:52
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:70
 msgid "Not available yet."
 msgstr "Inte tillgänglig ännu."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:70
-msgid "Host system"
-msgstr "Värdsystem"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:88
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:23
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:60
-msgid "Started at"
-msgstr "Startade"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:93
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:31
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:64
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:86
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:54
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:20
-#, python-brace-format
-msgid "{n} minute ago"
-msgstr "för {n} minut sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:94
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:32
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:65
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:87
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:55
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:21
-#, python-brace-format
-msgid "{n} minutes ago"
-msgstr "för {n} minuter sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:95
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:33
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:66
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:88
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:56
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:22
-#, python-brace-format
-msgid "{n} hour ago"
-msgstr "för {n} timme sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:96
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:34
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:67
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:89
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:57
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:23
-#, python-brace-format
-msgid "{n} hours ago"
-msgstr "för {n} timmar sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:97
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:35
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:68
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:90
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:58
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:24
-#, python-brace-format
-msgid "{n} day ago"
-msgstr "för {n} dag sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:98
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:36
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:69
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:91
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:59
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:25
-#, python-brace-format
-msgid "{n} days ago"
-msgstr "för {n} dagar sedan"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/landing_index.html.j2:104
-msgid "Free disk space"
-msgstr "Ledigt diskutrymme"
-
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:11
 msgid "Controller info"
 msgstr "Styrenhet info"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:23
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:60
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:25
+msgid "Started at"
+msgstr "Startade"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:29
 #, python-brace-format
@@ -409,6 +341,66 @@ msgstr "för {n} sekund sedan"
 #, python-brace-format
 msgid "{n} seconds ago"
 msgstr "för {n} sekunder sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:64
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:86
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:30
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:54
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:20
+#, python-brace-format
+msgid "{n} minute ago"
+msgstr "för {n} minut sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:32
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:65
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:31
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:55
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:21
+#, python-brace-format
+msgid "{n} minutes ago"
+msgstr "för {n} minuter sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:33
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:66
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:88
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:32
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:56
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:22
+#, python-brace-format
+msgid "{n} hour ago"
+msgstr "för {n} timme sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:34
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:67
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:89
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:33
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:57
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:23
+#, python-brace-format
+msgid "{n} hours ago"
+msgstr "för {n} timmar sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:35
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:68
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:90
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:34
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:58
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:24
+#, python-brace-format
+msgid "{n} day ago"
+msgstr "för {n} dag sedan"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:36
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:69
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:91
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:35
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:59
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/partials/footer_exam_times.html.j2:25
+#, python-brace-format
+msgid "{n} days ago"
+msgstr "för {n} dagar sedan"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:42
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:54
@@ -535,6 +527,14 @@ msgstr "{n} dagar försenad"
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:42
 msgid "Scheduled end time"
 msgstr "Schemalagd sluttid"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:7
+msgid "Host system"
+msgstr "Värdsystem"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:41
+msgid "Free disk space"
+msgstr "Ledigt diskutrymme"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/upcoming_exam_package_card.html.j2:10
 msgid "Upcoming exam package"

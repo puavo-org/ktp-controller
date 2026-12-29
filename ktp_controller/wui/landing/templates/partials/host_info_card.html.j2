@@ -1,0 +1,54 @@
+{% import "partials/_severity.html.j2" as severity_macros %}
+<article>
+    {% set host_severity = host_info.severity if host_info else None %}
+    {% set disk_severity = host_info.disk_space_severity if host_info else None %}
+    <header id="host-info-header"{% if host_severity %} class="value-{{ host_severity }}"{% endif %} data-disk-severity="{{ disk_severity or '' }}">
+        <span class="value-with-icon">
+            {{ _("Host system") }}
+            {{ severity_macros.icon(id="host-info-header-icon", hidden=not host_severity) }}
+        </span>
+    </header>
+    {% if host_info %}
+    <div class="landing-card-table-scroll">
+    <table class="landing-card-table">
+        <tr>
+            <td>{{ _("Version") }}</td>
+            <td>
+              <span {% if host_info.puavo_os_image_name %} data-tooltip="{{ host_info.puavo_os_image_name }}"{% endif %}>{{ host_info.puavo_os_image_release or "???" }}</span>
+            </td>
+        </tr>
+        <tr>
+            <td>{{ _("Name") }}</td>
+            <td>{{ host_info.hostname or "???" }}</td>
+        </tr>
+        <tr>
+            <td>{{ _("Started at") }}</td>
+            <td id="host-uptime-cell">
+                <span class="value-with-icon">
+                    <span id="host-uptime"
+                          {% if host_info.started_at %}data-tooltip="{{ host_info.started_at|localize_datetime(locale) }}" data-started-at="{{ host_info.started_at.isoformat() }}"{% endif %}
+                          data-minutes-one="{{ _('{n} minute ago') }}"
+                          data-minutes-other="{{ _('{n} minutes ago') }}"
+                          data-hours-one="{{ _('{n} hour ago') }}"
+                          data-hours-other="{{ _('{n} hours ago') }}"
+                          data-days-one="{{ _('{n} day ago') }}"
+                          data-days-other="{{ _('{n} days ago') }}">{{ "" if host_info.started_at else "???" }}</span>
+                    {{ severity_macros.icon(id="host-uptime-icon", hidden=True) }}
+                </span>
+            </td>
+        </tr>
+        <tr>
+            <td>{{ _("Free disk space") }}</td>
+            <td{% if disk_severity %} class="value-{{ disk_severity }}"{% endif %}>
+                <span class="value-with-icon">
+                    <span>{{ disk_space_stage_labels[host_info.free_disk_space_stage] if host_info.free_disk_space_stage else "???" }}</span>
+                    {% if disk_severity %}{{ severity_macros.icon() }}{% endif %}
+                </span>
+            </td>
+        </tr>
+    </table>
+    </div>
+    {% else %}
+    <p>{{ _("Not available yet.") }}</p>
+    {% endif %}
+</article>
