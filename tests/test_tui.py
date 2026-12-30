@@ -733,39 +733,21 @@ def _card_title(app, card_id):
     return _text(app.screen.query_one(f"#{card_id} .frame-title", Static))
 
 
-def _body_lines(body):
-    lines: list[str] = []
-    for line in _text(body).splitlines():
-        # An indented line continues the value of the line before.
-        if line.startswith(" "):
-            lines[-1] += f" {line.strip()}"
-        else:
-            lines.append(" ".join(line.split()))
-    return lines
-
-
 def _card_lines(app, card_id):
+    """The rows of a card, each as a line."""
     card = app.screen.query_one(f"#{card_id}")
+    unavailable = card.query_one(".card-unavailable", Static)
+    if unavailable.display:
+        return [_text(unavailable)]
     lines = []
-    body = card.query_one(".card-body", Static)
-    if body.display:
-        lines = _body_lines(body)
-    # The exam package card has its first row apart, with a button.
-    for row in card.query("#exam-package-state"):
-        if not row.display:
-            continue
-        label = _text(row.query_one("#exam-package-state-label", Static)).strip()
-        value = _text(row.query_one("#exam-package-state-value", Static))
-        lines.append(f"{label} {' '.join(value.split())}")
-        lines += _body_lines(card.query_one(".card-body-rest", Static))
-    # The controller card has a row with a switch in the middle.
-    for row in card.query("#auto-control"):
-        if not row.display:
-            continue
-        label = _text(row.query_one("#auto-control-label", Static)).strip()
-        state = _text(row.query_one("#auto-control-state", Static))
-        lines.append(f"{label} {state}")
-        lines += _body_lines(card.query_one(".card-body-rest", Static))
+    for row in card.query("_RowView"):
+        texts = [row.query_one(".row-label", Static)]
+        texts += [
+            text
+            for text in row.query(".row-values Static").results(Static)
+            if text.display and text.parent.display
+        ]
+        lines.append(" ".join(_text(text) for text in texts))
     return lines
 
 
@@ -842,6 +824,51 @@ async def test_status_cards_show_the_status_report(api, make_report):
         ]
         for card_id in _CARD_IDS:
             assert "⚠" not in _card_title(app, card_id)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("card_id", "selector", "expected"),
+    [
+        ("abitti2-info", ".row-label", "Version:"),
+        ("abitti2-info", ".row-value", "1.42.0"),
+        ("controller-info", "#auto-control-value", "On"),
+        ("host-info", ".row-value", "Indium"),
+    ],
+)
+async def test_double_click_selects_one_label_or_value(
+    api, make_report, card_id, selector, expected
+):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, card_id) != ["Not available yet."]
+        )
+        await pilot.pause()
+
+        text = app.screen.query(f"#{card_id} {selector}").first()
+        await pilot.double_click(text)
+
+        assert app.screen.get_selected_text() == expected
+
+
+@pytest.mark.anyio
+async def test_double_click_beside_a_value_selects_nothing(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, "host-info") != ["Not available yet."]
+        )
+        await pilot.pause()
+
+        row = app.screen.query("#host-info _RowView").first()
+        await pilot.double_click(row, offset=(row.region.width - 2, 0))
+
+        assert app.screen.get_selected_text() is None
 
 
 @pytest.mark.anyio
@@ -1274,7 +1301,7 @@ async def test_auto_control_switch_is_not_focused_by_a_click(
         await pilot.pause()
 
         assert app.focused is not _switch(app)
-        state = app.screen.query_one("#auto-control-state")
+        state = app.screen.query_one("#auto-control-value")
         assert not state.has_class("-switch-focused")
 
 
