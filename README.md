@@ -113,5 +113,10 @@ Super admins, i.e. admins who have full access to the host, can manage
 KTP Controller in a terminal with `ktp-controller tui` (`./dev-run
 tui` in development).
 
+The terminal UI uses a light theme in a terminal with a light
+background, and a dark one otherwise. The background is checked when the
+terminal UI starts. The `TEXTUAL_THEME` environment variable chooses the
+theme instead, e.g. `TEXTUAL_THEME=textual-dark`.
+
 In development, `Ctrl+E` in the terminal UI schedules an exam package
 in the Exam-O-Matic mock.

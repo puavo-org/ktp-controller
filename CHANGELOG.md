@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI: the main screen tells below the cards how many seconds ago the
   shown status was received.
 
+- TUI: a light theme is used in a terminal with a light background. The
+  background is checked when the TUI starts. The `TEXTUAL_THEME`
+  environment variable chooses the theme instead.
+
 - TUI: auto control can be enabled and disabled with a switch on the
   main screen. Disabling asks for a confirmation first. The switch
   shows what the agent has last reported, and it cannot be used when

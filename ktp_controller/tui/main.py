@@ -6,6 +6,7 @@ full access to the host running KTP Controller.
 import asyncio
 import contextlib
 import logging
+import os
 import typing
 
 # Third-party imports
@@ -20,6 +21,7 @@ import ktp_controller.examomatic.mock.client
 import ktp_controller.messages
 import ktp_controller.tui.connection
 import ktp_controller.tui.screens
+import ktp_controller.tui.terminal
 from ktp_controller import SETTINGS
 
 __all__ = [
@@ -163,6 +165,13 @@ def _logging_silenced() -> typing.Iterator[None]:
 
 def run() -> int:
     app = KtpTuiApp()
+    # Textual's default theme is dark. TEXTUAL_THEME is the choice of
+    # the user, so the terminal is not asked about if it is set.
+    if (
+        "TEXTUAL_THEME" not in os.environ
+        and ktp_controller.tui.terminal.is_background_light()
+    ):
+        app.theme = "textual-light"
     with _logging_silenced():
         app.run()
 
