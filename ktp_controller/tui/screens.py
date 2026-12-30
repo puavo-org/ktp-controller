@@ -6,7 +6,7 @@ import typing
 
 # Third-party imports
 import httpx2
-from textual import on
+from textual import events, on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -30,6 +30,7 @@ from textual.worker import Worker
 # Internal imports
 import ktp_controller.api.client
 import ktp_controller.background_jobs
+import ktp_controller.examomatic.mock.utils
 import ktp_controller.messages
 import ktp_controller.tui.connection
 import ktp_controller.tui.status
@@ -37,8 +38,10 @@ import ktp_controller.tui.status
 __all__ = [
     "ConnectionAware",
     "CreateJobScreen",
+    "DevPrefixScreen",
     "DisableAutoControlScreen",
     "EventScreen",
+    "ExamomaticMockScreen",
     "JobsScreen",
     "MainScreen",
     "StopExamPackageScreen",
@@ -629,6 +632,119 @@ class StopExamPackageScreen(_ConfirmScreen):
             confirm_label="Stop",
             confirm_id="stop",
         )
+
+
+class DevPrefixScreen(ModalScreen[str]):
+    """The first half of a two-key shortcut for developers. Shows
+    nothing and is dismissed with the next key.
+    """
+
+    DEFAULT_CSS = """
+    DevPrefixScreen {
+      background: transparent;
+    }
+    """
+
+    def on_key(self, event: events.Key) -> None:
+        # The key must not do anything else.
+        event.stop()
+        event.prevent_default()
+        self.dismiss(event.key)
+
+
+# The name of an argument of set_exam_info(), its label, default and
+# smallest allowed value.
+_EXAM_INFO_FIELDS: tuple[tuple[str, str, int, int | None], ...] = (
+    ("seconds_until_start", "Seconds until start", 30, None),
+    ("duration_seconds", "Duration in seconds", 15 * 60, 1),
+    ("lock_time_duration_seconds", "Lock time in seconds", 30, 1),
+    ("number_of_duplicates", "Number of duplicates", 0, 0),
+)
+
+
+class ExamomaticMockScreen(ModalScreen[dict[str, typing.Any] | None]):
+    """A form for scheduling an exam package in the Exam-O-Matic mock.
+    Dismissed with the arguments of set_exam_info(), or with None if
+    cancelled.
+    """
+
+    BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(None)", "Cancel")]
+
+    DEFAULT_CSS = """
+    ExamomaticMockScreen {
+      align: center middle;
+    }
+
+    #examomatic-mock {
+      width: 64;
+      height: auto;
+      max-height: 100%;
+      border: solid $accent;
+      background: $surface;
+      padding: 0 2;
+    }
+
+    #examomatic-mock-error {
+      color: $error;
+    }
+
+    #examomatic-mock-buttons {
+      height: auto;
+      align: center middle;
+    }
+
+    #examomatic-mock-buttons Button {
+      margin: 0 1;
+    }
+    """
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="examomatic-mock", can_focus=False):
+            yield Static("Exam-O-Matic Mock: schedule an exam package")
+            yield Select(
+                [
+                    (title, title)
+                    for title in ktp_controller.examomatic.mock.utils.get_available_exam_titles()
+                ],
+                allow_blank=False,
+                id="exam_title",
+            )
+            for name, label, default, _minimum in _EXAM_INFO_FIELDS:
+                yield Static(label)
+                yield Input(str(default), type="integer", id=name)
+            yield Static("Replaces everything scheduled in the mock.")
+            yield Static(id="examomatic-mock-error", markup=False)
+            with Horizontal(id="examomatic-mock-buttons"):
+                yield Button("Cancel", id="cancel")
+                yield Button("Schedule", id="schedule", variant="primary")
+
+    def __get_exam_info(self) -> dict[str, typing.Any]:
+        """Raises ValueError if the form is not filled in correctly."""
+        exam_info: dict[str, typing.Any] = {
+            "exam_title": self.query_one("#exam_title", Select).value
+        }
+        for name, label, _default, minimum in _EXAM_INFO_FIELDS:
+            try:
+                value = int(self.query_one(f"#{name}", Input).value)
+            except ValueError as value_error:
+                raise ValueError(f"{label} must be a whole number") from value_error
+            if minimum is not None and value < minimum:
+                raise ValueError(f"{label} must be at least {minimum}")
+            exam_info[name] = value
+        return exam_info
+
+    @on(Button.Pressed, "#schedule")
+    def schedule(self) -> None:
+        try:
+            exam_info = self.__get_exam_info()
+        except ValueError as value_error:
+            self.query_one("#examomatic-mock-error", Static).update(str(value_error))
+            return
+        self.dismiss(exam_info)
+
+    @on(Button.Pressed, "#cancel")
+    def cancel(self) -> None:
+        self.dismiss(None)
 
 
 class MainScreen(_ApiScreen, ConnectionAware):
