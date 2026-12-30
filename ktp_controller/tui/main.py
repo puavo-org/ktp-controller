@@ -41,7 +41,7 @@ class KtpTuiApp(App[None]):
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
         Binding("j", "switch_mode('jobs')", "Jobs"),
-        Binding("ctrl+d", "dev_prefix", "Developer shortcuts", show=False),
+        Binding("ctrl+d", "dev_prefix", "Exam-O-Matic Mock", key_display="^d e"),
     ]
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
