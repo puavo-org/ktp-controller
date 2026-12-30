@@ -15,6 +15,7 @@ from textual.widgets import (
     Button,
     Collapsible,
     Footer,
+    Input,
     Log,
     MaskedInput,
     Select,
@@ -25,6 +26,7 @@ from textual.widgets._footer import FooterKey
 
 # Internal imports
 import ktp_controller.api.client
+import ktp_controller.examomatic.mock.client
 import ktp_controller.messages
 import ktp_controller.schemas
 import ktp_controller.tui.connection
@@ -1515,3 +1517,126 @@ async def test_exam_package_command_is_forgotten_after_a_disconnect(
 
         await _push_exam_package(api, make_v4_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
+
+
+@pytest.fixture
+def dev_run(mocker):
+    mocker.patch.object(ktp_controller.tui.main.SETTINGS, "domain", "dev-run.invalid")
+    return mocker.patch.object(ktp_controller.examomatic.mock.client, "set_exam_info")
+
+
+def _notifications(app):
+    return [notification.message for notification in app._notifications]
+
+
+async def _open_examomatic_mock(pilot):
+    await pilot.press("ctrl+d", "e")
+    assert isinstance(pilot.app.screen, screens.ExamomaticMockScreen)
+
+
+@pytest.mark.anyio
+async def test_exam_is_scheduled_with_the_values_of_the_form(api, dev_run):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(80, 40)) as pilot:
+        await _open_examomatic_mock(pilot)
+        app.screen.query_one("#exam_title", Select).value = "Integraatiotestikoe2"
+        app.screen.query_one("#seconds_until_start", Input).value = "-60"
+        app.screen.query_one("#number_of_duplicates", Input).value = "2"
+        await pilot.click("#schedule")
+        await _wait_until(pilot, lambda: _notifications(app))
+
+        assert isinstance(app.screen, screens.MainScreen)
+        assert _notifications(app) == ["Scheduled Integraatiotestikoe2"]
+        dev_run.assert_awaited_once_with(
+            exam_title="Integraatiotestikoe2",
+            seconds_until_start=-60,
+            duration_seconds=900,
+            lock_time_duration_seconds=30,
+            number_of_duplicates=2,
+        )
+
+
+@pytest.mark.anyio
+async def test_only_exams_with_a_file_can_be_scheduled(api, dev_run):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(80, 40)) as pilot:
+        await _open_examomatic_mock(pilot)
+        select = app.screen.query_one("#exam_title", Select)
+        titles = [value for _prompt, value in select._options]
+
+        assert "Integraatiotestikoe1" in titles
+        # Its file is missing.
+        assert "exam1" not in titles
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("duration_seconds", "0", "Duration in seconds must be at least 1"),
+        ("number_of_duplicates", "", "Number of duplicates must be a whole number"),
+    ],
+)
+async def test_invalid_exam_is_not_scheduled(api, dev_run, field, value, error):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(80, 40)) as pilot:
+        await _open_examomatic_mock(pilot)
+        app.screen.query_one(f"#{field}", Input).value = value
+        await pilot.click("#schedule")
+
+        assert isinstance(app.screen, screens.ExamomaticMockScreen)
+        assert _text(app.screen.query_one("#examomatic-mock-error")) == error
+        dev_run.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_failure_to_schedule_an_exam_is_notified(api, dev_run):
+    dev_run.side_effect = _http_error(500, "[not markup]")
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(80, 40)) as pilot:
+        await _open_examomatic_mock(pilot)
+        await pilot.click("#schedule")
+        await _wait_until(pilot, lambda: _notifications(app))
+
+        assert _notifications(app) == [
+            "Scheduling the exam package failed: [not markup]"
+        ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cancel", ["escape", "#cancel"])
+async def test_cancelled_exam_is_not_scheduled(api, dev_run, cancel):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(80, 40)) as pilot:
+        await _open_examomatic_mock(pilot)
+        if cancel.startswith("#"):
+            await pilot.click(cancel)
+        else:
+            await pilot.press(cancel)
+
+        assert isinstance(app.screen, screens.MainScreen)
+        dev_run.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["escape", "j", "q"])
+async def test_other_keys_only_end_the_developer_shortcut(api, dev_run, key):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+d", key)
+
+        assert isinstance(app.screen, screens.MainScreen)
+        assert app.return_code is None
+        # The next key works as usual again.
+        await pilot.press("e")
+        assert isinstance(app.screen, screens.EventScreen)
+
+
+@pytest.mark.anyio
+async def test_developer_shortcuts_work_only_in_dev_run(api):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+d")
+        assert isinstance(app.screen, screens.MainScreen)
+        await pilot.press("e")
+        assert isinstance(app.screen, screens.EventScreen)
