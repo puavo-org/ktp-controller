@@ -957,7 +957,7 @@ async def test_age_of_the_first_status_report_is_shown(api, make_report):
 
 @pytest.mark.anyio
 async def test_age_of_the_status_report_grows(api, make_report, mocker):
-    mocker.patch.object(screens, "_REFRESH_INTERVAL_SEC", 0.2)
+    mocker.patch.object(screens, "_CLOCK_INTERVAL_SEC", 0.2)
     api.report = make_report()
 
     app = ktp_controller.tui.main.KtpTuiApp()
