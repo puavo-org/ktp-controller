@@ -41,6 +41,12 @@ __all__ = [
 
 _LOGGER = logging.getLogger(__name__)
 
+# The ids of the refresh_exams messages, which Agent repeats in its
+# acks. Only those sent because of scheduling are counted, because the
+# integration tests expect one for each scheduling.
+_SCHEDULED_REFRESH_EXAMS_ID = 1
+_LOCKED_REFRESH_EXAMS_ID = 2
+
 
 @contextlib.asynccontextmanager
 async def _lifespan(app: fastapi.FastAPI) -> typing.AsyncIterator[None]:
@@ -61,6 +67,9 @@ def _check_domain(domain: str) -> None:
 APP = fastapi.FastAPI(lifespan=_lifespan)
 APP.state.exam_info = None
 APP.state.do_send_refresh_exams = False
+# When the scheduled exam package gets locked, None if there is no
+# locking to tell about.
+APP.state.pending_lock_time = None
 APP.state.is_running = False
 APP.state.status_reports = []
 APP.state.pong_count = 0
@@ -203,6 +212,13 @@ async def _mock_set_exam_info(
     APP.state.exam_info = exam_info
     APP.state.do_send_refresh_exams = True
 
+    lock_time = data.start_time - datetime.timedelta(
+        seconds=data.lock_time_duration_seconds
+    )
+    APP.state.pending_lock_time = (
+        lock_time if lock_time > ktp_controller.utils.utcnow() else None
+    )
+
 
 @APP.post(
     "/mock/get_state",
@@ -307,7 +323,8 @@ async def _play_ping_pong_with_ktp_controller(websock: fastapi.WebSocket) -> Non
             )
             continue
         if message["type"] == "ack":
-            APP.state.ack_count += 1
+            if message["id"] == _SCHEDULED_REFRESH_EXAMS_ID:
+                APP.state.ack_count += 1
             _LOGGER.info("Received ack: %s", message)
             continue
         _LOGGER.warning("Received and ignored unknown message: %s", message)
@@ -318,8 +335,19 @@ async def _send_refresh_exams(websock: fastapi.WebSocket) -> None:
         if APP.state.do_send_refresh_exams:
             APP.state.do_send_refresh_exams = False
             APP.state.refresh_exams_count += 1
-            await websock.send_json({"type": "refresh_exams", "id": 1})
+            await websock.send_json(
+                {"type": "refresh_exams", "id": _SCHEDULED_REFRESH_EXAMS_ID}
+            )
             _LOGGER.info("Sent refresh_exams #%d.", APP.state.refresh_exams_count)
+        if (
+            APP.state.pending_lock_time is not None
+            and ktp_controller.utils.utcnow() >= APP.state.pending_lock_time
+        ):
+            APP.state.pending_lock_time = None
+            await websock.send_json(
+                {"type": "refresh_exams", "id": _LOCKED_REFRESH_EXAMS_ID}
+            )
+            _LOGGER.info("Sent refresh_exams, an exam package got locked.")
         await asyncio.sleep(1)
 
 
