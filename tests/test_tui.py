@@ -1604,7 +1604,7 @@ async def test_failure_to_schedule_an_exam_is_notified(api, dev_run):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("cancel", ["escape", "#cancel"])
+@pytest.mark.parametrize("cancel", ["enter", "escape", "#cancel"])
 async def test_cancelled_exam_is_not_scheduled(api, dev_run, cancel):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=(80, 40)) as pilot:
