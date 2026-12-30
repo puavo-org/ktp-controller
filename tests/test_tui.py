@@ -1640,3 +1640,17 @@ async def test_developer_shortcuts_work_only_in_dev_run(api):
         assert isinstance(app.screen, screens.MainScreen)
         await pilot.press("e")
         assert isinstance(app.screen, screens.EventScreen)
+
+
+@pytest.mark.anyio
+async def test_footer_lists_the_developer_shortcut_in_dev_run(api, dev_run):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+
+        def footer_keys():
+            return [
+                (key.key_display, key.description)
+                for key in app.screen.query(FooterKey)
+            ]
+
+        await _wait_until(pilot, lambda: ("^d e", "Exam-O-Matic Mock") in footer_keys())
