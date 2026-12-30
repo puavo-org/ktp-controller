@@ -1252,6 +1252,33 @@ async def test_auto_control_is_enabled_at_once(api, make_v5_status_report):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_auto_control_switch_is_not_focused_by_a_click(
+    api, make_v5_status_report, enabled
+):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+        await _push_auto_control(api, make_v5_status_report, enabled)
+        await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
+
+        await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
+        if enabled:
+            # Disabling is confirmed first.
+            await _wait_until(
+                pilot,
+                lambda: isinstance(app.screen, screens.DisableAutoControlScreen),
+            )
+            await pilot.press("escape")
+            await _wait_until(pilot, lambda: isinstance(app.screen, screens.MainScreen))
+        await pilot.pause()
+
+        assert app.focused is not _switch(app)
+        state = app.screen.query_one("#auto-control-state")
+        assert not state.has_class("-switch-focused")
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("key", ["enter", "escape"])
 async def test_auto_control_disabling_is_cancelled_by_default(
     api, make_v5_status_report, key
