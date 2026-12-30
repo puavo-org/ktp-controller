@@ -30,7 +30,6 @@ __all__ = [
     "delete_old_exam_info",
     "get_current_exam_package",
     "get_due_background_jobs",
-    "get_locked_exam_packages",
     "get_next_exam_packages",
     "list_events",
     "list_background_jobs",
@@ -211,30 +210,12 @@ async def get_student_access_code() -> ktp_controller.schemas.StudentAccessCode 
     return student_access_code_and_server_name.student_access_code
 
 
-async def get_locked_exam_packages(
-    **kwargs: typing.Any,
-) -> list[dict[str, typing.Any]]:
-    return typing.cast(
-        "list[dict[str, typing.Any]]",
-        await _post("/api/v1/exam/get_locked_exam_packages", **kwargs),
-    )
-
-
 async def get_next_exam_packages(
     **kwargs: typing.Any,
 ) -> list[dict[str, typing.Any]]:
     return typing.cast(
         "list[dict[str, typing.Any]]",
         await _post("/api/v1/exam/get_next_exam_packages", **kwargs),
-    )
-
-
-async def get_upcoming_exam_packages(
-    **kwargs: typing.Any,
-) -> list[dict[str, typing.Any]]:
-    return typing.cast(
-        "list[dict[str, typing.Any]]",
-        await _post("/api/v1/exam/get_upcoming_exam_packages", **kwargs),
     )
 
 

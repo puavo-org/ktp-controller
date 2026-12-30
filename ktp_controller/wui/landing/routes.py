@@ -195,9 +195,7 @@ async def _get_landing(
         "abitti2_info": _get_abitti2_info(report, session.locale),
         "host_info": info.get_host_info(report),
         "current_exam_package_info": info.get_exam_package_info(report),
-        "upcoming_exam_package_info": info.get_upcoming_exam_package_info_from_report(
-            report
-        ),
+        "upcoming_exam_package_info": info.get_upcoming_exam_package_info(report),
         "exam_package_state_labels": _get_exam_package_state_labels(_),
         "nav_severity": get_nav_severity(report, session.locale),
         "current_path": request.url.path,
@@ -324,9 +322,7 @@ async def _get_upcoming_exam_package_card(
     _ = ktp_controller.wui.i18n.get_gettext(session.locale)
 
     context = {
-        "upcoming_exam_package_info": info.get_upcoming_exam_package_info_from_report(
-            report
-        ),
+        "upcoming_exam_package_info": info.get_upcoming_exam_package_info(report),
         "locale": session.locale,
     }
     return _templates.TemplateResponse(

@@ -648,7 +648,7 @@ class StatusCards(Container):
             (
                 "upcoming-exam-package",
                 _upcoming_exam_package_content(
-                    info.get_upcoming_exam_package_info_from_report(report), now
+                    info.get_upcoming_exam_package_info(report), now
                 ),
             ),
         ):

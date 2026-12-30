@@ -344,21 +344,19 @@ async def _get_next_db_exam_packages(
     # So that the one which should be current is not listed as next.
     await _get_current_db_exam_package(db)
 
-    return await _get_upcoming_db_exam_packages(db)
+    utcnow = ktp_controller.utils.utcnow()
 
-
-async def _get_locked_db_exam_packages(
-    db: sqlalchemy.orm.Session,
-) -> list[models.ScheduledExamPackage]:
-    db_current_exam_package = await _get_current_db_exam_package(db)
-    if db_current_exam_package is None:
-        return []
-
-    return [db_current_exam_package] + [
-        db_exam_package
-        for db_exam_package in await _get_upcoming_db_exam_packages(db)
-        if db_exam_package.locked
-    ]
+    return (
+        db.query(models.ScheduledExamPackage)
+        .filter_by(current=False)
+        .filter_by(state=None)
+        .filter(models.ScheduledExamPackage.end_time >= utcnow)
+        .order_by(
+            models.ScheduledExamPackage.start_time.asc(),
+            models.ScheduledExamPackage.dbid.asc(),
+        )
+        .all()
+    )
 
 
 def _serialize_db_exam_package(
@@ -381,21 +379,6 @@ def _serialize_db_exam_package(
 
 
 @router.post(
-    "/get_locked_exam_packages",
-    response_model=list[schemas.ScheduledExamPackage],
-    summary="Get locked exam packages",
-)
-async def _get_locked_exam_packages(
-    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
-) -> list[dict[str, typing.Any]]:
-    db_locked_exam_packages = await _get_locked_db_exam_packages(db)
-    return [
-        _serialize_db_exam_package(db_locked_exam_package)
-        for db_locked_exam_package in db_locked_exam_packages
-    ]
-
-
-@router.post(
     "/get_current_exam_package",
     response_model=schemas.ScheduledExamPackage | None,
     summary="Get current exam package",
@@ -409,39 +392,6 @@ async def _get_current_exam_package(
         return None
 
     return _serialize_db_exam_package(db_current_exam_package)
-
-
-async def _get_upcoming_db_exam_packages(
-    db: sqlalchemy.orm.Session,
-) -> list[models.ScheduledExamPackage]:
-    utcnow = ktp_controller.utils.utcnow()
-
-    return (
-        db.query(models.ScheduledExamPackage)
-        .filter_by(current=False)
-        .filter_by(state=None)
-        .filter(models.ScheduledExamPackage.end_time >= utcnow)
-        .order_by(
-            models.ScheduledExamPackage.start_time.asc(),
-            models.ScheduledExamPackage.dbid.asc(),
-        )
-        .all()
-    )
-
-
-@router.post(
-    "/get_upcoming_exam_packages",
-    response_model=list[schemas.ScheduledExamPackage],
-    summary="Get upcoming exam packages",
-)
-async def _get_upcoming_exam_packages(
-    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
-) -> list[dict[str, typing.Any]]:
-    db_upcoming_exam_packages = await _get_upcoming_db_exam_packages(db)
-    return [
-        _serialize_db_exam_package(db_upcoming_exam_package)
-        for db_upcoming_exam_package in db_upcoming_exam_packages
-    ]
 
 
 @router.post(
