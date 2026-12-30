@@ -33,6 +33,7 @@ import ktp_controller.tui.connection
 import ktp_controller.tui.main
 import ktp_controller.tui.screens as screens
 import ktp_controller.tui.status
+import ktp_controller.tui.terminal
 from ktp_controller import VERSION, WORKDIR
 
 
@@ -612,11 +613,50 @@ async def test_event_log_follows_only_when_scrolled_to_the_bottom(api):
 
 def test_run_restores_the_log_handlers(mocker):
     mocker.patch.object(ktp_controller.tui.main.KtpTuiApp, "run")
+    mocker.patch.object(ktp_controller.tui.terminal, "is_background_light")
     handlers = logging.getLogger().handlers
 
     assert ktp_controller.tui.main.run() == 0
 
     assert logging.getLogger().handlers is handlers
+
+
+def _theme_of_run(mocker, *, is_background_light):
+    mocker.patch.object(
+        ktp_controller.tui.terminal,
+        "is_background_light",
+        return_value=is_background_light,
+    )
+    themes = []
+    mocker.patch.object(
+        ktp_controller.tui.main.KtpTuiApp,
+        "run",
+        autospec=True,
+        side_effect=lambda app: themes.append(app.theme),
+    )
+    ktp_controller.tui.main.run()
+    return themes[0]
+
+
+@pytest.mark.parametrize(
+    ("is_background_light", "theme"),
+    [(True, "textual-light"), (False, "textual-dark"), (None, "textual-dark")],
+)
+def test_run_chooses_the_theme_by_the_terminal(
+    mocker, monkeypatch, is_background_light, theme
+):
+    monkeypatch.delenv("TEXTUAL_THEME", raising=False)
+
+    assert _theme_of_run(mocker, is_background_light=is_background_light) == theme
+
+
+def test_run_leaves_the_theme_to_the_environment_variable(mocker, monkeypatch):
+    monkeypatch.setenv("TEXTUAL_THEME", "nord")
+
+    # Textual reads the variable when it is imported, so it has no
+    # effect here.
+    assert _theme_of_run(mocker, is_background_light=True) == "textual-dark"
+    ktp_controller.tui.terminal.is_background_light.assert_not_called()
 
 
 @pytest.mark.anyio
