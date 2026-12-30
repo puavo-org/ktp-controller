@@ -9,6 +9,7 @@ import uuid
 # Third-party imports
 import httpx2
 import pytest
+import textual.color
 import websockets
 from textual.containers import VerticalScroll
 from textual.widgets import (
@@ -1203,6 +1204,35 @@ async def test_auto_control_switch_follows_the_reports(api, make_v5_status_repor
             assert _card_title(app, "controller-info").endswith("⚠") is not enabled
 
         assert _commands(api) == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("theme", ["textual-dark", "textual-light"])
+async def test_auto_control_switch_stands_out(api, make_v5_status_report, theme):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    app.theme = theme
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
+
+        for enabled, color in ((False, "warning"), (True, "success")):
+            await _push_auto_control(api, make_v5_status_report, enabled)
+            await _wait_until(
+                pilot,
+                lambda enabled=enabled: (
+                    app.screen.query_one("#auto-control").display
+                    and _switch(app).has_class("-on") is enabled
+                ),
+            )
+            switch = _switch(app)
+            style = switch.get_component_rich_style("switch--slider")
+            thumb = textual.color.Color.from_rich_color(style.color)
+            track = textual.color.Color.from_rich_color(style.bgcolor)
+            card = switch.background_colors[1]
+            assert (
+                thumb.rgb == textual.color.Color.parse(app.theme_variables[color]).rgb
+            )
+            # The empty part of the track is not lost in the card.
+            assert abs(track.brightness - card.brightness) > 0.15
 
 
 @pytest.mark.anyio
