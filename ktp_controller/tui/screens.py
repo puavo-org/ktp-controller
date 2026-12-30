@@ -52,6 +52,9 @@ _REFRESH_INTERVAL_SEC = 2.0
 
 _CLOCK_INTERVAL_SEC = 5.0
 
+# A clock tick this close to the next one stands for it.
+_CLOCK_MARGIN_SEC = 0.25
+
 # How long a finished background job stays on the list.
 _FINISHED_JOB_VISIBILITY = datetime.timedelta(hours=24)
 
@@ -83,6 +86,17 @@ _EXAM_PACKAGE_ACTIONS = {
 }
 
 
+def _clock_tick(now: datetime.datetime) -> tuple[datetime.datetime, float]:
+    """The time to show at now, and the seconds to the next tick.
+
+    The ticks are at the multiples of the interval.
+    """
+    delay = _CLOCK_INTERVAL_SEC - now.timestamp() % _CLOCK_INTERVAL_SEC
+    if delay < _CLOCK_MARGIN_SEC:
+        return now + datetime.timedelta(seconds=delay), delay + _CLOCK_INTERVAL_SEC
+    return now, delay
+
+
 class _Clock(Static):
     """The local time."""
 
@@ -97,12 +111,12 @@ class _Clock(Static):
     """
 
     def on_mount(self) -> None:
-        self.__show_time()
-        self.set_interval(_CLOCK_INTERVAL_SEC, self.__show_time)
+        self.__tick()
 
-    def __show_time(self) -> None:
-        now = datetime.datetime.now().astimezone()
-        self.update(now.strftime("%H:%M:%S"))
+    def __tick(self) -> None:
+        shown, delay = _clock_tick(datetime.datetime.now().astimezone())
+        self.update(shown.strftime("%H:%M:%S"))
+        self.set_timer(delay, self.__tick)
 
 
 class _ClockFooter(Footer):

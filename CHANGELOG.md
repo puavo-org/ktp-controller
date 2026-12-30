@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for background jobs and `q` to quit. The status is updated as soon as
   it changes. When the connection to KTP Controller is lost, the
   screens are cleared until it is back. The local time of the host is
-  shown at the right end of the footer.
+  shown at the right end of the footer, and updated every five seconds,
+  at :00, :05, :10 and so on.
 
 - TUI: the main screen tells below the cards how many seconds ago the
   shown status was received.
