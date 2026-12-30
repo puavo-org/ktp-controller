@@ -96,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- KTP Controller was never idle while there was an upcoming exam
+  package, even one locking more than 8 hours later. Background jobs
+  waiting for idleness were not run, and `shutdown-wait
+  --when-reliably-idle` did not shut down.
+
 - Web UI: the Controller info, Abitti2 and Host system cards on the
   front page, including the auto control switch, follow changes
   without a page load, like the exam package cards.
