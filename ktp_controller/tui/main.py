@@ -125,12 +125,23 @@ class KtpTuiApp(App[None]):
             ktp_controller.tui.screens.DevPrefixScreen(), self.__handle_dev_key
         )
 
+    def simulate_key(self, key: str) -> None:
+        # This is how the footer handles a click on a shortcut. A click
+        # cannot be followed by the second key of a two-key shortcut,
+        # so it does the whole thing.
+        if key == "ctrl+d":
+            self.__open_examomatic_mock()
+        else:
+            super().simulate_key(key)
+
     def __handle_dev_key(self, key: str | None) -> None:
         if key == "e":
-            self.push_screen(
-                ktp_controller.tui.screens.ExamomaticMockScreen(),
-                self.__schedule_exam,
-            )
+            self.__open_examomatic_mock()
+
+    def __open_examomatic_mock(self) -> None:
+        self.push_screen(
+            ktp_controller.tui.screens.ExamomaticMockScreen(), self.__schedule_exam
+        )
 
     async def __schedule_exam(self, exam_info: dict[str, typing.Any] | None) -> None:
         if exam_info is None:
