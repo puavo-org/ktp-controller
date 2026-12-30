@@ -310,6 +310,10 @@ class AutoControlSwitch(Switch):
     change: the value is what the agent has last reported.
     """
 
+    # A click would leave the focus, and its highlight of the state
+    # text, behind. The keyboard still moves the focus here.
+    FOCUS_ON_CLICK = False
+
     DEFAULT_CSS = """
     AutoControlSwitch {
       border: none;
