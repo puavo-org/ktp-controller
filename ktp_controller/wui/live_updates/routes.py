@@ -96,9 +96,6 @@ async def _get_footer_exam_times(
         )
 
     report = await ktp_controller.api.client.get_last_status_report()
-    upcoming_exam_packages = (
-        await ktp_controller.api.client.get_upcoming_exam_packages()
-    )
 
     request.state.locale = session.locale
 
@@ -107,8 +104,8 @@ async def _get_footer_exam_times(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
-                upcoming_exam_packages
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info_from_report(
+                report
             )
         ),
         "locale": session.locale,

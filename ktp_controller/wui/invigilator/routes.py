@@ -142,9 +142,6 @@ async def _get_invigilator(
     )
 
     report = await ktp_controller.api.client.get_last_status_report()
-    upcoming_exam_packages = (
-        await ktp_controller.api.client.get_upcoming_exam_packages()
-    )
 
     exams = await _get_exams()
 
@@ -255,8 +252,8 @@ async def _get_invigilator(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
-                upcoming_exam_packages
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info_from_report(
+                report
             )
         ),
     }
@@ -291,9 +288,6 @@ async def _get_student_access_code(
     )
 
     report = await ktp_controller.api.client.get_last_status_report()
-    upcoming_exam_packages = (
-        await ktp_controller.api.client.get_upcoming_exam_packages()
-    )
 
     request.state.locale = session.locale
     _ = ktp_controller.wui.i18n.get_gettext(session.locale)
@@ -316,8 +310,8 @@ async def _get_student_access_code(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(
-                upcoming_exam_packages
+            ktp_controller.wui.landing.info.get_upcoming_exam_package_info_from_report(
+                report
             )
         ),
         "wui_wifi_ssid": SETTINGS.wui_wifi_ssid,

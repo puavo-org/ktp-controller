@@ -177,9 +177,6 @@ async def _get_landing(
     ),
 ) -> fastapi.responses.HTMLResponse:
     report = await ktp_controller.api.client.get_last_status_report()
-    upcoming_exam_packages = (
-        await ktp_controller.api.client.get_upcoming_exam_packages()
-    )
 
     request.state.locale = session.locale
     _ = ktp_controller.wui.i18n.get_gettext(session.locale)
@@ -198,8 +195,8 @@ async def _get_landing(
         "abitti2_info": _get_abitti2_info(report, session.locale),
         "host_info": info.get_host_info(report),
         "current_exam_package_info": info.get_exam_package_info(report),
-        "upcoming_exam_package_info": info.get_upcoming_exam_package_info(
-            upcoming_exam_packages
+        "upcoming_exam_package_info": info.get_upcoming_exam_package_info_from_report(
+            report
         ),
         "exam_package_state_labels": _get_exam_package_state_labels(_),
         "nav_severity": get_nav_severity(report, session.locale),
@@ -321,16 +318,14 @@ async def _get_upcoming_exam_package_card(
         ktp_controller.wui.auth.get_current_session
     ),
 ) -> fastapi.responses.HTMLResponse:
-    upcoming_exam_packages = (
-        await ktp_controller.api.client.get_upcoming_exam_packages()
-    )
+    report = await ktp_controller.api.client.get_last_status_report()
 
     request.state.locale = session.locale
     _ = ktp_controller.wui.i18n.get_gettext(session.locale)
 
     context = {
-        "upcoming_exam_package_info": info.get_upcoming_exam_package_info(
-            upcoming_exam_packages
+        "upcoming_exam_package_info": info.get_upcoming_exam_package_info_from_report(
+            report
         ),
         "locale": session.locale,
     }
