@@ -9,8 +9,8 @@ import ktp_controller.messages
 import ktp_controller.schemas
 
 
-def _status_report_message(make_v4_status_report, **kwargs) -> str:
-    status_report_dict = make_v4_status_report(**kwargs)
+def _status_report_message(make_v5_status_report, **kwargs) -> str:
+    status_report_dict = make_v5_status_report(**kwargs)
     status_report_dict.pop("reported_at")
     status_report = ktp_controller.schemas.StatusReport.model_validate(
         status_report_dict
@@ -48,10 +48,10 @@ class _FakeHangingUIWebsocket:
 
 @pytest.mark.anyio
 async def test_wait_for_fresh_status_report_returns_matching_report(
-    make_v4_status_report,
+    make_v5_status_report,
 ):
     ui_websock = _FakeUIWebsocket(
-        [_status_report_message(make_v4_status_report, is_idle=True)]
+        [_status_report_message(make_v5_status_report, is_idle=True)]
     )
 
     result = await ktp_controller.cli.main._wait_for_fresh_status_report(
@@ -66,7 +66,7 @@ async def test_wait_for_fresh_status_report_returns_matching_report(
 
 @pytest.mark.anyio
 async def test_wait_for_fresh_status_report_skips_other_message_kinds(
-    make_v4_status_report,
+    make_v5_status_report,
 ):
     pong_message = ktp_controller.messages.PongMessage(
         data=ktp_controller.messages.PongData(ping_uuid=uuid.uuid4())
@@ -74,7 +74,7 @@ async def test_wait_for_fresh_status_report_skips_other_message_kinds(
     ui_websock = _FakeUIWebsocket(
         [
             pong_message,
-            _status_report_message(make_v4_status_report, is_idle=False),
+            _status_report_message(make_v5_status_report, is_idle=False),
         ]
     )
 

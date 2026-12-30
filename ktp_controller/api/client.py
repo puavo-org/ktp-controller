@@ -245,9 +245,11 @@ async def get_current_exams(**kwargs: typing.Any) -> list[dict[str, typing.Any]]
     )
 
 
-async def get_current_exam_package(**kwargs: typing.Any) -> dict[str, typing.Any]:
+async def get_current_exam_package(
+    **kwargs: typing.Any,
+) -> dict[str, typing.Any] | None:
     return typing.cast(
-        "dict[str, typing.Any]",
+        "dict[str, typing.Any] | None",
         await _post("/api/v1/exam/get_current_exam_package", **kwargs),
     )
 

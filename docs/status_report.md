@@ -9,7 +9,7 @@ All fields are always present.
 
 | Field            | Type                            | Description | Example                          | Notes      |
 | ---------------- | ------------------------------- | ----------- | -------------------------------- | ---------- |
-| `v`              | `integer`                       |             |                                  | const: `4` |
+| `v`              | `integer`                       |             |                                  | const: `5` |
 | `created_at`     | `datetime`                      |             | `"2026-05-03T16:29:20.495+0000"` |            |
 | `errors`         | `array` of `string`             |             |                                  |            |
 | `warnings`       | `array` of `string`             |             |                                  |            |
@@ -149,7 +149,8 @@ All fields are always present.
 | `archived_at`          | `datetime` or `null`                                              |             | `"2026-05-03T16:32:53.036+0000"`         |       |
 | `scheduled_start_time` | `datetime`                                                        |             | `"2026-05-03T16:31:23.036+0000"`         |       |
 | `scheduled_end_time`   | `datetime`                                                        |             | `"2026-05-03T16:32:53.036+0000"`         |       |
-| `scheduled_lock_time`  | `datetime`                                                        |             | `"2026-05-03T16:30:53.036+0000"`         |       |
+| `scheduled_lock_time`  | `datetime` or `null`                                              |             | `"2026-05-03T16:30:53.036+0000"`         |       |
+| `locked`               | `boolean`                                                         |             | `true`, `false`                          |       |
 
 ##### ScheduledExamPackageState
 
@@ -169,6 +170,9 @@ All fields are always present.
 | `examomatic_min_status_report_interval_sec`        | `integer`           |             |         | minimum: `0` |
 | `answer_transfer_interval_sec`                     | `integer`           |             |         |              |
 | `refresh_exams_interval_sec`                       | `integer`           |             |         |              |
+| `disk_space_monitor_interval_sec`                  | `integer`           |             |         |              |
+| `background_jobs_poll_interval_sec`                | `integer`           |             |         |              |
+| `disk_space_emergency_free_bytes_threshold`        | `integer`           |             |         |              |
 | `domain`                                           | `string`            |             |         |              |
 | `hostname`                                         | `string`            |             |         |              |
 | `id`                                               | `integer`           |             |         |              |

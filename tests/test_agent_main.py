@@ -14,7 +14,7 @@ import ktp_controller.api.client
 import ktp_controller.messages
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
-_SAMPLE_REPORT: dict = {"v": 4, "created_at": _T0}
+_SAMPLE_REPORT: dict = {"v": 5, "created_at": _T0}
 
 
 def _is_idle(**overrides):

@@ -94,9 +94,10 @@ class _ExamPackage(ktp_controller.pydantic.BaseModel):
     scheduled_end_time: ktp_controller.pydantic.DateTime = Field(
         examples=["2026-05-03T16:32:53.036+0000"]
     )
-    scheduled_lock_time: ktp_controller.pydantic.DateTime = Field(
+    scheduled_lock_time: ktp_controller.pydantic.DateTime | None = Field(
         examples=["2026-05-03T16:30:53.036+0000"]
     )
+    locked: pydantic.StrictBool = Field(examples=[True, False])
 
 
 class _Exam(ktp_controller.pydantic.BaseModel):
@@ -294,7 +295,7 @@ class _OS(ktp_controller.pydantic.BaseModel):
 
 
 class StatusReport(ktp_controller.pydantic.BaseModel):
-    v: Literal[4] = 4
+    v: Literal[5] = 5
     created_at: ktp_controller.pydantic.DateTime = Field(
         examples=["2026-05-03T16:29:20.495+0000"]
     )

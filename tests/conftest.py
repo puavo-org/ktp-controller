@@ -197,7 +197,7 @@ def make_status_report():
     return _make
 
 
-_DEFAULT_V4_STATUS_REPORT_CACHED_FILES = {
+_DEFAULT_V5_STATUS_REPORT_CACHED_FILES = {
     "exams": [
         {
             "path": "/home/puavo-ers/.local/share/ktp-controller/exam-files/c574f93a-ac4d-4441-8679-ca47e565fb7b/exam-file_50d28d5ce4628d9e72c3d42001a49f9fbc146081fbac42610435d6c70d4f6624.mex",
@@ -223,7 +223,7 @@ _DEFAULT_V4_STATUS_REPORT_CACHED_FILES = {
 
 
 @pytest.fixture
-def make_v4_status_report(utcnow):
+def make_v5_status_report(utcnow):
     def _format(value):
         if isinstance(value, datetime.datetime):
             return ktp_controller.utils.strfdt(value)
@@ -255,10 +255,10 @@ def make_v4_status_report(utcnow):
         if exams is None:
             exams = []
         if cached_files is None:
-            cached_files = _DEFAULT_V4_STATUS_REPORT_CACHED_FILES
+            cached_files = _DEFAULT_V5_STATUS_REPORT_CACHED_FILES
 
         return {
-            "v": 4,
+            "v": 5,
             "created_at": _format(created_at),
             "reported_at": _format(reported_at),
             "errors": [] if errors is None else list(errors),

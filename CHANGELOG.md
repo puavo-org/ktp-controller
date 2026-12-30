@@ -73,6 +73,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - While the launcher is shutting KTP Controller down, no background
   job or Abitti2 installation recovery is started.
+
+- Status report v5, which Exam-O-Matic has to accept:
+  `ktp_controller.next_exam_packages` lists all exam packages which
+  follow the current one, also unlocked ones, and also when there is
+  no current one. Exam packages tell whether they are `locked`, and
+  their `scheduled_lock_time` can be null.
   `shutdown-wait --when-reliably-idle` refuses to shut down, with exit
   code 2, if one is already running.
 

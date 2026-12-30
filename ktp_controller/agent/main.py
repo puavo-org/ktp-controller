@@ -92,6 +92,7 @@ def _simplify_exam_package(
         "scheduled_lock_time": exam_package["lock_time"],
         "scheduled_start_time": exam_package["start_time"],
         "scheduled_end_time": exam_package["end_time"],
+        "locked": exam_package["locked"],
         "state": exam_package["state"],
         "state_changed_at": exam_package["state_changed_at"],
         "started_at": exam_package["started_at"],
@@ -1320,36 +1321,25 @@ class Agent:
             _LOGGER.exception(warnings[-1])
             cert = None
 
+        current_exam_package: dict[str, typing.Any] | None = None
+        next_exam_packages: list[dict[str, typing.Any]] | None = None
         try:
-            locked_exam_packages = (
-                await ktp_controller.api.client.get_locked_exam_packages()
-            )
+            api_current = await ktp_controller.api.client.get_current_exam_package()
+            api_next = await ktp_controller.api.client.get_next_exam_packages()
         except Exception:
-            errors.append("failed to get locked exam packages")
+            errors.append("failed to get exam packages")
             _LOGGER.exception(errors[-1])
-            current_exam_package = None
-            next_exam_packages = None
         else:
-            if len(locked_exam_packages) == 0:
-                current_exam_package = None
-                next_exam_packages = []
-            else:
-                current_exam_package = locked_exam_packages[0]
-                next_exam_packages = locked_exam_packages[1:]
-
-        if current_exam_package is not None:
             # Internal representation of the exam package is more
             # complex, here it's simplified for the status report.
             try:
-                current_exam_package = _simplify_exam_package(current_exam_package)
-                next_exam_packages = [
-                    _simplify_exam_package(p) for p in next_exam_packages
-                ]
+                if api_current is not None:
+                    current_exam_package = _simplify_exam_package(api_current)
+                next_exam_packages = [_simplify_exam_package(p) for p in api_next]
             except Exception:
                 errors.append("failed to simplify internal status report")
                 _LOGGER.exception(errors[-1])
                 current_exam_package = None
-                next_exam_packages = []
 
         utcnow = ktp_controller.utils.utcnow()
 

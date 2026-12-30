@@ -72,7 +72,7 @@ def _from_now(**delta):
 
 
 @pytest.fixture
-def make_report(make_v4_status_report):
+def make_report(make_v5_status_report):
     """A status report which has something on every card."""
 
     def _make(
@@ -91,7 +91,7 @@ def make_report(make_v4_status_report):
                 "scheduled_lock_time": _from_now(),
                 **exam_package,
             }
-        report = make_v4_status_report(
+        report = make_v5_status_report(
             created_at=_from_now(),
             domain="some-name.koe.abitti.net",
             abitti2_version="1.42.0",
@@ -862,7 +862,7 @@ def _are_status_cards_empty(app):
 
 
 @pytest.mark.anyio
-async def test_status_cards_are_cleared_while_the_api_fails(api, make_v4_status_report):
+async def test_status_cards_are_cleared_while_the_api_fails(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         api_error = app.screen.query_one(".api-error", Static)
@@ -873,16 +873,16 @@ async def test_status_cards_are_cleared_while_the_api_fails(api, make_v4_status_
         assert _are_status_cards_empty(app)
         assert not api_error.display
 
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
 
         api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: _are_status_cards_empty(app))
         assert "unreachable" in _text(api_error)
 
         del api.errors["get_upcoming_exam_packages"]
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
         assert not api_error.display
 
@@ -941,7 +941,7 @@ async def test_age_of_the_status_report_grows(api, make_report, mocker):
 
 @pytest.mark.anyio
 async def test_status_age_follows_the_pushed_reports(
-    api, make_report, make_v4_status_report
+    api, make_report, make_v5_status_report
 ):
     api.report = make_report()
     api.report["created_at"] = _from_now(hours=-2)
@@ -951,7 +951,7 @@ async def test_status_age_follows_the_pushed_reports(
         await _wait_until(pilot, lambda: _age_line(app) is not None)
         assert _age_seconds(app) >= 7200
 
-        pushed_report = make_v4_status_report()
+        pushed_report = make_v5_status_report()
         pushed_report["created_at"] = _from_now()
         await api.websocket.send_status_report(pushed_report)
         await _wait_until(pilot, lambda: _age_seconds(app) < 60)
@@ -976,7 +976,7 @@ async def test_status_age_is_centered_below_the_cards(api, make_report, width):
 
 
 @pytest.mark.anyio
-async def test_status_age_is_hidden_without_a_status(api, make_v4_status_report):
+async def test_status_age_is_hidden_without_a_status(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         # There is no status report yet.
@@ -984,15 +984,15 @@ async def test_status_age_is_hidden_without_a_status(api, make_v4_status_report)
         await pilot.pause(0.2)
         assert _age_line(app) is None
 
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: _age_line(app) is not None)
 
         api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: _age_line(app) is None)
 
         del api.errors["get_upcoming_exam_packages"]
-        await api.websocket.send_status_report(make_v4_status_report())
+        await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: _age_line(app) is not None)
 
         await api.websocket.go_down()
@@ -1000,7 +1000,7 @@ async def test_status_age_is_hidden_without_a_status(api, make_v4_status_report)
 
 
 @pytest.mark.anyio
-async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report):
+async def test_status_cards_follow_the_pushed_reports(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
@@ -1008,7 +1008,7 @@ async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report
         def idle_line():
             return _card_lines(app, "controller-info")[-1]
 
-        await api.websocket.send_status_report(make_v4_status_report(is_idle=False))
+        await api.websocket.send_status_report(make_v5_status_report(is_idle=False))
         await _wait_until(pilot, lambda: idle_line() == "Idle: No")
 
         api.upcoming_exam_packages = [
@@ -1020,7 +1020,7 @@ async def test_status_cards_follow_the_pushed_reports(api, make_v4_status_report
         ]
         # Other messages are ignored.
         await api.websocket.send(ktp_controller.messages.Abitti2StatsChangedMessage())
-        await api.websocket.send_status_report(make_v4_status_report(is_idle=True))
+        await api.websocket.send_status_report(make_v5_status_report(is_idle=True))
         await _wait_until(pilot, lambda: idle_line() == "Idle: Yes")
         # The upcoming exam packages are queried along with a report.
         await _wait_until(
@@ -1151,15 +1151,15 @@ def _commands(api):
     ]
 
 
-async def _push_auto_control(api, make_v4_status_report, enabled, **kwargs):
+async def _push_auto_control(api, make_v5_status_report, enabled, **kwargs):
     kwargs.setdefault("created_at", datetime.datetime.now(datetime.UTC))
     await api.websocket.send_status_report(
-        make_v4_status_report(is_auto_control_enabled=enabled, **kwargs)
+        make_v5_status_report(is_auto_control_enabled=enabled, **kwargs)
     )
 
 
 @pytest.mark.anyio
-async def test_auto_control_switch_follows_the_reports(api, make_v4_status_report):
+async def test_auto_control_switch_follows_the_reports(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
@@ -1167,7 +1167,7 @@ async def test_auto_control_switch_follows_the_reports(api, make_v4_status_repor
         assert not app.screen.query_one("#auto-control").display
 
         for enabled in (True, False, True):
-            await _push_auto_control(api, make_v4_status_report, enabled)
+            await _push_auto_control(api, make_v5_status_report, enabled)
             await _wait_until(
                 pilot,
                 lambda enabled=enabled: (
@@ -1185,11 +1185,11 @@ async def test_auto_control_switch_follows_the_reports(api, make_v4_status_repor
 
 
 @pytest.mark.anyio
-async def test_auto_control_is_enabled_at_once(api, make_v4_status_report):
+async def test_auto_control_is_enabled_at_once(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_auto_control(api, make_v4_status_report, False)
+        await _push_auto_control(api, make_v5_status_report, False)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
         await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
@@ -1203,12 +1203,12 @@ async def test_auto_control_is_enabled_at_once(api, make_v4_status_report):
 @pytest.mark.anyio
 @pytest.mark.parametrize("key", ["enter", "escape"])
 async def test_auto_control_disabling_is_cancelled_by_default(
-    api, make_v4_status_report, key
+    api, make_v5_status_report, key
 ):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_auto_control(api, make_v4_status_report, True)
+        await _push_auto_control(api, make_v5_status_report, True)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
         _switch(app).focus()
@@ -1229,11 +1229,11 @@ async def test_auto_control_disabling_is_cancelled_by_default(
 
 
 @pytest.mark.anyio
-async def test_auto_control_is_disabled_after_confirming(api, make_v4_status_report):
+async def test_auto_control_is_disabled_after_confirming(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_auto_control(api, make_v4_status_report, True)
+        await _push_auto_control(api, make_v5_status_report, True)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
         await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
@@ -1248,11 +1248,11 @@ async def test_auto_control_is_disabled_after_confirming(api, make_v4_status_rep
 
 
 @pytest.mark.anyio
-async def test_auto_control_disabling_needs_a_connection(api, make_v4_status_report):
+async def test_auto_control_disabling_needs_a_connection(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_auto_control(api, make_v4_status_report, True)
+        await _push_auto_control(api, make_v5_status_report, True)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
         await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
         await _wait_until(
@@ -1269,13 +1269,13 @@ async def test_auto_control_disabling_needs_a_connection(api, make_v4_status_rep
 
 @pytest.mark.anyio
 async def test_auto_control_switch_is_disabled_by_an_old_report(
-    api, make_v4_status_report
+    api, make_v5_status_report
 ):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
         old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
-        await _push_auto_control(api, make_v4_status_report, True, created_at=old)
+        await _push_auto_control(api, make_v5_status_report, True, created_at=old)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
         assert _switch(app).disabled
@@ -1284,19 +1284,19 @@ async def test_auto_control_switch_is_disabled_by_an_old_report(
         )
 
         recent = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=30)
-        await _push_auto_control(api, make_v4_status_report, True, created_at=recent)
+        await _push_auto_control(api, make_v5_status_report, True, created_at=recent)
         await _wait_until(pilot, lambda: not _switch(app).disabled)
         assert "Auto control: On" in _card_lines(app, "controller-info")
 
 
 @pytest.mark.anyio
-async def test_auto_control_failure_is_told_about(api, make_v4_status_report):
+async def test_auto_control_failure_is_told_about(api, make_v5_status_report):
     api.errors["async_command"] = _http_error(503, "Agent is not connected")
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(notifications=True) as pilot:
         await _wait_until_connected(pilot)
-        await _push_auto_control(api, make_v4_status_report, False)
+        await _push_auto_control(api, make_v5_status_report, False)
         await _wait_until(pilot, lambda: app.screen.query_one("#auto-control").display)
 
         await pilot.click(ktp_controller.tui.status.AutoControlSwitch)
@@ -1322,11 +1322,11 @@ def _state_row_is_shown(app):
 
 
 async def _push_exam_package(
-    api, make_v4_status_report, state, *, auto_control=False, created_at=None
+    api, make_v5_status_report, state, *, auto_control=False, created_at=None
 ):
     now = datetime.datetime.now(datetime.UTC)
     await api.websocket.send_status_report(
-        make_v4_status_report(
+        make_v5_status_report(
             is_auto_control_enabled=auto_control,
             created_at=created_at or now,
             current_exam_package={
@@ -1374,7 +1374,7 @@ def _notifications(app):
 
 
 @pytest.mark.anyio
-async def test_exam_package_button_follows_the_state(api, make_v4_status_report):
+async def test_exam_package_button_follows_the_state(api, make_v5_status_report):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
@@ -1388,14 +1388,14 @@ async def test_exam_package_button_follows_the_state(api, make_v4_status_report)
             ("stopped", "archive", True),
             ("archived", "archive", False),
         ):
-            await _push_exam_package(api, make_v4_status_report, state)
+            await _push_exam_package(api, make_v5_status_report, state)
             await _wait_until_button(pilot, caption, enabled=enabled)
             value = app.screen.query_one("#exam-package-state-value", Static)
             assert _text(value) == ("???" if state is None else state.capitalize())
 
         # Without a current exam package there is nothing to change.
         await api.websocket.send_status_report(
-            make_v4_status_report(created_at=datetime.datetime.now(datetime.UTC))
+            make_v5_status_report(created_at=datetime.datetime.now(datetime.UTC))
         )
         await _wait_until(pilot, lambda: not _state_row_is_shown(app))
         assert _card_lines(app, "current-exam-package") == ["Not available yet."]
@@ -1403,19 +1403,19 @@ async def test_exam_package_button_follows_the_state(api, make_v4_status_report)
 
 @pytest.mark.anyio
 async def test_exam_package_button_needs_manual_control_and_a_fresh_report(
-    api, make_v4_status_report
+    api, make_v5_status_report
 ):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, "ready", auto_control=True)
+        await _push_exam_package(api, make_v5_status_report, "ready", auto_control=True)
         await _wait_until_button(pilot, "start", enabled=False)
 
-        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
 
         old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
-        await _push_exam_package(api, make_v4_status_report, "ready", created_at=old)
+        await _push_exam_package(api, make_v5_status_report, "ready", created_at=old)
         await _wait_until_button(pilot, "start", enabled=False)
 
 
@@ -1429,7 +1429,7 @@ async def test_exam_package_button_needs_manual_control_and_a_fresh_report(
     ],
 )
 async def test_exam_package_command_is_sent_at_once(
-    api, make_v4_status_report, state, caption, command
+    api, make_v5_status_report, state, caption, command
 ):
     command_uuid = str(uuid.uuid4())
     api.replies["async_command"] = command_uuid
@@ -1437,7 +1437,7 @@ async def test_exam_package_command_is_sent_at_once(
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=_TALL, notifications=True) as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, state)
+        await _push_exam_package(api, make_v5_status_report, state)
         await _wait_until_button(pilot, caption, enabled=True)
 
         await pilot.click("#exam-package-state Button")
@@ -1453,13 +1453,13 @@ async def test_exam_package_command_is_sent_at_once(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("confirm", [True, False])
-async def test_exam_package_stopping_is_confirmed(api, make_v4_status_report, confirm):
+async def test_exam_package_stopping_is_confirmed(api, make_v5_status_report, confirm):
     api.replies["async_command"] = str(uuid.uuid4())
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=_TALL) as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, "running")
+        await _push_exam_package(api, make_v5_status_report, "running")
         await _wait_until_button(pilot, "stop", enabled=True)
 
         await pilot.click("#exam-package-state Button")
@@ -1480,7 +1480,7 @@ async def test_exam_package_stopping_is_confirmed(api, make_v4_status_report, co
 @pytest.mark.anyio
 @pytest.mark.parametrize("is_result_early", [False, True])
 async def test_exam_package_command_refusal_is_told_about(
-    api, make_v4_status_report, mocker, is_result_early
+    api, make_v5_status_report, mocker, is_result_early
 ):
     command_uuid = str(uuid.uuid4())
     reply = asyncio.Event()
@@ -1494,7 +1494,7 @@ async def test_exam_package_command_refusal_is_told_about(
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=_TALL, notifications=True) as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
         await pilot.click("#exam-package-state Button")
         await _wait_until_button(pilot, "start", enabled=False)
@@ -1516,14 +1516,14 @@ async def test_exam_package_command_refusal_is_told_about(
 
 @pytest.mark.anyio
 async def test_exam_package_command_send_failure_is_told_about(
-    api, make_v4_status_report
+    api, make_v5_status_report
 ):
     api.errors["async_command"] = _http_error(503, "Agent is not connected")
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=_TALL, notifications=True) as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
 
         await pilot.click("#exam-package-state Button")
@@ -1537,14 +1537,14 @@ async def test_exam_package_command_send_failure_is_told_about(
 
 @pytest.mark.anyio
 async def test_exam_package_command_is_forgotten_after_a_disconnect(
-    api, make_v4_status_report
+    api, make_v5_status_report
 ):
     api.replies["async_command"] = str(uuid.uuid4())
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test(size=_TALL) as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
         await pilot.click("#exam-package-state Button")
         await _wait_until_button(pilot, "start", enabled=False)
@@ -1555,7 +1555,7 @@ async def test_exam_package_command_is_forgotten_after_a_disconnect(
         api.websocket.come_back()
         await _wait_until_connected(pilot)
 
-        await _push_exam_package(api, make_v4_status_report, "ready")
+        await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
 
 
