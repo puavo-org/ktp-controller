@@ -669,6 +669,8 @@ class ExamomaticMockScreen(ModalScreen[dict[str, typing.Any] | None]):
     cancelled.
     """
 
+    AUTO_FOCUS = "#cancel"
+
     BINDINGS: typing.ClassVar = [Binding("escape", "dismiss(None)", "Cancel")]
 
     DEFAULT_CSS = """
