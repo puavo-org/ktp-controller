@@ -377,3 +377,35 @@ async def test_no_timed_exam_package_work_during_installation(
 
     assert changed is False
     get_locked.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("hours_until_lock", "is_idle"), [(9, True), (7, False)])
+async def test_is_idle_with_an_upcoming_exam_package(
+    agent, mocker, hours_until_lock, is_idle
+):
+    utcnow = datetime.datetime.now(datetime.UTC)
+    lock_time = utcnow + datetime.timedelta(hours=hours_until_lock)
+    mocker.patch.object(
+        ktp_controller.api.client, "get_locked_exam_packages", return_value=[]
+    )
+    # The API gives times as strings.
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_upcoming_exam_packages",
+        return_value=[{"lock_time": lock_time.isoformat()}],
+    )
+    mocker.patch.object(
+        agent_main.ktp_controller.agent.files,
+        "get_cached_files",
+        return_value={"answers": []},
+    )
+    mocker.patch.object(
+        agent._Agent__status_report_task,
+        "get_last_report",
+        return_value={"created_at": utcnow},
+    )
+    agent._Agent__started_at = utcnow - datetime.timedelta(hours=1)
+    agent._Agent__is_auto_control_enabled = True
+
+    assert await agent.is_idle() is is_idle
