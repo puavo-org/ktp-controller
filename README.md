@@ -112,3 +112,6 @@ Simply just run:
 Super admins, i.e. admins who have full access to the host, can manage
 KTP Controller in a terminal with `ktp-controller tui` (`./dev-run
 tui` in development).
+
+In development, `Ctrl+D e` in the terminal UI schedules an exam package
+in the Exam-O-Matic mock.

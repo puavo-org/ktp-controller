@@ -45,6 +45,7 @@ __all__ = [
     "JobsScreen",
     "MainScreen",
     "StopExamPackageScreen",
+    "error_detail",
 ]
 
 
@@ -63,7 +64,7 @@ def _localtimestr(value: str) -> str:
     return ktp_controller.tui.status.format_time(datetime.datetime.fromisoformat(value))
 
 
-def _error_detail(api_error: httpx2.HTTPError) -> str:
+def error_detail(api_error: httpx2.HTTPError) -> str:
     if isinstance(api_error, httpx2.HTTPStatusError):
         try:
             return str(api_error.response.json()["detail"])
@@ -812,7 +813,7 @@ class MainScreen(_ApiScreen, ConnectionAware):
         except httpx2.HTTPError as api_error:
             action = "Enabling" if enable else "Disabling"
             self.notify(
-                f"{action} auto control failed: {_error_detail(api_error)}",
+                f"{action} auto control failed: {error_detail(api_error)}",
                 severity="error",
                 markup=False,
             )
@@ -853,7 +854,7 @@ class MainScreen(_ApiScreen, ConnectionAware):
             command_uuid = await ktp_controller.api.client.async_command(command)
             result = await state.command_results.wait(command_uuid)
         except httpx2.HTTPError as api_error:
-            error = _error_detail(api_error)
+            error = error_detail(api_error)
         else:
             if not result.command_status.is_ok:
                 error = result.error_message
@@ -959,7 +960,7 @@ class JobsScreen(_PollingScreen):
             await ktp_controller.api.client.create_background_job(*new_job)
         except httpx2.HTTPError as api_error:
             self.notify(
-                f"Creating the job failed: {_error_detail(api_error)}",
+                f"Creating the job failed: {error_detail(api_error)}",
                 severity="error",
                 markup=False,
             )
@@ -1030,7 +1031,7 @@ class JobsScreen(_PollingScreen):
             await ktp_controller.api.client.cancel_background_job(row.job_uuid)
         except httpx2.HTTPError as api_error:
             self.notify(
-                f"Cancelling failed: {_error_detail(api_error)}",
+                f"Cancelling failed: {error_detail(api_error)}",
                 severity="error",
                 markup=False,
             )

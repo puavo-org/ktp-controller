@@ -16,14 +16,21 @@ from textual.screen import ModalScreen
 
 # Internal imports
 import ktp_controller.api.client
+import ktp_controller.examomatic.mock.client
 import ktp_controller.messages
 import ktp_controller.tui.connection
 import ktp_controller.tui.screens
+from ktp_controller import SETTINGS
 
 __all__ = [
     "KtpTuiApp",
     "run",
 ]
+
+
+# The domain of dev-run, the only place where the developer shortcuts
+# work.
+_DEV_RUN_DOMAIN = "dev-run.invalid"
 
 
 class KtpTuiApp(App[None]):
@@ -34,6 +41,7 @@ class KtpTuiApp(App[None]):
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
         Binding("j", "switch_mode('jobs')", "Jobs"),
+        Binding("ctrl+d", "dev_prefix", "Developer shortcuts", show=False),
     ]
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
@@ -112,7 +120,36 @@ class KtpTuiApp(App[None]):
             if isinstance(screen, ktp_controller.tui.screens.MainScreen):
                 screen.status_changed()
 
+    def action_dev_prefix(self) -> None:
+        self.push_screen(
+            ktp_controller.tui.screens.DevPrefixScreen(), self.__handle_dev_key
+        )
+
+    def __handle_dev_key(self, key: str | None) -> None:
+        if key == "e":
+            self.push_screen(
+                ktp_controller.tui.screens.ExamomaticMockScreen(),
+                self.__schedule_exam,
+            )
+
+    async def __schedule_exam(self, exam_info: dict[str, typing.Any] | None) -> None:
+        if exam_info is None:
+            return
+        try:
+            await ktp_controller.examomatic.mock.client.set_exam_info(**exam_info)
+        except httpx2.HTTPError as mock_error:
+            self.notify(
+                "Scheduling the exam package failed: "
+                f"{ktp_controller.tui.screens.error_detail(mock_error)}",
+                severity="error",
+                markup=False,
+            )
+            return
+        self.notify(f"Scheduled {exam_info['exam_title']}", markup=False)
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "dev_prefix":
+            return SETTINGS.domain == _DEV_RUN_DOMAIN
         # A modal has to be closed before leaving its screen.
         return not (action == "switch_mode" and isinstance(self.screen, ModalScreen))
 
