@@ -749,11 +749,11 @@ class Agent:
                 "and reported by upper levels in the call stack."
             )
 
-        locked_exam_packages = (
-            await ktp_controller.api.client.get_locked_exam_packages()
+        current_exam_package = (
+            await ktp_controller.api.client.get_current_exam_package()
         )
 
-        if len(locked_exam_packages) == 0:
+        if current_exam_package is None:
             if self.__is_auto_control_enabled and self.__last_received_exam_list == []:  # noqa: SIM102
                 # Cold reset: Abitti2 is not reporting it has any
                 # exams running, which means it has just
@@ -770,8 +770,6 @@ class Agent:
                     await ktp_controller.abitti2.client.reset()
                     self.__last_cold_reset_time = utcnow
             return False  # No current exam package
-
-        current_exam_package = locked_exam_packages[0]
 
         if not current_exam_package["locked"]:
             raise RuntimeError(
@@ -795,6 +793,9 @@ class Agent:
             trigger,
             current_exam_package,
         )
+
+        next_exam_packages = await ktp_controller.api.client.get_next_exam_packages()
+        is_locked_exam_package_waiting = any(p["locked"] for p in next_exam_packages)
 
         changed = False
 
@@ -833,7 +834,7 @@ class Agent:
                         ktp_controller.abitti2.utils.no_active_students(
                             last_status_report
                         )
-                        or len(locked_exam_packages) > 1
+                        or is_locked_exam_package_waiting
                     )
                 ),
                 "action": self.__start_stopping_current_exam_package,
@@ -1716,24 +1717,23 @@ class Agent:
 
     async def is_idle(self) -> bool:
         try:
-            locked_exam_packages = (
-                await ktp_controller.api.client.get_locked_exam_packages()
+            current_exam_package = (
+                await ktp_controller.api.client.get_current_exam_package()
+            )
+            next_exam_packages = (
+                await ktp_controller.api.client.get_next_exam_packages()
             )
         except Exception:
-            _LOGGER.exception("failed to get locked exam packages for is_idle()")
+            _LOGGER.exception("failed to get exam packages for is_idle()")
             return False
 
-        try:
-            upcoming_exam_packages = (
-                await ktp_controller.api.client.get_upcoming_exam_packages()
-            )
-        except Exception:
-            _LOGGER.exception("failed to get upcoming exam packages for is_idle()")
-            return False
-
+        # The lock time is optional, but the start time is not.
         next_exam_package_scheduled_lock_time = (
-            datetime.datetime.fromisoformat(upcoming_exam_packages[0]["lock_time"])
-            if len(upcoming_exam_packages) > 0
+            datetime.datetime.fromisoformat(
+                next_exam_packages[0]["lock_time"]
+                or next_exam_packages[0]["start_time"]
+            )
+            if len(next_exam_packages) > 0
             else None
         )
 
@@ -1744,7 +1744,10 @@ class Agent:
             started_at=self.__started_at,
             last_status_report=self.__status_report_task.get_last_report(),
             is_auto_control_enabled=self.__is_auto_control_enabled,
-            has_locked_exam_packages=len(locked_exam_packages) > 0,
+            has_locked_exam_packages=(
+                current_exam_package is not None
+                or any(p["locked"] for p in next_exam_packages)
+            ),
             has_unarchived_answers=len(cached_files["answers"]) > 0,
             next_exam_package_scheduled_lock_time=next_exam_package_scheduled_lock_time,
             is_running_background_job=self.__background_jobs_task.is_running_job(),
