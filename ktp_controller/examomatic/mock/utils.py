@@ -1,6 +1,7 @@
 import datetime
 import importlib.resources
 import json
+import os.path
 import typing
 import uuid
 
@@ -57,6 +58,17 @@ def get_exam_filepath(filename: str) -> str:
             "ktp_controller.examomatic.mock.data.exam_files"
         ).joinpath(filename)
     )
+
+
+def get_available_exam_titles() -> list[str]:
+    """The titles of the exams the mock can serve, i.e. the ones whose
+    exam file exists.
+    """
+    return [
+        title
+        for title, info in _EXAM_FILE_INFOS.items()
+        if os.path.exists(get_exam_filepath(str(info["file_sha256"])))
+    ]
 
 
 def read_exam_info(filename: str) -> dict[str, typing.Any]:
