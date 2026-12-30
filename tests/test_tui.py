@@ -1654,3 +1654,22 @@ async def test_footer_lists_the_developer_shortcut_in_dev_run(api, dev_run):
             ]
 
         await _wait_until(pilot, lambda: ("^d e", "Exam-O-Matic Mock") in footer_keys())
+
+
+@pytest.mark.anyio
+async def test_click_on_the_footer_opens_the_examomatic_mock(api, dev_run):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+
+        def shortcuts():
+            return [
+                key
+                for key in app.screen.query(FooterKey)
+                if key.description == "Exam-O-Matic Mock"
+            ]
+
+        await _wait_until(pilot, shortcuts)
+        await pilot.click(shortcuts()[0])
+        await _wait_until(
+            pilot, lambda: isinstance(app.screen, screens.ExamomaticMockScreen)
+        )
