@@ -12,6 +12,7 @@ from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.content import Content
 from textual.message import Message
+from textual.selection import Selection
 from textual.widget import Widget
 from textual.widgets import Button, Static, Switch
 
@@ -362,6 +363,20 @@ class AutoControlSwitch(Switch):
 _VALUE_LINES = 2
 
 
+class _Element(Static):
+    """A label, a value or what follows a value."""
+
+    # What separates this from the next one when both are copied.
+    separator = "\n"
+
+    def get_selection(self, selection: Selection) -> tuple[str, str] | None:
+        selected = super().get_selection(selection)
+        # Alone it is copied without a separator.
+        if selected is None or len(self.screen.selections) < 2:
+            return selected
+        return selected[0], self.separator
+
+
 class _Part(Horizontal):
     """A part of a row. It holds elements which are selected alone, so
     a double click beside them selects nothing.
@@ -409,17 +424,17 @@ class _RowView(_Part):
     ) -> None:
         value_id = None if id is None else f"{id}-value"
         label_id = None if id is None else f"{id}-label"
-        self.__label = Static(
+        self.__label = _Element(
             f"{label}:", classes="row-label", id=label_id, markup=False
         )
         self.__lines = [
             (
-                Static(
+                _Element(
                     classes="row-value",
                     id=value_id if number == 0 else None,
                     markup=False,
                 ),
-                Static(classes="row-note", markup=False),
+                _Element(classes="row-note", markup=False),
             )
             for number in range(_VALUE_LINES)
         ]
@@ -436,6 +451,8 @@ class _RowView(_Part):
 
     def set_label_width(self, width: int) -> None:
         self.__label.styles.width = width
+        # Keeps the values aligned also in the copied text.
+        self.__label.separator = " " * (width - len(str(self.__label.content)))
 
     def show(
         self,
@@ -459,6 +476,7 @@ class _RowView(_Part):
             )
             note_widget.update(Content.assemble((line_note, style)))
             note_widget.display = bool(line_note)
+            value_widget.separator = " " if line_note else "\n"
 
 
 class _Card(Vertical):
