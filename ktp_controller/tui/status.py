@@ -4,7 +4,6 @@ shows.
 
 # Standard library imports
 import datetime
-import textwrap
 import typing
 
 # Third-party imports
@@ -13,6 +12,7 @@ from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.content import Content
 from textual.message import Message
+from textual.widget import Widget
 from textual.widgets import Button, Static, Switch
 
 # Internal imports
@@ -35,9 +35,6 @@ __all__ = [
 # the space between two cards.
 _CARD_MIN_WIDTH = 48
 _CARD_GUTTER = 1
-
-# Long image names are folded to this width.
-_IMAGE_NAME_WIDTH = 28
 
 # The agent reports at least every 30 seconds, so this old a report
 # means that reports are no longer arriving.
@@ -222,8 +219,7 @@ def _host_content(
 
     version = info.puavo_os_image_release or "???"
     if info.puavo_os_image_name:
-        image_name = textwrap.fill(info.puavo_os_image_name, _IMAGE_NAME_WIDTH)
-        version += f"\n{image_name}"
+        version += f"\n{info.puavo_os_image_name}"
 
     started_at = "???"
     if info.started_at is not None:
@@ -361,6 +357,110 @@ class AutoControlSwitch(Switch):
             self.value = value
 
 
+# A value has at most this many lines, such as a time and how long ago
+# it was.
+_VALUE_LINES = 2
+
+
+class _Part(Horizontal):
+    """A part of a row. It holds elements which are selected alone, so
+    a double click beside them selects nothing.
+    """
+
+    def text_select_all(self) -> None:
+        pass
+
+
+class _RowView(_Part):
+    """A label and its value. Each of them, and each line of the value,
+    is an element of its own, which a double click selects.
+    """
+
+    DEFAULT_CSS = """
+    _RowView,
+    _RowView _Part {
+      height: auto;
+    }
+
+    _RowView Static,
+    _RowView .row-values,
+    _RowView .row-values _Part {
+      width: auto;
+    }
+
+    /* Without something beside them, long values are wrapped to the
+    width of the card. */
+    _RowView.-plain .row-values,
+    _RowView.-plain .row-values _Part {
+      width: 1fr;
+    }
+
+    _RowView.-plain .row-value {
+      max-width: 100%;
+    }
+
+    _RowView .row-note {
+      margin-left: 1;
+    }
+    """
+
+    def __init__(
+        self, label: str, *, extra: Widget | None = None, id: str | None = None
+    ) -> None:
+        value_id = None if id is None else f"{id}-value"
+        label_id = None if id is None else f"{id}-label"
+        self.__label = Static(
+            f"{label}:", classes="row-label", id=label_id, markup=False
+        )
+        self.__lines = [
+            (
+                Static(
+                    classes="row-value",
+                    id=value_id if number == 0 else None,
+                    markup=False,
+                ),
+                Static(classes="row-note", markup=False),
+            )
+            for number in range(_VALUE_LINES)
+        ]
+        self.__line_parts = [_Part(value, note) for value, note in self.__lines]
+        values = _Part(*self.__line_parts, classes="row-values")
+        values.styles.layout = "vertical"
+        super().__init__(
+            self.__label,
+            values,
+            *([] if extra is None else [extra]),
+            id=id,
+            classes="-plain" if extra is None else None,
+        )
+
+    def set_label_width(self, width: int) -> None:
+        self.__label.styles.width = width
+
+    def show(
+        self,
+        value: str,
+        severity: ktp_controller.wui.schemas.Severity | None = None,
+        *,
+        note: str = "",
+    ) -> None:
+        """Shows the value. The note follows its last line."""
+        style = "" if severity is None else _SEVERITY_STYLES[severity]
+        if severity is not None:
+            note = f"⚠ {note}".strip()
+
+        lines = value.split("\n")
+        for number, (value_widget, note_widget) in enumerate(self.__lines):
+            is_used = number < len(lines)
+            line_note = note if number == len(lines) - 1 else ""
+            self.__line_parts[number].display = is_used
+            value_widget.update(
+                Content.assemble((lines[number] if is_used else "", style))
+            )
+            note_widget.update(Content.assemble((line_note, style)))
+            note_widget.display = bool(line_note)
+
+
 class _Card(Vertical):
     DEFAULT_CSS = """
     /* As tall as the tallest card of the row. */
@@ -368,19 +468,36 @@ class _Card(Vertical):
       height: 100%;
     }
 
-    _Card .card-body,
-    _Card .card-body-rest {
+    _Card .card-unavailable,
+    _Card _RowView {
       padding: 0 1;
     }
     """
 
-    def __init__(self, title: str, *, id: str) -> None:
+    def __init__(self, title: str, labels: list[str], *, id: str) -> None:
         super().__init__(id=id, classes="titled-frame")
         self.__title = title
+        self.rows = {label: self.make_row(label) for label in labels}
+        # To align the values.
+        width = max(len(label) for label in labels) + 2
+        for row in self.rows.values():
+            row.set_label_width(width)
+
+    def make_row(self, label: str) -> _RowView:
+        return _RowView(label)
 
     def compose(self) -> ComposeResult:
         yield Static(self.__title, classes="frame-title", markup=False)
-        yield Static("Not available yet.", classes="card-body", markup=False)
+        yield Static("Not available yet.", classes="card-unavailable", markup=False)
+        yield from self.rows.values()
+
+    def on_mount(self) -> None:
+        self.__show_availability(False)
+
+    def __show_availability(self, is_available: bool) -> None:
+        self.query_one(".card-unavailable").display = not is_available
+        for row in self.rows.values():
+            row.display = is_available
 
     def show(self, content: _Content) -> None:
         # Assembled instead of using markup, which the values could
@@ -392,40 +509,9 @@ class _Card(Vertical):
             )
         self.query_one(".frame-title", Static).update(title)
 
-        self._show_rows(content.rows)
-
-    def _show_rows(self, rows: list[_Row] | None) -> None:
-        body = self.query_one(".card-body", Static)
-        if rows is None:
-            body.update("Not available yet.")
-            return
-        body.update(_format_rows(rows, _values_column(rows)))
-
-
-def _values_column(rows: list[_Row]) -> int:
-    # Padded to the width of the longest label, to align the values.
-    return max(len(row.label) for row in rows) + 2
-
-
-def _format_rows(rows: list[_Row], width: int) -> Content:
-    lines = []
-    for row in rows:
-        # A value of several lines stays in its own column.
-        value = row.value.replace("\n", "\n" + " " * width)
-        lines.append(
-            Content.assemble(
-                f"{row.label}:".ljust(width), _styled_value(value, row.severity)
-            )
-        )
-    return Content("\n").join(lines)
-
-
-def _styled_value(
-    value: str, severity: ktp_controller.wui.schemas.Severity | None
-) -> Content:
-    if severity is None:
-        return Content(value)
-    return Content.assemble((f"{value} ⚠", _SEVERITY_STYLES[severity]))
+        self.__show_availability(content.rows is not None)
+        for row in content.rows or []:
+            self.rows[row.label].show(row.value, row.severity)
 
 
 class ExamPackageCommandRequested(Message):
@@ -438,45 +524,26 @@ class ExamPackageCommandRequested(Message):
 
 class _ExamPackageCard(_Card):
     """Like other cards, but the first row, the state, has a button
-    for changing it. The other rows are in a body of their own.
+    for changing it.
     """
 
     DEFAULT_CSS = """
-    _ExamPackageCard #exam-package-state {
-      height: auto;
-      padding: 0 1;
-    }
-
-    _ExamPackageCard #exam-package-state Static {
-      width: auto;
-    }
-
-    _ExamPackageCard #exam-package-state Button {
+    _ExamPackageCard Button {
       width: auto;
       min-width: 9;
       margin-left: 1;
     }
     """
 
-    def __init__(self, title: str, *, id: str) -> None:
-        super().__init__(title, id=id)
+    def __init__(self, title: str, labels: list[str], *, id: str) -> None:
         self.__command: ktp_controller.messages.Command | None = None
+        self.__button = Button("", compact=True)
+        super().__init__(title, labels, id=id)
 
-    def compose(self) -> ComposeResult:
-        yield from super().compose()
-        with Horizontal(id="exam-package-state"):
-            yield Static(id="exam-package-state-label", markup=False)
-            yield Static(id="exam-package-state-value", markup=False)
-            yield Button("", compact=True)
-        yield Static(classes="card-body-rest", markup=False)
-
-    def on_mount(self) -> None:
-        self.__show_state_row(False)
-
-    def __show_state_row(self, show: bool) -> None:
-        self.query_one("#exam-package-state").display = show
-        self.query_one(".card-body-rest").display = show
-        self.query_one(".card-body").display = not show
+    def make_row(self, label: str) -> _RowView:
+        if label != "State":
+            return super().make_row(label)
+        return _RowView(label, extra=self.__button, id="exam-package-state")
 
     def show_exam_package(
         self,
@@ -485,27 +552,15 @@ class _ExamPackageCard(_Card):
         state: ktp_controller.api.exam.schemas.ScheduledExamPackageState | None,
         is_changeable: bool,
     ) -> None:
-        """The first of the rows has to be that of the state."""
         self.show(content)
-        self.__show_state_row(content.rows is not None)
         if content.rows is None:
             self.__command = None
             return
 
-        width = _values_column(content.rows)
-        state_row, *rows = content.rows
-        self.query_one("#exam-package-state-label", Static).update(
-            f"{state_row.label}:".ljust(width)
-        )
-        self.query_one("#exam-package-state-value", Static).update(
-            _styled_value(state_row.value, state_row.severity)
-        )
         spec = _STATE_BUTTONS[state]
         self.__command = spec.command
-        button = self.query_one(Button)
-        button.label = spec.caption
-        button.disabled = not is_changeable or spec.command is None
-        self.query_one(".card-body-rest", Static).update(_format_rows(rows, width))
+        self.__button.label = spec.caption
+        self.__button.disabled = not is_changeable or spec.command is None
 
     @on(Button.Pressed)
     def request_command(self, event: Button.Pressed) -> None:
@@ -515,22 +570,11 @@ class _ExamPackageCard(_Card):
 
 
 class _ControllerCard(_Card):
-    """Like other cards, but auto control has a switch. The rows after
-    it are in a body of their own.
-    """
+    """Like other cards, but auto control has a switch."""
 
     DEFAULT_CSS = """
-    _ControllerCard #auto-control {
-      height: 1;
-      padding: 0 1;
-    }
-
-    _ControllerCard #auto-control Static {
-      width: auto;
-    }
-
     /* As wide as "Off ⚠", so that the switch stays put. */
-    _ControllerCard #auto-control-state {
+    _ControllerCard #auto-control .row-values {
       min-width: 5;
     }
 
@@ -539,21 +583,19 @@ class _ControllerCard(_Card):
     }
 
     /* The switch alone shows the focus too faintly. */
-    _ControllerCard #auto-control-state.-switch-focused {
+    _ControllerCard #auto-control-value.-switch-focused {
       text-style: reverse;
     }
     """
 
-    def compose(self) -> ComposeResult:
-        yield from super().compose()
-        with Horizontal(id="auto-control"):
-            yield Static(id="auto-control-label", markup=False)
-            yield Static(id="auto-control-state", markup=False)
-            yield AutoControlSwitch(id="auto-control-switch")
-        yield Static(classes="card-body-rest", markup=False)
+    def __init__(self, title: str, labels: list[str], *, id: str) -> None:
+        self.__switch = AutoControlSwitch(id="auto-control-switch")
+        super().__init__(title, labels, id=id)
 
-    def on_mount(self) -> None:
-        self.__show_switch_row(False)
+    def make_row(self, label: str) -> _RowView:
+        if label != _AUTO_CONTROL_LABEL:
+            return super().make_row(label)
+        return _RowView(label, extra=self.__switch, id="auto-control")
 
     # A :focus-within selector would leave the style on after the focus
     # has left. The switch is the only widget here which takes focus.
@@ -564,40 +606,21 @@ class _ControllerCard(_Card):
         self.__mark_switch_focused(False)
 
     def __mark_switch_focused(self, focused: bool) -> None:
-        self.query_one("#auto-control-state").set_class(focused, "-switch-focused")
-
-    def __show_switch_row(self, show: bool) -> None:
-        self.query_one("#auto-control").display = show
-        self.query_one(".card-body-rest").display = show
+        self.query_one("#auto-control-value").set_class(focused, "-switch-focused")
 
     def show_controller(
         self, content: _Content, *, is_enabled: bool, is_stale: bool
     ) -> None:
         self.show(content)
-        self.__show_switch_row(content.rows is not None)
         if content.rows is None:
             return
 
-        width = _values_column(content.rows)
-        self.query_one("#auto-control-label", Static).update(
-            f"{_AUTO_CONTROL_LABEL}:".ljust(width)
-        )
-        switch = self.query_one(AutoControlSwitch)
-        switch.show(is_enabled)
-        switch.disabled = is_stale
-        state = Content("On")
-        if not is_enabled:
-            state = Content.assemble(("Off ⚠", _SEVERITY_STYLES[_Severity.WARNING]))
-        if is_stale:
-            state = Content.assemble(state, " (no recent status)")
-        self.query_one("#auto-control-state", Static).update(state)
-
-        index = [row.label for row in content.rows].index(_AUTO_CONTROL_LABEL)
-        self.query_one(".card-body", Static).update(
-            _format_rows(content.rows[:index], width)
-        )
-        self.query_one(".card-body-rest", Static).update(
-            _format_rows(content.rows[index + 1 :], width)
+        self.__switch.show(is_enabled)
+        self.__switch.disabled = is_stale
+        self.rows[_AUTO_CONTROL_LABEL].show(
+            "On" if is_enabled else "Off",
+            None if is_enabled else _Severity.WARNING,
+            note="(no recent status)" if is_stale else "",
         )
 
 
@@ -623,11 +646,29 @@ class StatusCards(Container):
     """
 
     def compose(self) -> ComposeResult:
-        yield _ControllerCard("CONTROLLER INFO", id="controller-info")
-        yield _Card("ABITTI2", id="abitti2-info")
-        yield _Card("HOST SYSTEM", id="host-info")
-        yield _ExamPackageCard("CURRENT EXAM PACKAGE", id="current-exam-package")
-        yield _Card("UPCOMING EXAM PACKAGE", id="upcoming-exam-package")
+        yield _ControllerCard(
+            "CONTROLLER INFO",
+            ["Version", "Started at", _AUTO_CONTROL_LABEL, "Idle"],
+            id="controller-info",
+        )
+        yield _Card(
+            "ABITTI2", ["Version", "Name", "Certificate expires"], id="abitti2-info"
+        )
+        yield _Card(
+            "HOST SYSTEM",
+            ["Version", "Name", "Started at", "Free disk space"],
+            id="host-info",
+        )
+        yield _ExamPackageCard(
+            "CURRENT EXAM PACKAGE",
+            ["State", "Scheduled start time", "Started at", "Scheduled end time"],
+            id="current-exam-package",
+        )
+        yield _Card(
+            "UPCOMING EXAM PACKAGE",
+            ["Scheduled start time", "Scheduled end time", "Locked"],
+            id="upcoming-exam-package",
+        )
 
     def on_resize(self, event: events.Resize) -> None:
         columns = (event.size.width + _CARD_GUTTER) // (_CARD_MIN_WIDTH + _CARD_GUTTER)
