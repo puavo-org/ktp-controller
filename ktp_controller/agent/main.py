@@ -1700,7 +1700,7 @@ class Agent:
             return False
 
         next_exam_package_scheduled_lock_time = (
-            upcoming_exam_packages[0]["lock_time"]
+            datetime.datetime.fromisoformat(upcoming_exam_packages[0]["lock_time"])
             if len(upcoming_exam_packages) > 0
             else None
         )
