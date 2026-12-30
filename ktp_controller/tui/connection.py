@@ -84,11 +84,6 @@ class ApiState:
     # None until the first attempt to connect has ended.
     is_connected: bool | None = None
     status_report: dict[str, typing.Any] | None = None
-    upcoming_exam_packages: list[dict[str, typing.Any]] = dataclasses.field(
-        default_factory=list
-    )
-    # Why the latest query of the status failed, empty if it did not.
-    status_error: str = ""
     command_results: CommandResults = dataclasses.field(default_factory=CommandResults)
     # A command for the current exam package has no result yet.
     is_exam_package_command_pending: bool = False

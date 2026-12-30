@@ -614,7 +614,6 @@ class StatusCards(Container):
     def show(
         self,
         report: dict[str, typing.Any] | None,
-        upcoming_exam_packages: list[dict[str, typing.Any]],
         *,
         is_exam_package_command_pending: bool = False,
     ) -> None:
@@ -649,7 +648,7 @@ class StatusCards(Container):
             (
                 "upcoming-exam-package",
                 _upcoming_exam_package_content(
-                    info.get_upcoming_exam_package_info(upcoming_exam_packages), now
+                    info.get_upcoming_exam_package_info_from_report(report), now
                 ),
             ),
         ):

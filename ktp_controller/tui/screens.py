@@ -853,27 +853,23 @@ class MainScreen(_ApiScreen, ConnectionAware):
     def status_changed(self) -> None:
         state = _api_state(self)
         report = state.status_report
-        upcoming_exam_packages = state.upcoming_exam_packages
-        error = state.status_error
+        error = ""
         if state.is_connected is False:
             error = _NOT_CONNECTED_TEXT
-        if error:
             report = None
-            upcoming_exam_packages = []
         # The widgets are removed before the timer is stopped when the
         # app is closing.
         for cards in self.query(ktp_controller.tui.status.StatusCards):
             try:
                 cards.show(
                     report,
-                    upcoming_exam_packages,
                     is_exam_package_command_pending=(
                         state.is_exam_package_command_pending
                     ),
                 )
             except ValueError as value_error:
                 error = f"Invalid status from the API: {value_error}"
-                cards.show(None, [])
+                cards.show(None)
                 report = None
             self.show_api_error(error)
             self.__show_report_age(report)
