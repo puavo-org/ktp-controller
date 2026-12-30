@@ -13,9 +13,6 @@ from tests.test_wui_landing_route import _exam_package, _upcoming_exam_package
 @pytest.fixture(autouse=True)
 def _mock_last_status_report(mocker):
     mocker.patch("ktp_controller.api.client.get_last_status_report", return_value=None)
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages", return_value=[]
-    )
 
 
 def test_ws_rejects_without_session(wui_client, mocker):
@@ -299,10 +296,6 @@ def test_footer_exam_times_shows_dash_without_current_or_upcoming_package(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
     )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
     override_session(
         ktp_controller.wui.auth.Session(
             session_id="test-session",
@@ -327,10 +320,6 @@ def test_footer_exam_times_shows_current_package_end_time(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(current_exam_package=_exam_package()),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     override_session(
         ktp_controller.wui.auth.Session(
@@ -357,11 +346,9 @@ def test_footer_exam_times_shows_upcoming_package_start_time_when_present(
     upcoming_package = _upcoming_exam_package()
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
-        return_value=make_status_report(current_exam_package=_exam_package()),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[upcoming_package],
+        return_value=make_status_report(
+            next_exam_packages=[upcoming_package], current_exam_package=_exam_package()
+        ),
     )
     override_session(
         ktp_controller.wui.auth.Session(
@@ -376,7 +363,7 @@ def test_footer_exam_times_shows_upcoming_package_start_time_when_present(
 
     assert response.status_code == 200
     next_starts = _tag_by_id(response.text, "span", "footer-next-exam-starts")
-    assert upcoming_package["start_time"][:16] in next_starts
+    assert upcoming_package["scheduled_start_time"][:16] in next_starts
 
 
 def test_footer_exam_times_falls_back_to_current_package_start_time(
@@ -393,10 +380,6 @@ def test_footer_exam_times_falls_back_to_current_package_start_time(
                 started_at=None,
             )
         ),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     override_session(
         ktp_controller.wui.auth.Session(
@@ -421,10 +404,6 @@ def test_footer_exam_times_shows_dash_for_already_running_current_package_withou
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(current_exam_package=_exam_package()),
     )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
     override_session(
         ktp_controller.wui.auth.Session(
             session_id="test-session",
@@ -446,10 +425,6 @@ def test_footer_exam_times_self_refreshes(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     override_session(
         ktp_controller.wui.auth.Session(

@@ -276,6 +276,36 @@ def agent():
     )
 
 
+def _mock_exam_packages(mocker, *, current=None, next_packages=()):
+    mocker.patch.object(
+        ktp_controller.api.client, "get_current_exam_package", return_value=current
+    )
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_next_exam_packages",
+        return_value=list(next_packages),
+    )
+
+
+def _api_exam_package(**overrides):
+    """An exam package as the API gives it."""
+    package = {
+        "external_id": str(uuid.uuid4()),
+        "start_time": "2030-01-01T12:00:00.000+0000",
+        "end_time": "2030-01-01T13:00:00.000+0000",
+        "lock_time": "2030-01-01T11:00:00.000+0000",
+        "locked": False,
+        "state": None,
+        "state_changed_at": None,
+        "started_at": None,
+        "archived_at": None,
+    }
+    package.update(overrides)
+    if "start_time" in overrides:
+        package["lock_time"] = None
+    return package
+
+
 async def _settle():
     for _ in range(50):
         await asyncio.sleep(0)
@@ -332,8 +362,7 @@ async def test_no_abitti2_version_fetch_during_installation(
     get_version = mocker.patch.object(
         ktp_controller.abitti2.client, "get_current_abitti2_version"
     )
-    for name in ("get_locked_exam_packages", "get_upcoming_exam_packages"):
-        mocker.patch.object(ktp_controller.api.client, name, return_value=[])
+    _mock_exam_packages(mocker)
 
     with installation:
         inputs = await agent._Agent__build_status_report_inputs()
@@ -353,8 +382,7 @@ async def test_status_report_tells_about_pending_abitti2_recovery(
 ):
     mocker.patch.object(abitti2_install, "is_pending", return_value=is_pending)
     mocker.patch.object(ktp_controller.abitti2.client, "get_current_abitti2_version")
-    for name in ("get_locked_exam_packages", "get_upcoming_exam_packages"):
-        mocker.patch.object(ktp_controller.api.client, name, return_value=[])
+    _mock_exam_packages(mocker)
 
     with installation if is_installing else contextlib.nullcontext():
         inputs = await agent._Agent__build_status_report_inputs()
@@ -362,12 +390,48 @@ async def test_status_report_tells_about_pending_abitti2_recovery(
     assert any("waiting to be recovered" in e for e in inputs.errors) is is_reported
 
 
+@pytest.mark.parametrize("has_current", [False, True])
+@pytest.mark.anyio
+async def test_status_report_lists_the_next_exam_packages(agent, mocker, has_current):
+    mocker.patch.object(ktp_controller.abitti2.client, "get_current_abitti2_version")
+    current = _api_exam_package(locked=True) if has_current else None
+    unlocked = _api_exam_package(lock_time=None)
+    _mock_exam_packages(mocker, current=current, next_packages=[unlocked])
+
+    inputs = await agent._Agent__build_status_report_inputs()
+
+    if has_current:
+        assert inputs.current_exam_package["uuid"] == current["external_id"]
+    else:
+        assert inputs.current_exam_package is None
+    (next_package,) = inputs.next_exam_packages
+    assert next_package["uuid"] == unlocked["external_id"]
+    assert next_package["locked"] is False
+    assert next_package["scheduled_lock_time"] is None
+
+
+@pytest.mark.anyio
+async def test_status_report_tells_about_failing_exam_package_query(agent, mocker):
+    mocker.patch.object(ktp_controller.abitti2.client, "get_current_abitti2_version")
+    _mock_exam_packages(mocker)
+    mocker.patch.object(
+        ktp_controller.api.client,
+        "get_next_exam_packages",
+        side_effect=RuntimeError("no API"),
+    )
+
+    inputs = await agent._Agent__build_status_report_inputs()
+
+    assert inputs.next_exam_packages is None
+    assert "failed to get exam packages" in inputs.errors
+
+
 @pytest.mark.anyio
 async def test_no_timed_exam_package_work_during_installation(
     agent, installation, mocker
 ):
-    get_locked = mocker.patch.object(
-        ktp_controller.api.client, "get_locked_exam_packages"
+    get_current = mocker.patch.object(
+        ktp_controller.api.client, "get_current_exam_package"
     )
 
     with installation:
@@ -376,24 +440,22 @@ async def test_no_timed_exam_package_work_during_installation(
         )
 
     assert changed is False
-    get_locked.assert_not_called()
+    get_current.assert_not_called()
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(("hours_until_lock", "is_idle"), [(9, True), (7, False)])
+# Without a lock time the start time counts.
+@pytest.mark.parametrize("time_field", ["lock_time", "start_time"])
 async def test_is_idle_with_an_upcoming_exam_package(
-    agent, mocker, hours_until_lock, is_idle
+    agent, mocker, time_field, hours_until_lock, is_idle
 ):
     utcnow = datetime.datetime.now(datetime.UTC)
     lock_time = utcnow + datetime.timedelta(hours=hours_until_lock)
-    mocker.patch.object(
-        ktp_controller.api.client, "get_locked_exam_packages", return_value=[]
-    )
     # The API gives times as strings.
-    mocker.patch.object(
-        ktp_controller.api.client,
-        "get_upcoming_exam_packages",
-        return_value=[{"lock_time": lock_time.isoformat()}],
+    _mock_exam_packages(
+        mocker,
+        next_packages=[_api_exam_package(**{time_field: lock_time.isoformat()})],
     )
     mocker.patch.object(
         agent_main.ktp_controller.agent.files,

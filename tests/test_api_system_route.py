@@ -172,6 +172,7 @@ def test_save_status_report__two_different_reports(
             "scheduled_start_time": "1970-01-01T02:00:00.000+0000",
             "scheduled_end_time": "2970-01-01T01:01:01.010+0000",
             "scheduled_lock_time": "1970-01-01T01:01:01.010+0000",
+            "locked": True,
             "state": "running",
             "state_changed_at": "1970-01-01T02:01:01.010+0000",
             "started_at": "1970-01-01T02:01:01.010+0000",

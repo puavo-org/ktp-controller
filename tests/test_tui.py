@@ -71,6 +71,21 @@ def _from_now(**delta):
     ).isoformat()
 
 
+def _next_exam_package(*, start_time, end_time, locked):
+    """An exam package as it is listed in a status report."""
+    return {
+        "uuid": str(uuid.uuid4()),
+        "state": None,
+        "state_changed_at": None,
+        "started_at": None,
+        "archived_at": None,
+        "scheduled_lock_time": None,
+        "scheduled_start_time": start_time,
+        "scheduled_end_time": end_time,
+        "locked": locked,
+    }
+
+
 @pytest.fixture
 def make_report(make_v5_status_report):
     """A status report which has something on every card."""
@@ -81,6 +96,7 @@ def make_report(make_v5_status_report):
         free_bytes=100 * 1024**3,
         cert_expires_in_days=100,
         exam_package=None,
+        next_exam_packages=(),
     ):
         current_exam_package = None
         if exam_package is not None:
@@ -89,6 +105,7 @@ def make_report(make_v5_status_report):
                 "state_changed_at": None,
                 "archived_at": None,
                 "scheduled_lock_time": _from_now(),
+                "locked": True,
                 **exam_package,
             }
         report = make_v5_status_report(
@@ -97,6 +114,9 @@ def make_report(make_v5_status_report):
             abitti2_version="1.42.0",
             is_auto_control_enabled=True,
             current_exam_package=current_exam_package,
+            next_exam_packages=[
+                _next_exam_package(**package) for package in next_exam_packages
+            ],
         )
         report["ktp_controller"]["started_at"] = _from_now(seconds=-started_ago)
         report["ktp_controller"]["settings"]["hostname"] = "[not markup]"
@@ -190,7 +210,6 @@ class _FakeApi:
         # Replies to requests which otherwise get an empty one.
         self.replies: dict[str, typing.Any] = {}
         self.report: dict | None = None
-        self.upcoming_exam_packages: list[dict] = []
 
     def add_events(self, count):
         for _ in range(count):
@@ -213,8 +232,6 @@ class _FakeApi:
             return list(self.jobs)
         if action == "list_events":
             return list(self.events)
-        if action == "get_upcoming_exam_packages":
-            return list(self.upcoming_exam_packages)
         self.requests.append((action, kwargs["json"]))
         return self.replies.get(action, {})
 
@@ -751,15 +768,15 @@ async def test_status_cards_show_the_status_report(api, make_report):
             "scheduled_start_time": _from_now(hours=-1),
             "scheduled_end_time": _from_now(hours=2, minutes=30),
             "started_at": _from_now(minutes=-55, seconds=-10),
-        }
+        },
+        next_exam_packages=[
+            {
+                "start_time": _from_now(days=3, hours=1),
+                "end_time": _from_now(days=3, hours=4),
+                "locked": True,
+            }
+        ],
     )
-    api.upcoming_exam_packages = [
-        {
-            "start_time": _from_now(days=3, hours=1),
-            "end_time": _from_now(days=3, hours=4),
-            "locked": True,
-        }
-    ]
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
@@ -769,7 +786,7 @@ async def test_status_cards_show_the_status_report(api, make_report):
 
         report = api.report["ktp_controller"]
         exam_package = report["current_exam_package"]
-        upcoming = api.upcoming_exam_packages[0]
+        upcoming = report["next_exam_packages"][0]
         assert _card_lines(app, "controller-info") == [
             f"Version: {VERSION}",
             f"Started at: {_local(report['started_at'])} (3 hours ago)",
@@ -797,8 +814,8 @@ async def test_status_cards_show_the_status_report(api, make_report):
             "(in 2 hours)",
         ]
         assert _card_lines(app, "upcoming-exam-package") == [
-            f"Scheduled start time: {_local(upcoming['start_time'])} (in 3 days)",
-            f"Scheduled end time: {_local(upcoming['end_time'])} (in 3 days)",
+            f"Scheduled start time: {_local(upcoming['scheduled_start_time'])} (in 3 days)",
+            f"Scheduled end time: {_local(upcoming['scheduled_end_time'])} (in 3 days)",
             "Locked: Yes",
         ]
         for card_id in _CARD_IDS:
@@ -831,14 +848,14 @@ async def test_status_cards_mark_problems(api, make_report):
             "scheduled_end_time": _from_now(minutes=-1, seconds=-10),
             "started_at": _from_now(hours=-3),
         },
+        next_exam_packages=[
+            {
+                "start_time": _from_now(hours=-1, minutes=-1),
+                "end_time": _from_now(hours=1, minutes=1),
+                "locked": False,
+            }
+        ],
     )
-    api.upcoming_exam_packages = [
-        {
-            "start_time": _from_now(hours=-1, minutes=-1),
-            "end_time": _from_now(hours=1, minutes=1),
-            "locked": False,
-        }
-    ]
 
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
@@ -862,7 +879,9 @@ def _are_status_cards_empty(app):
 
 
 @pytest.mark.anyio
-async def test_status_cards_are_cleared_while_the_api_fails(api, make_v5_status_report):
+async def test_status_cards_are_empty_without_a_status_report(
+    api, make_v5_status_report
+):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         api_error = app.screen.query_one(".api-error", Static)
@@ -875,16 +894,6 @@ async def test_status_cards_are_cleared_while_the_api_fails(api, make_v5_status_
 
         await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
-
-        api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
-        await api.websocket.send_status_report(make_v5_status_report())
-        await _wait_until(pilot, lambda: _are_status_cards_empty(app))
-        assert "unreachable" in _text(api_error)
-
-        del api.errors["get_upcoming_exam_packages"]
-        await api.websocket.send_status_report(make_v5_status_report())
-        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
-        assert not api_error.display
 
 
 @pytest.mark.anyio
@@ -987,14 +996,6 @@ async def test_status_age_is_hidden_without_a_status(api, make_v5_status_report)
         await api.websocket.send_status_report(make_v5_status_report())
         await _wait_until(pilot, lambda: _age_line(app) is not None)
 
-        api.errors["get_upcoming_exam_packages"] = httpx2.ConnectError("refused")
-        await api.websocket.send_status_report(make_v5_status_report())
-        await _wait_until(pilot, lambda: _age_line(app) is None)
-
-        del api.errors["get_upcoming_exam_packages"]
-        await api.websocket.send_status_report(make_v5_status_report())
-        await _wait_until(pilot, lambda: _age_line(app) is not None)
-
         await api.websocket.go_down()
         await _wait_until(pilot, lambda: _age_line(app) is None)
 
@@ -1011,18 +1012,17 @@ async def test_status_cards_follow_the_pushed_reports(api, make_v5_status_report
         await api.websocket.send_status_report(make_v5_status_report(is_idle=False))
         await _wait_until(pilot, lambda: idle_line() == "Idle: No")
 
-        api.upcoming_exam_packages = [
-            {
-                "start_time": _from_now(days=1),
-                "end_time": _from_now(days=1, hours=1),
-                "locked": False,
-            }
-        ]
         # Other messages are ignored.
         await api.websocket.send(ktp_controller.messages.Abitti2StatsChangedMessage())
-        await api.websocket.send_status_report(make_v5_status_report(is_idle=True))
+        next_exam_package = _next_exam_package(
+            start_time=_from_now(days=1),
+            end_time=_from_now(days=1, hours=1),
+            locked=False,
+        )
+        await api.websocket.send_status_report(
+            make_v5_status_report(is_idle=True, next_exam_packages=[next_exam_package])
+        )
         await _wait_until(pilot, lambda: idle_line() == "Idle: Yes")
-        # The upcoming exam packages are queried along with a report.
         await _wait_until(
             pilot,
             lambda: _card_lines(app, "upcoming-exam-package")[-1] == "Locked: No",
@@ -1338,6 +1338,7 @@ async def _push_exam_package(
                 "scheduled_start_time": now,
                 "scheduled_end_time": now + datetime.timedelta(hours=1),
                 "scheduled_lock_time": now,
+                "locked": True,
             },
         )
     )

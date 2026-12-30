@@ -46,10 +46,6 @@ def test_landing_view_allowed_with_permission(
         return_value=make_status_report(),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -135,10 +131,6 @@ def test_landing_view_shows_controller_is_idle(
         return_value=make_status_report(is_idle=is_idle),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -166,10 +158,6 @@ def test_landing_view_shows_footer_domains(
         return_value=make_status_report(
             abitti2_domain="johdanto-rivitys.koe.abitti.net"
         ),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -209,10 +197,6 @@ def test_landing_view_shows_placeholder_without_status_report(
         return_value=None,
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -239,10 +223,6 @@ def test_landing_view_shows_placeholder_without_abitti2_version(
         return_value=make_status_report(abitti2_version=None),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -267,10 +247,6 @@ def test_landing_view_shows_placeholder_without_abitti2_domain(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(abitti2_domain=None),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -301,10 +277,6 @@ def test_landing_view_shows_warning_for_soon_expiring_cert(
                 ktp_controller.utils.utcnow() + datetime.timedelta(days=1)
             ).isoformat()
         ),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -359,10 +331,6 @@ def test_landing_view_shows_cert_expiry_caption(
         ),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -393,10 +361,6 @@ def test_landing_view_no_warning_for_cert_expiring_far_in_the_future(
                 ktp_controller.utils.utcnow() + datetime.timedelta(days=30)
             ).isoformat()
         ),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -442,10 +406,6 @@ def test_landing_view_shows_question_marks_without_cert(
         return_value=make_status_report(abitti2_cert_expires_at=None),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -473,10 +433,6 @@ def test_landing_view_shows_question_marks_without_host_release(
         return_value=make_status_report(puavo_os_image_release=None),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -501,10 +457,6 @@ def test_landing_view_shows_question_marks_without_hostname(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(hostname=None),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -552,10 +504,6 @@ def test_landing_view_shows_free_disk_space_stage(
         ),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -599,10 +547,6 @@ def test_landing_view_shows_warning_for_host_uptime(
         return_value=make_status_report(uptime=uptime),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -639,10 +583,6 @@ def test_landing_view_shows_warning_for_auto_control_being_off(
     report["ktp_controller"]["is_auto_control_enabled"] = is_auto_control_enabled
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report", return_value=report
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -682,10 +622,6 @@ def test_landing_view_shows_question_marks_without_host_uptime(
         return_value=make_status_report(uptime=None),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -721,10 +657,6 @@ def test_landing_view_shows_question_marks_without_home_disk_usage(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(disk_usage=disk_usage),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -778,10 +710,6 @@ def test_landing_view_renders_student_state_counts(
         return_value=make_status_report(),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=_raw_abitti2_stats_messages(
             [
@@ -819,10 +747,6 @@ def test_landing_view_student_state_counts_present_in_htmx_partial(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -879,10 +803,6 @@ def test_landing_view_shows_placeholder_without_current_exam_package(
         return_value=make_status_report(),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -909,10 +829,6 @@ def test_landing_view_shows_current_exam_package_fields(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(current_exam_package=_exam_package()),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -957,10 +873,6 @@ def test_landing_view_shows_error_for_late_exam_package_start(
         ),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -999,10 +911,6 @@ def test_landing_view_shows_warning_for_exam_package_overtime(
                 ).isoformat(),
             )
         ),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1044,10 +952,6 @@ def test_landing_view_no_warning_for_exam_package_past_end_when_not_running(
         ),
     )
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
-    mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
         return_value=[],
     )
@@ -1076,10 +980,6 @@ def test_landing_view_current_exam_package_card_self_refreshes(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1135,10 +1035,6 @@ def test_current_exam_package_route_returns_partial(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(current_exam_package=_exam_package()),
     )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
-    )
     override_session(
         ktp_controller.wui.auth.Session(
             session_id="test-session",
@@ -1162,10 +1058,6 @@ def test_landing_view_honors_forwarded_prefix(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1195,7 +1087,11 @@ def _upcoming_exam_package(*, start_time=None, end_time=None, locked=False):
         start_time = (now + datetime.timedelta(hours=1)).isoformat()
     if end_time is None:
         end_time = (now + datetime.timedelta(hours=1, minutes=30)).isoformat()
-    return {"start_time": start_time, "end_time": end_time, "locked": locked}
+    return {
+        "scheduled_start_time": start_time,
+        "scheduled_end_time": end_time,
+        "locked": locked,
+    }
 
 
 def test_landing_view_shows_placeholder_without_upcoming_exam_package(
@@ -1204,10 +1100,6 @@ def test_landing_view_shows_placeholder_without_upcoming_exam_package(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1247,11 +1139,9 @@ def test_landing_view_shows_upcoming_exam_package_fields(
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
-        return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[_upcoming_exam_package(locked=locked)],
+        return_value=make_status_report(
+            next_exam_packages=[_upcoming_exam_package(locked=locked)]
+        ),
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1285,17 +1175,15 @@ def test_landing_view_shows_error_for_late_upcoming_exam_package_start(
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
-        return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[
-            _upcoming_exam_package(
-                start_time=(
-                    ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
-                ).isoformat()
-            )
-        ],
+        return_value=make_status_report(
+            next_exam_packages=[
+                _upcoming_exam_package(
+                    start_time=(
+                        ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
+                    ).isoformat()
+                )
+            ]
+        ),
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1332,17 +1220,15 @@ def test_landing_view_shows_warning_for_overdue_upcoming_exam_package_end(
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
-        return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[
-            _upcoming_exam_package(
-                end_time=(
-                    ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
-                ).isoformat()
-            )
-        ],
+        return_value=make_status_report(
+            next_exam_packages=[
+                _upcoming_exam_package(
+                    end_time=(
+                        ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
+                    ).isoformat()
+                )
+            ]
+        ),
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1380,10 +1266,6 @@ def test_landing_view_upcoming_exam_package_card_self_refreshes(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",
@@ -1433,11 +1315,13 @@ def test_upcoming_exam_package_route_forbidden_without_permission(
 
 
 def test_upcoming_exam_package_route_returns_partial(
-    wui_client, override_session, mocker
+    wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[_upcoming_exam_package(locked=True)],
+        "ktp_controller.api.client.get_last_status_report",
+        return_value=make_status_report(
+            next_exam_packages=[_upcoming_exam_package(locked=True)]
+        ),
     )
     override_session(
         ktp_controller.wui.auth.Session(
@@ -1471,10 +1355,6 @@ def test_landing_view_cards_are_all_updated_live(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(),
-    )
-    mocker.patch(
-        "ktp_controller.api.client.get_upcoming_exam_packages",
-        return_value=[],
     )
     mocker.patch(
         "ktp_controller.api.client.get_raw_abitti2_stats_messages",

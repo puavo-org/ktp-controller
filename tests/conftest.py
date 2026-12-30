@@ -160,6 +160,7 @@ def make_status_report():
         ),
         uptime: float | None = 3600.0,
         current_exam_package: dict | None = None,
+        next_exam_packages: list | None = None,
         is_idle: bool = False,
     ):
         abitti2 = {
@@ -180,6 +181,7 @@ def make_status_report():
                 "is_idle": is_idle,
                 "settings": {"hostname": hostname},
                 "current_exam_package": current_exam_package,
+                "next_exam_packages": next_exam_packages,
             },
             "abitti2": abitti2,
             "os": {
