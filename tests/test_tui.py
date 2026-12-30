@@ -348,6 +348,27 @@ async def test_footer_clock_is_updated(api, mocker):
         await _wait_until(pilot, is_updated)
 
 
+@pytest.mark.parametrize(
+    ("now", "shown", "delay"),
+    [
+        # A late tick makes up for the missed time.
+        ("15:23:06.000", "15:23:06", 4.0),
+        ("15:23:05.000", "15:23:05", 5.0),
+        ("15:23:14.700", "15:23:14", 0.3),
+        # Too close to the next tick, which is therefore skipped.
+        ("15:23:14.800", "15:23:15", 5.2),
+        ("15:23:59.999", "15:24:00", 5.001),
+    ],
+)
+def test_clock_ticks_at_multiples_of_five_seconds(now, shown, delay):
+    time, seconds_to_next_tick = screens._clock_tick(
+        datetime.datetime.fromisoformat(f"2026-12-30T{now}+02:00")
+    )
+
+    assert time.strftime("%H:%M:%S") == shown
+    assert seconds_to_next_tick == pytest.approx(delay, abs=1e-5)
+
+
 @pytest.mark.anyio
 async def test_screens_cannot_be_switched_while_a_modal_is_open(api):
     app = ktp_controller.tui.main.KtpTuiApp()
