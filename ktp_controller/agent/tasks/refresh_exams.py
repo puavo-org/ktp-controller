@@ -94,7 +94,8 @@ async def _ensure_exam_file_exists(eom_scheduled_exam: dict[str, typing.Any]) ->
         os.utime(filepath)
 
 
-async def _refresh_exams(*, is_spontaneous: bool) -> None:
+async def _refresh_exams(*, is_spontaneous: bool) -> bool:
+    """Returns True if exam info was saved."""
     _LOGGER.info(
         "Starting %sexam refresh...",
         "spontaneous " if is_spontaneous else "requested ",
@@ -115,10 +116,10 @@ async def _refresh_exams(*, is_spontaneous: bool) -> None:
                 )
         else:
             _LOGGER.exception("Failed to refresh exams")
-        return
+        return False
     except Exception:
         _LOGGER.exception("Failed to refresh exams")
-        return
+        return False
 
     _LOGGER.debug("Received exam info from Exam-O-Matic: %s:", eom_exam_info)
 
@@ -128,6 +129,7 @@ async def _refresh_exams(*, is_spontaneous: bool) -> None:
     await ktp_controller.api.client.save_exam_info(eom_exam_info)
 
     _LOGGER.info("refreshed exams successfully")
+    return True
 
 
 @dataclasses.dataclass(frozen=True)
@@ -147,8 +149,14 @@ class RefreshExamsTask:
     ktp_controller.agent.tasks.base.CoalescingQueue).
     """
 
-    def __init__(self, *, interval_sec: int) -> None:
+    def __init__(
+        self,
+        *,
+        interval_sec: int,
+        on_exam_info_saved: typing.Callable[[], None] | None = None,
+    ) -> None:
         self.__interval_sec = interval_sec
+        self.__on_exam_info_saved = on_exam_info_saved
         self.__queue: base.CoalescingQueue[_Request, None] = base.CoalescingQueue()
 
     async def request_refresh(self, *, is_spontaneous: bool) -> None:
@@ -175,8 +183,10 @@ class RefreshExamsTask:
                 futures = [future for _, future in batch]
                 is_spontaneous = all(request.is_spontaneous for request in requests)
                 try:
-                    await _refresh_exams(is_spontaneous=is_spontaneous)
+                    is_saved = await _refresh_exams(is_spontaneous=is_spontaneous)
                 except Exception as exc:
                     base.reject_all(futures, exc)
                 else:
+                    if is_saved and self.__on_exam_info_saved is not None:
+                        self.__on_exam_info_saved()
                     base.resolve_all(futures, None)

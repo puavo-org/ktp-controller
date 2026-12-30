@@ -210,7 +210,8 @@ class Agent:
         self.__nonfinal_answers_download_task: asyncio.Task[None] | None = None
         self.__refresh_exams_task = (
             ktp_controller.agent.tasks.refresh_exams.RefreshExamsTask(
-                interval_sec=approx_refresh_exams_interval_sec
+                interval_sec=approx_refresh_exams_interval_sec,
+                on_exam_info_saved=lambda: self.__status_report_task.mark_dirty(),
             )
         )
         self.__answers_upload_task = (
