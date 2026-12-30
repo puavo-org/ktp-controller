@@ -295,12 +295,13 @@ def abort_current_exam_package(
     db.commit()
 
 
-async def _get_locked_db_exam_packages(
+async def _get_current_db_exam_package(
     db: sqlalchemy.orm.Session,
-) -> list[models.ScheduledExamPackage]:
+) -> models.ScheduledExamPackage | None:
+    """The current exam package. If there is none, the first pending
+    locked one, if any, becomes current.
+    """
     utcnow = ktp_controller.utils.utcnow()
-
-    db_locked_exam_packages = []
 
     db_current_exam_package = (
         db.query(models.ScheduledExamPackage).filter_by(current=True).one_or_none()
@@ -315,34 +316,49 @@ async def _get_locked_db_exam_packages(
             # => abort processing
             abort_current_exam_package(db, db_current_exam_package, utcnow=utcnow)
         else:
-            db_locked_exam_packages.append(db_current_exam_package)
+            return db_current_exam_package
 
-    db_locked_exam_packages.extend(
+    db_exam_package = (
         db.query(models.ScheduledExamPackage)
         .filter_by(locked=True)
         .filter_by(state=None)
         .filter_by(current=False)
-        .filter(
-            sqlalchemy.true()
-            if db_current_exam_package is None
-            else models.ScheduledExamPackage.dbid != db_current_exam_package.dbid
-        )
         .filter(models.ScheduledExamPackage.end_time >= utcnow)
         .order_by(
             models.ScheduledExamPackage.start_time.asc(),
             models.ScheduledExamPackage.dbid.asc(),
         )
-        .all()
+        .first()
     )
-
-    if len(db_locked_exam_packages) == 0:
-        return []  # No locked upcoming or ongoing scheduled exam packages available.
-
-    if not db_locked_exam_packages[0].current:
-        db_locked_exam_packages[0].current = True
+    if db_exam_package is not None:
+        db_exam_package.current = True
         db.commit()
 
-    return db_locked_exam_packages
+    return db_exam_package
+
+
+async def _get_next_db_exam_packages(
+    db: sqlalchemy.orm.Session,
+) -> list[models.ScheduledExamPackage]:
+    """The exam packages which follow the current one, locked or not."""
+    # So that the one which should be current is not listed as next.
+    await _get_current_db_exam_package(db)
+
+    return await _get_upcoming_db_exam_packages(db)
+
+
+async def _get_locked_db_exam_packages(
+    db: sqlalchemy.orm.Session,
+) -> list[models.ScheduledExamPackage]:
+    db_current_exam_package = await _get_current_db_exam_package(db)
+    if db_current_exam_package is None:
+        return []
+
+    return [db_current_exam_package] + [
+        db_exam_package
+        for db_exam_package in await _get_upcoming_db_exam_packages(db)
+        if db_exam_package.locked
+    ]
 
 
 def _serialize_db_exam_package(
@@ -387,12 +403,12 @@ async def _get_locked_exam_packages(
 async def _get_current_exam_package(
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> dict[str, typing.Any] | None:
-    db_locked_exam_packages = await _get_locked_exam_packages(db)
+    db_current_exam_package = await _get_current_db_exam_package(db)
 
-    if len(db_locked_exam_packages) == 0:
+    if db_current_exam_package is None:
         return None
 
-    return db_locked_exam_packages[0]
+    return _serialize_db_exam_package(db_current_exam_package)
 
 
 async def _get_upcoming_db_exam_packages(
@@ -429,6 +445,20 @@ async def _get_upcoming_exam_packages(
 
 
 @router.post(
+    "/get_next_exam_packages",
+    response_model=list[schemas.ScheduledExamPackage],
+    summary="Get next exam packages",
+)
+async def _get_next_exam_packages(
+    db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
+) -> list[dict[str, typing.Any]]:
+    return [
+        _serialize_db_exam_package(db_exam_package)
+        for db_exam_package in await _get_next_db_exam_packages(db)
+    ]
+
+
+@router.post(
     "/get_current_exams",
     response_model=list[schemas.ScheduledExam],
     summary="Get current exams",
@@ -436,11 +466,9 @@ async def _get_upcoming_exam_packages(
 async def _get_current_exams(
     db: sqlalchemy.orm.Session = fastapi.Depends(get_db),
 ) -> list[dict[str, typing.Any]]:
-    locked_db_exam_packages = await _get_locked_db_exam_packages(db)
-    if len(locked_db_exam_packages) == 0:
+    current_db_exam_package = await _get_current_db_exam_package(db)
+    if current_db_exam_package is None:
         return []
-
-    current_db_exam_package = locked_db_exam_packages[0]
 
     return sorted(
         [

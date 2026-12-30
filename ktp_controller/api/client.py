@@ -31,6 +31,7 @@ __all__ = [
     "get_current_exam_package",
     "get_due_background_jobs",
     "get_locked_exam_packages",
+    "get_next_exam_packages",
     "list_events",
     "list_background_jobs",
     "mark_background_job_finished",
@@ -216,6 +217,15 @@ async def get_locked_exam_packages(
     return typing.cast(
         "list[dict[str, typing.Any]]",
         await _post("/api/v1/exam/get_locked_exam_packages", **kwargs),
+    )
+
+
+async def get_next_exam_packages(
+    **kwargs: typing.Any,
+) -> list[dict[str, typing.Any]]:
+    return typing.cast(
+        "list[dict[str, typing.Any]]",
+        await _post("/api/v1/exam/get_next_exam_packages", **kwargs),
     )
 
 
