@@ -321,6 +321,25 @@ class AutoControlSwitch(Switch):
       border: none;
       background-tint: $foreground 20%;
     }
+
+    /* With an id, these override the colors which Textual sets for each
+    theme and state. */
+    AutoControlSwitch#auto-control-switch > .switch--slider {
+      color: $warning;
+      background: $foreground 30%;
+    }
+
+    AutoControlSwitch#auto-control-switch:hover > .switch--slider {
+      color: $warning-lighten-1;
+    }
+
+    AutoControlSwitch#auto-control-switch.-on > .switch--slider {
+      color: $success;
+    }
+
+    AutoControlSwitch#auto-control-switch.-on:hover > .switch--slider {
+      color: $success-lighten-1;
+    }
     """
 
     class ChangeRequested(Message):
@@ -526,7 +545,7 @@ class _ControllerCard(_Card):
         with Horizontal(id="auto-control"):
             yield Static(id="auto-control-label", markup=False)
             yield Static(id="auto-control-state", markup=False)
-            yield AutoControlSwitch()
+            yield AutoControlSwitch(id="auto-control-switch")
         yield Static(classes="card-body-rest", markup=False)
 
     def on_mount(self) -> None:
