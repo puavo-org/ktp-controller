@@ -10,6 +10,7 @@ import uuid
 import httpx2
 import pytest
 import textual.color
+import textual.selection
 import websockets
 from textual.containers import VerticalScroll
 from textual.widgets import (
@@ -869,6 +870,30 @@ async def test_double_click_beside_a_value_selects_nothing(api, make_report):
         await pilot.double_click(row, offset=(row.region.width - 2, 0))
 
         assert app.screen.get_selected_text() is None
+
+
+@pytest.mark.anyio
+async def test_copied_rows_of_a_card_stay_on_their_lines(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_until(
+            pilot, lambda: _card_lines(app, "abitti2-info") != ["Not available yet."]
+        )
+        await pilot.pause()
+
+        rows = app.screen.query(
+            "#abitti2-info _RowView .row-label, #abitti2-info _RowView .row-value"
+        )
+        app.screen.selections = {
+            text: textual.selection.SELECT_ALL for text in rows if text.region
+        }
+
+        assert app.screen.get_selected_text().splitlines()[:2] == [
+            "Version:             1.42.0",
+            "Name:                some-name",
+        ]
 
 
 @pytest.mark.anyio
