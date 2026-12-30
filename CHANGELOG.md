@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at :00, :05, :10 and so on.
 
 - TUI: the main screen tells below the cards how many seconds ago the
-  shown status was received.
+  shown status was received. The times on the screen are redrawn along
+  with the clock in the footer, every five seconds.
 
 - TUI: a light theme is used in a terminal with a light background. The
   background is checked when the TUI starts. The `TEXTUAL_THEME`

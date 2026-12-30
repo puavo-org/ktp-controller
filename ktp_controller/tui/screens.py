@@ -12,6 +12,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
 from textual.css.query import NoMatches
+from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.validation import Function
 from textual.widgets import (
@@ -100,6 +101,9 @@ def _clock_tick(now: datetime.datetime) -> tuple[datetime.datetime, float]:
 class _Clock(Static):
     """The local time."""
 
+    class Ticked(Message):
+        """Posted at every tick, for what is redrawn along with the clock."""
+
     DEFAULT_CSS = """
     _Clock {
       dock: right;
@@ -117,6 +121,7 @@ class _Clock(Static):
         shown, delay = _clock_tick(datetime.datetime.now().astimezone())
         self.update(shown.strftime("%H:%M:%S"))
         self.set_timer(delay, self.__tick)
+        self.post_message(self.Ticked())
 
 
 class _ClockFooter(Footer):
@@ -770,9 +775,6 @@ class MainScreen(_ApiScreen, ConnectionAware):
 
     def on_mount(self) -> None:
         self.status_changed()
-        # The times are relative to now, so they are redrawn also when
-        # nothing new arrives.
-        self.set_interval(_REFRESH_INTERVAL_SEC, self.status_changed)
 
     def on_screen_resume(self) -> None:
         # The first resume can come before the widgets are there.
@@ -780,6 +782,12 @@ class MainScreen(_ApiScreen, ConnectionAware):
             self.status_changed()
 
     def connection_changed(self) -> None:
+        self.status_changed()
+
+    # The times are relative to now, so they are redrawn also when
+    # nothing new arrives.
+    @on(_Clock.Ticked)
+    def redraw_times(self) -> None:
         self.status_changed()
 
     @on(ktp_controller.tui.status.AutoControlSwitch.ChangeRequested)
