@@ -21,6 +21,7 @@ __all__ = [
     "get_exam_package_info",
     "get_host_info",
     "get_upcoming_exam_package_info",
+    "get_upcoming_exam_package_info_from_report",
 ]
 
 _CERT_EXPIRY_WARNING_THRESHOLD = datetime.timedelta(days=16)
@@ -144,5 +145,22 @@ def get_upcoming_exam_package_info(
         start_time=first_upcoming_exam_package["start_time"],
         end_time=first_upcoming_exam_package["end_time"],
         locked=first_upcoming_exam_package["locked"],
+        now=ktp_controller.utils.utcnow(),
+    )
+
+
+def get_upcoming_exam_package_info_from_report(
+    report: dict[str, typing.Any] | None,
+) -> schemas.UpcomingExamPackageInfo | None:
+    if report is None:
+        return None
+    next_exam_packages = report["ktp_controller"].get("next_exam_packages")
+    if not next_exam_packages:
+        return None
+    exam_package = next_exam_packages[0]
+    return schemas.UpcomingExamPackageInfo(
+        start_time=exam_package["scheduled_start_time"],
+        end_time=exam_package["scheduled_end_time"],
+        locked=exam_package["locked"],
         now=ktp_controller.utils.utcnow(),
     )
