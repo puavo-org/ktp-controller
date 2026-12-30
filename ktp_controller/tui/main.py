@@ -41,7 +41,7 @@ class KtpTuiApp(App[None]):
         Binding("m", "switch_mode('main')", "Main"),
         Binding("e", "switch_mode('events')", "Events"),
         Binding("j", "switch_mode('jobs')", "Jobs"),
-        Binding("ctrl+d", "dev_prefix", "Exam-O-Matic Mock", key_display="^d e"),
+        Binding("ctrl+e", "examomatic_mock", "Exam-O-Matic Mock"),
     ]
     MODES: typing.ClassVar = {
         "main": ktp_controller.tui.screens.MainScreen,
@@ -120,25 +120,7 @@ class KtpTuiApp(App[None]):
             if isinstance(screen, ktp_controller.tui.screens.MainScreen):
                 screen.status_changed()
 
-    def action_dev_prefix(self) -> None:
-        self.push_screen(
-            ktp_controller.tui.screens.DevPrefixScreen(), self.__handle_dev_key
-        )
-
-    def simulate_key(self, key: str) -> None:
-        # This is how the footer handles a click on a shortcut. A click
-        # cannot be followed by the second key of a two-key shortcut,
-        # so it does the whole thing.
-        if key == "ctrl+d":
-            self.__open_examomatic_mock()
-        else:
-            super().simulate_key(key)
-
-    def __handle_dev_key(self, key: str | None) -> None:
-        if key == "e":
-            self.__open_examomatic_mock()
-
-    def __open_examomatic_mock(self) -> None:
+    def action_examomatic_mock(self) -> None:
         self.push_screen(
             ktp_controller.tui.screens.ExamomaticMockScreen(), self.__schedule_exam
         )
@@ -159,7 +141,7 @@ class KtpTuiApp(App[None]):
         self.notify(f"Scheduled {exam_info['exam_title']}", markup=False)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action == "dev_prefix":
+        if action == "examomatic_mock":
             return SETTINGS.domain == _DEV_RUN_DOMAIN
         # A modal has to be closed before leaving its screen.
         return not (action == "switch_mode" and isinstance(self.screen, ModalScreen))

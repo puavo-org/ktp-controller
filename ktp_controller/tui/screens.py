@@ -6,7 +6,7 @@ import typing
 
 # Third-party imports
 import httpx2
-from textual import events, on
+from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -38,7 +38,6 @@ import ktp_controller.tui.status
 __all__ = [
     "ConnectionAware",
     "CreateJobScreen",
-    "DevPrefixScreen",
     "DisableAutoControlScreen",
     "EventScreen",
     "ExamomaticMockScreen",
@@ -633,24 +632,6 @@ class StopExamPackageScreen(_ConfirmScreen):
             confirm_label="Stop",
             confirm_id="stop",
         )
-
-
-class DevPrefixScreen(ModalScreen[str]):
-    """The first half of a two-key shortcut for developers. Shows
-    nothing and is dismissed with the next key.
-    """
-
-    DEFAULT_CSS = """
-    DevPrefixScreen {
-      background: transparent;
-    }
-    """
-
-    def on_key(self, event: events.Key) -> None:
-        # The key must not do anything else.
-        event.stop()
-        event.prevent_default()
-        self.dismiss(event.key)
 
 
 # The name of an argument of set_exam_info(), its label, default and
