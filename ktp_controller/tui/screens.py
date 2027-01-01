@@ -77,6 +77,7 @@ def error_detail(api_error: httpx2.HTTPError) -> str:
 
 
 _NOT_CONNECTED_TEXT = "Not connected to the API"
+_AGENT_NOT_CONNECTED_TEXT = "Agent is not connected"
 
 # What is being done by a command for the current exam package.
 _EXAM_PACKAGE_ACTIONS = {
@@ -875,7 +876,9 @@ class MainScreen(_ApiScreen, ConnectionAware):
     def status_changed(self) -> None:
         state = _api_state(self)
         report = state.status_report
-        error = ""
+        # Until told otherwise, Agent is assumed to be connected.
+        is_agent_connected = state.is_agent_connected is not False
+        error = "" if is_agent_connected else _AGENT_NOT_CONNECTED_TEXT
         if state.is_connected is False:
             error = _NOT_CONNECTED_TEXT
             report = None
@@ -888,6 +891,7 @@ class MainScreen(_ApiScreen, ConnectionAware):
                     is_exam_package_command_pending=(
                         state.is_exam_package_command_pending
                     ),
+                    is_agent_connected=is_agent_connected,
                 )
             except ValueError as value_error:
                 error = f"Invalid status from the API: {value_error}"
