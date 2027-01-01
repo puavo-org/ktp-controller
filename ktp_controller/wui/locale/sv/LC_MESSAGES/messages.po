@@ -18,13 +18,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:139
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:140
 msgid "Too many login attempts, please try again later."
 msgstr "För många inloggningsförsök, försök igen senare."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:167
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:180
 msgid "Incorrect username or password"
 msgstr "Fel användarnamn eller lösenord"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:189
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:10
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:18
+msgid "No connection to the server"
+msgstr "Ingen anslutning till servern"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/students.py:136
 msgid "Waiting"
@@ -551,12 +558,6 @@ msgstr "Nästa provpaket"
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/next_exam_package_card.html.j2:65
 msgid "Locked"
 msgstr "Låst"
-
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:10
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:18
-msgid "No connection to the server"
-msgstr "Ingen anslutning till servern"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
 msgid "Noticed at"
