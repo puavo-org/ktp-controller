@@ -9,137 +9,153 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- TUI: `ktp-controller tui` opens a terminal user interface for super
-  admins. The main screen shows the same status information as the
-  front page of the Web UI: the controller, Abitti2, the host system
-  and the current and next exam packages. The jobs screen creates,
-  lists and cancels background jobs, and the event screen shows the
-  event log. The keys are `m` for the main screen, `e` for events, `j`
-  for background jobs and `q` to quit. The status is updated as soon as
-  it changes. When the connection to KTP Controller is lost, the
-  screens are cleared until it is back. The local time of the host is
-  shown at the right end of the footer, and updated every five seconds,
-  at :00, :05, :10 and so on.
+- TUI:
 
-- TUI: the main screen tells below the cards how many seconds ago the
-  shown status was received. The times on the screen are redrawn along
-  with the clock in the footer, every five seconds.
+    - `ktp-controller tui` opens a terminal user interface for super
+      admins. The main screen shows the same status information as the
+      front page of the Web UI: the controller, Abitti2, the host system
+      and the current and next exam packages. The jobs screen creates,
+      lists and cancels background jobs, and the event screen shows the
+      event log. The keys are `m` for the main screen, `e` for events,
+      `j` for background jobs and `q` to quit. The status is updated as
+      soon as it changes. When the connection to KTP Controller is lost,
+      the screens are cleared until it is back. The local time of the
+      host is shown at the right end of the footer, and updated every
+      five seconds, at :00, :05, :10 and so on.
 
-- TUI: underlined values on the main screen can be switched to their
-  other text by clicking them, or with Enter or Space after moving to
-  them with Tab: the host system version to the image name, and times to
-  how long ago or how soon they are. Click again to switch back.
+    - The main screen tells below the cards how many seconds ago the
+      shown status was received. The times on the screen are redrawn
+      along with the clock in the footer, every five seconds.
 
-- TUI: a light theme is used in a terminal with a light background. The
-  background is checked when the TUI starts. The `TEXTUAL_THEME`
-  environment variable chooses the theme instead.
+    - Underlined values on the main screen can be switched to their
+      other text by clicking them, or with Enter or Space after moving
+      to them with Tab: the host system version to the image name, and
+      times to how long ago or how soon they are. Click again to switch
+      back.
 
-- TUI: auto control can be enabled and disabled with a switch on the
-  main screen. Disabling asks for a confirmation first. The switch
-  shows what the agent has last reported, and it cannot be used when
-  there has been no report for 35 seconds. The switch is orange when
-  off and green when on.
+    - A light theme is used in a terminal with a light background. The
+      background is checked when the TUI starts. The `TEXTUAL_THEME`
+      environment variable chooses the theme instead.
 
-- TUI: when auto control is disabled, a button beside the state of the
-  current exam package prepares, starts, stops or archives it. Stopping
-  asks for a confirmation first. A refused or failed command is told
-  about.
+    - Auto control can be enabled and disabled with a switch on the main
+      screen. Disabling asks for a confirmation first. The switch shows
+      what the agent has last reported, and it cannot be used when there
+      has been no report for 35 seconds. The switch is orange when off
+      and green when on.
 
-- TUI: a background job is run when KTP Controller is idle, optionally
-  not before a given time. There can be only one pending or running job
-  of each type, and only a pending one can be cancelled.
+    - When auto control is disabled, a button beside the state of the
+      current exam package prepares, starts, stops or archives it.
+      Stopping asks for a confirmation first. A refused or failed
+      command is told about.
 
-- TUI: the `install-abitti2` job updates Abitti2 to the latest or a
-  given version. If the installation fails, the previous version is
-  installed back. Note that installing destroys all data of the Abitti2
-  server, including exam answers. While Abitti2 is being installed or
-  recovered, the agent does not try to connect to it, so the log does
-  not fill up with connection errors.
+    - A background job is run when KTP Controller is idle, optionally
+      not before a given time. There can be only one pending or running
+      job of each type, and only a pending one can be cancelled.
 
-- API: keep a 30-day event log of commands, their results and
-  background jobs. It can be read with `/api/v1/event/list_events`. It
-  also tells when the recovery of an interrupted or failed Abitti2
-  installation starts, fails and succeeds.
+    - The `install-abitti2` job updates Abitti2 to the latest or a given
+      version. If the installation fails, the previous version is
+      installed back. Note that installing destroys all data of the
+      Abitti2 server, including exam answers. While Abitti2 is being
+      installed or recovered, the agent does not try to connect to it,
+      so the log does not fill up with connection errors.
+
+- API:
+
+    - Keep a 30-day event log of commands, their results and background
+      jobs. It can be read with `/api/v1/event/list_events`. It also
+      tells when the recovery of an interrupted or failed Abitti2
+      installation starts, fails and succeeds.
 
 ### Changed
 
-- CLI: `rescue` now removes the current and next exam packages from
-  KTP Controller, instead of only aborting the current one. Those
-  which Exam-O-Matic still schedules come back when exams are next
-  refreshed.
+- Web UI and TUI:
 
-- Web UI: the front page card "Upcoming exam package" is now titled
-  "Next exam package".
+    - A card's title is marked whenever something on the card is. Auto
+      control being off is now such a warning, and the Controller info
+      title is also marked right after KTP Controller has started. In
+      the Web UI the navigation bar shows these warnings too, and the
+      Host system title follows the host's uptime without a page load.
 
-- Web UI: the front page tells in words, too, whether auto control is
-  on or off.
+- Web UI:
 
-- Web UI and TUI: a card's title is marked whenever something on the
-  card is. Auto control being off is now such a warning, and the
-  Controller info title is also marked right after KTP Controller has
-  started. In the Web UI the navigation bar shows these warnings too,
-  and the Host system title follows the host's uptime without a page
-  load.
+    - The front page card "Upcoming exam package" is now titled "Next
+      exam package".
+
+    - The front page tells in words, too, whether auto control is on or
+      off.
+
+- CLI:
+
+    - `rescue` now removes the current and next exam packages from KTP
+      Controller, instead of only aborting the current one. Those which
+      Exam-O-Matic still schedules come back when exams are next
+      refreshed.
+
+    - The testing command `crash_agent` is no longer listed or accepted
+      in production mode. This only tidies up the CLI: the command has
+      never worked in production, as the agent refuses it outside
+      testbed mode.
 
 - KTP Controller is not idle while a background job is running or an
-  interrupted or failed Abitti2 installation has not been recovered
-  yet, so `shutdown-wait --when-reliably-idle` refuses to shut it down
-  then. While the recovery is waiting to be tried again, the status
-  report lists an error saying that Abitti2 may be broken.
+  interrupted or failed Abitti2 installation has not been recovered yet,
+  so `shutdown-wait --when-reliably-idle` refuses to shut it down then.
+  While the recovery is waiting to be tried again, the status report
+  lists an error saying that Abitti2 may be broken.
 
-- While the launcher is shutting KTP Controller down, no background
-  job or Abitti2 installation recovery is started.
-
-- Status report v5, which Exam-O-Matic has to accept:
-  `ktp_controller.next_exam_packages` lists all exam packages which
-  follow the current one, also unlocked ones, and also when there is
-  no current one. Exam packages tell whether they are `locked`, and
-  their `scheduled_lock_time` can be null.
+- While the launcher is shutting KTP Controller down, no background job
+  or Abitti2 installation recovery is started.
   `shutdown-wait --when-reliably-idle` refuses to shut down, with exit
   code 2, if one is already running.
 
-- A command sent while the agent is not connected now fails at once
-  with "Agent is not connected", instead of being silently lost and
-  leaving the CLI waiting.
+- Status report v5, which Exam-O-Matic has to accept:
+  `ktp_controller.next_exam_packages` lists all exam packages which
+  follow the current one, also unlocked ones, and also when there is no
+  current one. Exam packages tell whether they are `locked`, and their
+  `scheduled_lock_time` can be null.
 
-- CLI: the testing command `crash_agent` is no longer listed or
-  accepted in production mode. This only tidies up the CLI: the command
-  has never worked in production, as the agent refuses it outside
-  testbed mode.
+- A command sent while the agent is not connected now fails at once with
+  "Agent is not connected", instead of being silently lost and leaving
+  the CLI waiting.
 
 ### Removed
 
-- CLI: `change_student_access_code`. Change the code in the Web UI
-  instead.
+- CLI:
 
-- CLI: `enable_auto_control` and `disable_auto_control`. Use the
-  switch on the main screen of the TUI (`ktp-controller tui`) instead.
+    - `change_student_access_code`. Change the code in the Web UI
+      instead.
 
-- CLI: `prepare_current_exam_package`, `start_current_exam_package`,
-  `stop_current_exam_package` and `archive_current_exam_package`. Use
-  the button beside the state of the current exam package on the main
-  screen of the TUI instead.
+    - `enable_auto_control` and `disable_auto_control`. Use the switch
+      on the main screen of the TUI (`ktp-controller tui`) instead.
+
+    - `prepare_current_exam_package`, `start_current_exam_package`,
+      `stop_current_exam_package` and `archive_current_exam_package`.
+      Use the button beside the state of the current exam package on the
+      main screen of the TUI instead.
 
 ### Fixed
 
-- KTP Controller was never idle while there was a next exam
-  package, even one locking more than 8 hours later. Background jobs
-  waiting for idleness were not run, and `shutdown-wait
-  --when-reliably-idle` did not shut down.
+- Web UI:
 
-- Web UI: the Controller info, Abitti2 and Host system cards on the
-  front page, including the auto control switch, follow changes
-  without a page load, like the exam package cards.
+    - The Controller info, Abitti2 and Host system cards on the front
+      page, including the auto control switch, follow changes without a
+      page load, like the exam package cards.
 
-- Web UI: a warning about the host's uptime no longer marks the free
-  disk space as well.
+    - A warning about the host's uptime no longer marks the free disk
+      space as well.
 
-- Web UI: the host system's start time on the front page was too late
-  by the age of the latest status report, so it changed from one page
-  load to another.
+    - The host system's start time on the front page was too late by the
+      age of the latest status report, so it changed from one page load
+      to another.
 
-- Launcher: `shutdown-wait --wait-timeout` accepts decimals, such as
-  `0.5`, also in locales which use a decimal comma.
+- Launcher:
+
+    - `shutdown-wait --wait-timeout` accepts decimals, such as `0.5`,
+      also in locales which use a decimal comma.
+
+- KTP Controller was never idle while there was a next exam package,
+  even one locking more than 8 hours later. Background jobs waiting for
+  idleness were not run, and `shutdown-wait --when-reliably-idle` did
+  not shut down.
 
 ## [0.11.0] - 2026-12-17
 
