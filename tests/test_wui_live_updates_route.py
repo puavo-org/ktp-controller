@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 
 import pytest
@@ -6,6 +7,7 @@ import starlette.testclient
 import ktp_controller.utils
 import ktp_controller.wui.auth
 import ktp_controller.wui.main
+import ktp_controller.wui.utils
 from tests.html_helpers import _nav_item_tag, _tag_by_id
 from tests.test_wui_landing_route import _exam_package, _next_exam_package
 
@@ -70,6 +72,28 @@ def test_ws_registers_and_unregisters(wui_client, mocker):
 
     register_mock.assert_awaited_once()
     unregister_mock.assert_awaited_once()
+
+
+def test_ws_tells_server_state_to_a_new_browser(wui_client, mocker, monkeypatch):
+    mocker.patch(
+        "ktp_controller.wui.auth.get_current_session",
+        return_value=ktp_controller.wui.auth.Session(
+            session_id="test-session",
+            username="alice",
+            permissions=frozenset({"wui.invigilator.view"}),
+        ),
+    )
+    registry = ktp_controller.wui.utils.BrowserSocketRegistry()
+    # Not patch.object: State would lose the attribute on restore.
+    mocker.patch.dict(
+        ktp_controller.wui.main.APP.state._state, {"live_update_registry": registry}
+    )
+    asyncio.run(registry.set_server_reachable(False))
+
+    with wui_client.websocket_connect(
+        "/ws", headers={"origin": "http://testserver"}
+    ) as websock:
+        assert websock.receive_text() == "server_unreachable"
 
 
 def test_ws_accepts_with_only_landing_permission(wui_client, mocker):

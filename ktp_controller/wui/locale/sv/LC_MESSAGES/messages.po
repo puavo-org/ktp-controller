@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 22:06+0200\n"
+"POT-Creation-Date: 2027-01-02 00:02+0200\n"
 "PO-Revision-Date: 2026-09-27 20:42+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: sv\n"
@@ -18,13 +18,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:139
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:140
 msgid "Too many login attempts, please try again later."
 msgstr "För många inloggningsförsök, försök igen senare."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:167
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:180
 msgid "Incorrect username or password"
 msgstr "Fel användarnamn eller lösenord"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/auth_routes.py:189
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:10
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:18
+msgid "No connection to the server"
+msgstr "Ingen anslutning till servern"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/students.py:136
 msgid "Waiting"
@@ -42,55 +49,55 @@ msgstr "Problem"
 msgid "Finished"
 msgstr "Avslutad"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:195
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:16
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:25
 msgid "Name"
 msgstr "Namn"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:199
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:196
 msgid "Birthday"
 msgstr "Födelsedatum"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:200
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:197
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:21
 msgid "State"
 msgstr "Status"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:201
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
 msgid "Last changed at"
 msgstr "Senast ändrad"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:208
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:205
 msgid "Allowed to use browsers"
 msgstr "Tillåten att använda webbläsare"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:209
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:206
 msgid "Last played audio"
 msgstr "Den senast lyssnade inspelningen"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:210
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:207
 msgid "Action"
 msgstr "Åtgärd"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:216
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:213
 msgid "Disconnected"
 msgstr "Frånkopplad"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:217
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:214
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:63
 msgid "Idle"
 msgstr "Inaktiv"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:218
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:215
 msgid "Waiting for auth"
 msgstr "Väntar på autentisering"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:219
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:216
 msgid "Undefined exam"
 msgstr "Odefinierat prov"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:220
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:217
 msgid "Unknown issue"
 msgstr "Okänt problem"
 
@@ -155,7 +162,7 @@ msgid "Collapse all"
 msgstr "Fäll ihop alla"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:3
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:49
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:51
 msgid "Student access code"
 msgstr "Studerandes åtkomstkod"
 
@@ -552,38 +559,47 @@ msgstr "Nästa provpaket"
 msgid "Locked"
 msgstr "Låst"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:23
-msgid "Connection lost at"
-msgstr "Anslutningen bröts"
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
+msgid "Noticed at"
+msgstr "Upptäckt"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:26
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:19
 msgid "The page will reload automatically once it's back."
 msgstr "Sidan laddas om automatiskt när anslutningen återställts."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:35
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:37
 msgid "More info"
 msgstr "Mer information"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:48
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
 msgid "Exams"
 msgstr "Proven"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:58
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:60
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:24
 msgid "Language"
 msgstr "Språk"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:62
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:64
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:39
 msgid "Log out"
 msgstr "Logga ut"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:86
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:75
+msgid "The command could not be sent. Try again."
+msgstr "Kommandot kunde inte skickas. Försök igen."
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:78
+msgid "Close"
+msgstr "Stäng"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:95
 #, python-brace-format
 msgid "Page refreshed {n} second ago"
 msgstr "Sidan uppdaterades för {n} sekund sedan"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:96
 #, python-brace-format
 msgid "Page refreshed {n} seconds ago"
 msgstr "Sidan uppdaterades för {n} sekunder sedan"

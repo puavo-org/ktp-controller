@@ -38,6 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       tells when the recovery of an interrupted or failed Abitti2
       installation starts, fails and succeeds.
 
+- Web UI:
+
+    - The invigilator is told when there is no connection to the server,
+      also when it is only a part of KTP Controller which is out of
+      order, so that outdated information is not trusted and commands are
+      not given in vain. The page cannot be used until the connection is
+      back, and then it reloads by itself.
+
 ### Changed
 
 - Web UI and TUI:
@@ -113,6 +121,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - The host system's start time on the front page was too late by the
       age of the latest status report, so it changed from one page load
       to another.
+
+    - A command which could not be sent, such as ending a student's exam,
+      is no longer lost silently: the invigilator is told to try again.
 
 - Launcher:
 

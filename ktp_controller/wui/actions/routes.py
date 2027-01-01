@@ -20,9 +20,21 @@ _LOGGER = logging.getLogger(__name__)
 router = fastapi.APIRouter(tags=["htmx"])
 
 
+def _command_response(is_sent: bool) -> fastapi.responses.Response:
+    """Commands are sent before replying, so that the browser learns
+    also of a failure."""
+    return fastapi.responses.Response(
+        status_code=(
+            fastapi.status.HTTP_202_ACCEPTED
+            if is_sent
+            else fastapi.status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+    )
+
+
 async def _end_student_exam(
     *, session_uuid: str, student_uuid: str, username: str
-) -> None:
+) -> bool:
     _LOGGER.info(
         "User %r is ending exam of student %s (session %s)...",
         username,
@@ -36,15 +48,14 @@ async def _end_student_exam(
             student_uuid=student_uuid,
         )
     except Exception:
-        # Runs after the response has been sent, so there is nobody to
-        # report the failure to but the log.
         _LOGGER.exception(
             "Failed to end exam of student %s (session %s)",
             student_uuid,
             session_uuid,
         )
-        return
+        return False
     _LOGGER.info("Ended exam of student %s (session %s).", student_uuid, session_uuid)
+    return True
 
 
 @router.post(
@@ -54,36 +65,32 @@ async def _end_student_exam(
 )
 @ktp_controller.wui.auth.require_permission("wui.actions.end-exam")
 async def _post_end_exam(
-    background_tasks: fastapi.BackgroundTasks,
     session_uuid: uuid.UUID = fastapi.Form(...),
     student_uuid: uuid.UUID = fastapi.Form(...),
     session: ktp_controller.wui.auth.Session = fastapi.Depends(
         ktp_controller.wui.auth.get_current_session
     ),
 ) -> fastapi.responses.Response:
-    # Fire-and-forget: the student list refreshes itself via
-    # /ws once Abitti2 reports the change.
-    background_tasks.add_task(
-        _end_student_exam,
+    # The page refreshes itself via /ws once the change has happened.
+    is_sent = await _end_student_exam(
         session_uuid=str(session_uuid),
         student_uuid=str(student_uuid),
         username=session.username,
     )
-    return fastapi.responses.Response(status_code=fastapi.status.HTTP_202_ACCEPTED)
+    return _command_response(is_sent)
 
 
-async def _change_student_access_code(*, username: str) -> None:
+async def _change_student_access_code(*, username: str) -> bool:
     _LOGGER.info("User %r is changing the student access code...", username)
     try:
         await ktp_controller.api.client.async_command(
             ktp_controller.messages.Command.CHANGE_STUDENT_ACCESS_CODE,
         )
     except Exception:
-        # Runs after the response has been sent, so there is nobody to
-        # report the failure to but the log.
         _LOGGER.exception("Failed to request a new student access code")
-        return
+        return False
     _LOGGER.info("Requested a new student access code.")
+    return True
 
 
 @router.post(
@@ -93,20 +100,20 @@ async def _change_student_access_code(*, username: str) -> None:
 )
 @ktp_controller.wui.auth.require_permission("wui.actions.change-student-access-code")
 async def _post_change_student_access_code(
-    background_tasks: fastapi.BackgroundTasks,
     session: ktp_controller.wui.auth.Session = fastapi.Depends(
         ktp_controller.wui.auth.get_current_session
     ),
 ) -> fastapi.responses.Response:
-    # Fire-and-forget: the page refreshes itself via /ws
-    # once the agent reports the new code in a status report.
-    background_tasks.add_task(_change_student_access_code, username=session.username)
-    return fastapi.responses.Response(status_code=fastapi.status.HTTP_202_ACCEPTED)
+    # The page refreshes itself via /ws once the change has happened.
+    is_sent = await _change_student_access_code(
+        username=session.username,
+    )
+    return _command_response(is_sent)
 
 
 async def _set_exam_session_permission_to_use_browsers(
     *, session_uuid: str, student_uuid: str, allow: bool, username: str
-) -> None:
+) -> bool:
     _LOGGER.info(
         "User %r is setting browser-use permission for session %s to %s...",
         username,
@@ -121,15 +128,14 @@ async def _set_exam_session_permission_to_use_browsers(
             allow=allow,
         )
     except Exception:
-        # Runs after the response has been sent, so there is nobody to
-        # report the failure to but the log.
         _LOGGER.exception(
             "Failed to set browser-use permission for session %s", session_uuid
         )
-        return
+        return False
     _LOGGER.info(
         "Requested browser-use permission change for session %s.", session_uuid
     )
+    return True
 
 
 @router.post(
@@ -141,7 +147,6 @@ async def _set_exam_session_permission_to_use_browsers(
     "wui.actions.set-exam-session-permission-to-use-browsers"
 )
 async def _post_set_exam_session_permission_to_use_browsers(
-    background_tasks: fastapi.BackgroundTasks,
     session_uuid: uuid.UUID = fastapi.Form(...),
     student_uuid: uuid.UUID = fastapi.Form(...),
     # A checkbox is only submitted when checked, per standard HTML form
@@ -152,19 +157,17 @@ async def _post_set_exam_session_permission_to_use_browsers(
         ktp_controller.wui.auth.get_current_session
     ),
 ) -> fastapi.responses.Response:
-    # Fire-and-forget: the student list refreshes itself via
-    # /ws once Abitti2 reports the change.
-    background_tasks.add_task(
-        _set_exam_session_permission_to_use_browsers,
+    # The page refreshes itself via /ws once the change has happened.
+    is_sent = await _set_exam_session_permission_to_use_browsers(
         session_uuid=str(session_uuid),
         student_uuid=str(student_uuid),
         allow=allow,
         username=session.username,
     )
-    return fastapi.responses.Response(status_code=fastapi.status.HTTP_202_ACCEPTED)
+    return _command_response(is_sent)
 
 
-async def _allow_audio_replay(*, student_uuid: str, username: str) -> None:
+async def _allow_audio_replay(*, student_uuid: str, username: str) -> bool:
     _LOGGER.info(
         "User %r is allowing audio replay for student %s...", username, student_uuid
     )
@@ -174,11 +177,10 @@ async def _allow_audio_replay(*, student_uuid: str, username: str) -> None:
             student_uuid=student_uuid,
         )
     except Exception:
-        # Runs after the response has been sent, so there is nobody to
-        # report the failure to but the log.
         _LOGGER.exception("Failed to allow audio replay for student %s", student_uuid)
-        return
+        return False
     _LOGGER.info("Requested audio replay allowance for student %s.", student_uuid)
+    return True
 
 
 @router.post(
@@ -188,17 +190,14 @@ async def _allow_audio_replay(*, student_uuid: str, username: str) -> None:
 )
 @ktp_controller.wui.auth.require_permission("wui.actions.allow-audio-replay")
 async def _post_allow_audio_replay(
-    background_tasks: fastapi.BackgroundTasks,
     student_uuid: uuid.UUID = fastapi.Form(...),
     session: ktp_controller.wui.auth.Session = fastapi.Depends(
         ktp_controller.wui.auth.get_current_session
     ),
 ) -> fastapi.responses.Response:
-    # Fire-and-forget: the student list refreshes itself via
-    # /ws once Abitti2 reports the change.
-    background_tasks.add_task(
-        _allow_audio_replay,
+    # The page refreshes itself via /ws once the change has happened.
+    is_sent = await _allow_audio_replay(
         student_uuid=str(student_uuid),
         username=session.username,
     )
-    return fastapi.responses.Response(status_code=fastapi.status.HTTP_202_ACCEPTED)
+    return _command_response(is_sent)

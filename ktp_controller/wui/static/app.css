@@ -94,6 +94,26 @@ body.app-shell > .app-shell-body {
 .modal-overlay.is-visible {
   display: flex;
 }
+/* _base.html.j2: told under the nav when a command could not be sent. */
+.command-failed-notice {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pico-spacing);
+  padding-block: 0.5rem;
+  border: 1px solid var(--pico-del-color);
+  border-radius: var(--pico-border-radius);
+  color: var(--pico-del-color);
+}
+.command-failed-notice[hidden] {
+  display: none;
+}
+/* Above the confirmation dialogs, which come later in the document and
+   would otherwise be drawn on top of it. */
+#connection-lost-overlay {
+  z-index: 1001;
+}
 .modal-overlay-content {
   display: flex;
   flex-direction: column;

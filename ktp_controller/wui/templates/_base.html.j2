@@ -14,13 +14,15 @@
     <script src="{{ prefix }}/static/locale_switcher.js"></script>
     <script src="{{ prefix }}/static/ktp_wui.js"></script>
     <script src="{{ prefix }}/static/sidebar_toggle.js"></script>
+    <script src="{{ prefix }}/static/action_errors.js"></script>
     {% block extra_scripts %}{% endblock %}
 </head>
 <body class="app-shell">
 
     <div id="connection-lost-overlay" class="modal-overlay">
         <div class="modal-overlay-content">
-            <p>{{ _("Connection lost at") }} <span id="connection-lost-timestamp"></span></p>
+            <p>{{ _("No connection to the server") }}</p>
+            <p>{{ _("Noticed at") }} <span id="connection-lost-timestamp"></span></p>
             <p>{{ _("The page will reload automatically once it's back.") }}</p>
         </div>
     </div>
@@ -68,6 +70,13 @@
             </ul>
         </nav>
     </header>
+
+    <div id="command-failed-notice" class="container command-failed-notice" role="alert" hidden>
+        <span>{{ _("The command could not be sent. Try again.") }}</span>
+        <button type="button"
+                class="command-failed-close icon-toggle-button secondary"
+                aria-label="{{ _("Close") }}">&times;</button>
+    </div>
 
     <div class="app-shell-body">
         <main class="container">

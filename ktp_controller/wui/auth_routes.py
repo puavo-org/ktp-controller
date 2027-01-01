@@ -7,6 +7,7 @@ import urllib.parse
 import fastapi
 import fastapi.responses
 import fastapi.templating
+import httpx2
 
 # Internal imports
 import ktp_controller.api.client
@@ -158,23 +159,36 @@ async def _post_login(
         user_role = koejajaka_token_payload.ktpc_user_role
         user_id = koejajaka_token_payload.ktpc_user_id
 
-    if not await auth.authenticate(username, password):
+    async def login_error(error: str, status_code: int) -> fastapi.responses.Response:
         return _templates.TemplateResponse(
             request,
             name="login.html.j2",
             context={
                 "next": next,
-                "error": _("Incorrect username or password"),
+                "error": error,
                 "session": None,
                 "abitti2_domain": await _get_abitti2_domain(),
                 "puavo_fqdn": ktp_controller.wui.landing.routes.get_puavo_fqdn(),
             },
-            status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
+            status_code=status_code,
         )
 
-    session_id = await auth.create_session(
-        username, locale=locale, user_role=user_role, user_id=user_id
-    )
+    # Both need the API.
+    try:
+        if not await auth.authenticate(username, password):
+            return await login_error(
+                _("Incorrect username or password"),
+                fastapi.status.HTTP_401_UNAUTHORIZED,
+            )
+        session_id = await auth.create_session(
+            username, locale=locale, user_role=user_role, user_id=user_id
+        )
+    except httpx2.TransportError as e:
+        _LOGGER.warning("Failed to log in %r: %r", username, e)
+        return await login_error(
+            _("No connection to the server"),
+            fastapi.status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
     response: fastapi.responses.Response = fastapi.responses.RedirectResponse(
         url=next, status_code=fastapi.status.HTTP_303_SEE_OTHER

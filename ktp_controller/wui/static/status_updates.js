@@ -4,11 +4,15 @@
   const wsUrl = `${scheme}://${location.host}${prefix}/ws`;
   let reconnectDelay = 1000;
   const maxReconnectDelay = 8000;
-  // Set once the socket has disconnected at least once. Distinguishes
-  // a reconnect from the initial page-load connection: a reconnect
-  // likely means the app server restarted (new code available), so
-  // reload instead of silently resuming.
+  // The server is unreachable when the socket to WUI is down, and when
+  // WUI tells that it cannot reach the API or that the API cannot reach
+  // Agent. Once it has been, the page is reloaded when WUI tells that
+  // the server is reachable again: what the page shows is outdated, and
+  // there may be new code available. A mere reconnection is not enough,
+  // as a restarted WUI might not have reached the API yet, and the page
+  // could not be loaded.
   let hasDisconnected = false;
+  let isOverlayShown = false;
   // Showing the overlay is delayed and cancellable: a normal page
   // navigation (e.g. the locale switcher's form submit) also closes
   // the socket as the page unloads, which would otherwise flash the
@@ -27,43 +31,69 @@
     isUnloading = true;
   });
 
+  function showOverlay() {
+    const overlay = document.getElementById("connection-lost-overlay");
+    if (overlay === null) {
+      return;
+    }
+    const timestamp = document.getElementById("connection-lost-timestamp");
+    if (timestamp !== null) {
+      timestamp.textContent = lostAt.toLocaleString(document.documentElement.lang, {
+        dateStyle: "short",
+        timeStyle: "medium",
+      });
+    }
+    overlay.classList.add("is-visible");
+    isOverlayShown = true;
+    // The overlay only stops the pointer, this stops also the keyboard
+    // from reaching the controls behind it.
+    for (const element of document.body.children) {
+      if (element !== overlay) {
+        element.inert = true;
+      }
+    }
+  }
+
+  function handleUnreachable() {
+    if (isOverlayShown || overlayShowTimer !== null) {
+      return;
+    }
+    lostAt = new Date();
+    overlayShowTimer = setTimeout(() => {
+      overlayShowTimer = null;
+      showOverlay();
+    }, overlayShowDelayMs);
+  }
+
+  function handleReachable() {
+    if (hasDisconnected || isOverlayShown) {
+      location.reload();
+      return;
+    }
+    clearTimeout(overlayShowTimer);
+    overlayShowTimer = null;
+  }
+
   function connect() {
     if (isUnloading) {
       return;
     }
     const sock = new WebSocket(wsUrl);
     sock.addEventListener("open", () => {
-      if (overlayShowTimer !== null) {
-        clearTimeout(overlayShowTimer);
-        overlayShowTimer = null;
-      }
-      if (hasDisconnected) {
-        location.reload();
-        return;
-      }
       reconnectDelay = 1000;
     });
-    sock.addEventListener("message", () => {
-      document.body.dispatchEvent(new Event("live-update"));
+    sock.addEventListener("message", (event) => {
+      if (event.data === "server_unreachable") {
+        handleUnreachable();
+      } else if (event.data === "server_reachable") {
+        handleReachable();
+      } else {
+        document.body.dispatchEvent(new Event("live-update"));
+      }
     });
     sock.addEventListener("close", () => {
       hasDisconnected = true;
-      if (lostAt === null) {
-        lostAt = new Date();
-      }
-      overlayShowTimer = setTimeout(() => {
-        const overlay = document.getElementById("connection-lost-overlay");
-        if (overlay !== null) {
-          const timestamp = document.getElementById("connection-lost-timestamp");
-          if (timestamp !== null) {
-            timestamp.textContent = lostAt.toLocaleString(document.documentElement.lang, {
-              dateStyle: "short",
-              timeStyle: "medium",
-            });
-          }
-          overlay.classList.add("is-visible");
-        }
-      }, overlayShowDelayMs);
+      handleUnreachable();
       setTimeout(reconnect, reconnectDelay);
       reconnectDelay = Math.min(reconnectDelay * 2, maxReconnectDelay);
     });

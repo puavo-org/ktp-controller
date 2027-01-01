@@ -1,5 +1,6 @@
 import asyncio
 
+import httpx2
 import pytest
 
 import ktp_controller.api.client
@@ -656,3 +657,20 @@ def test_logout_honors_forwarded_prefix(wui_client, mocker):
 
     assert logout_response.status_code == 303
     assert logout_response.headers["location"] == "/remote/12345/login"
+
+
+def test_post_login_tells_that_the_api_does_not_answer(wui_client, mocker):
+    mocker.patch(
+        "ktp_controller.api.client.get_last_status_report",
+        side_effect=httpx2.ConnectError("refused"),
+    )
+
+    response = wui_client.post(
+        "/login",
+        data={"username": "valvoja", "password": "secret", "lang": "en"},
+        headers={"origin": "http://testserver"},
+    )
+
+    assert response.status_code == 503
+    assert "No connection to the server" in response.text
+    assert "<form" in response.text
