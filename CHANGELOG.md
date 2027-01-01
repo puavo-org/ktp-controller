@@ -11,53 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TUI:
 
-    - `ktp-controller tui` opens a terminal user interface for super
-      admins. The main screen shows the same status information as the
-      front page of the Web UI: the controller, Abitti2, the host system
-      and the current and next exam packages. The jobs screen creates,
-      lists and cancels background jobs, and the event screen shows the
-      event log. The keys are `m` for the main screen, `e` for events,
-      `j` for background jobs and `q` to quit. The status is updated as
-      soon as it changes. When the connection to KTP Controller is lost,
-      the screens are cleared until it is back. The local time of the
-      host is shown at the right end of the footer, and updated every
-      five seconds, at :00, :05, :10 and so on.
+    - A terminal user interface for super admins, i.e. those with full
+      access to the host: `ktp-controller tui`. The Web UI is for
+      invigilators, while the TUI is for looking after KTP Controller
+      itself. It brings the live status, the event log and the admin
+      actions to one place, instead of separate CLI commands: turning
+      auto control off and on, running the current exam by hand while it
+      is off, and scheduling maintenance jobs.
 
-    - The main screen tells below the cards how many seconds ago the
-      shown status was received. The times on the screen are redrawn
-      along with the clock in the footer, every five seconds.
+    - Maintenance can be left to run by itself: a background job waits
+      until KTP Controller is idle, optionally not before a given time,
+      so that it does not disturb exams.
 
-    - Underlined values on the main screen can be switched to their
-      other text by clicking them, or with Enter or Space after moving
-      to them with Tab: the host system version to the image name, and
-      times to how long ago or how soon they are. Click again to switch
-      back.
-
-    - A light theme is used in a terminal with a light background. The
-      background is checked when the TUI starts. The `TEXTUAL_THEME`
-      environment variable chooses the theme instead.
-
-    - Auto control can be enabled and disabled with a switch on the main
-      screen. Disabling asks for a confirmation first. The switch shows
-      what the agent has last reported, and it cannot be used when there
-      has been no report for 35 seconds. The switch is orange when off
-      and green when on.
-
-    - When auto control is disabled, a button beside the state of the
-      current exam package prepares, starts, stops or archives it.
-      Stopping asks for a confirmation first. A refused or failed
-      command is told about.
-
-    - A background job is run when KTP Controller is idle, optionally
-      not before a given time. There can be only one pending or running
-      job of each type, and only a pending one can be cancelled.
-
-    - The `install-abitti2` job updates Abitti2 to the latest or a given
-      version. If the installation fails, the previous version is
-      installed back. Note that installing destroys all data of the
-      Abitti2 server, including exam answers. While Abitti2 is being
-      installed or recovered, the agent does not try to connect to it,
-      so the log does not fill up with connection errors.
+    - Abitti2 can be updated to the latest or a given version with the
+      `install-abitti2` job. A failed installation is rolled back to the
+      previous version. Note that installing destroys all data of the
+      Abitti2 server, including exam answers.
 
 - API:
 
