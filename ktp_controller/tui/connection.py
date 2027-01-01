@@ -83,6 +83,8 @@ class ApiState:
 
     # None until the first attempt to connect has ended.
     is_connected: bool | None = None
+    # Whether Agent is connected to the API, None until told.
+    is_agent_connected: bool | None = None
     status_report: dict[str, typing.Any] | None = None
     command_results: CommandResults = dataclasses.field(default_factory=CommandResults)
     # A command for the current exam package has no result yet.
@@ -94,6 +96,7 @@ def _parse_message(
 ) -> (
     ktp_controller.messages.StatusReportMessage
     | ktp_controller.messages.CommandResultMessage
+    | ktp_controller.messages.AgentConnectionMessage
     | None
 ):
     """None if the message is of no interest."""
@@ -103,6 +106,10 @@ def _parse_message(
         return ktp_controller.messages.StatusReportMessage.model_validate(message_dict)
     if kind == ktp_controller.messages.MessageKind.COMMAND_RESULT:
         return ktp_controller.messages.CommandResultMessage.model_validate(message_dict)
+    if kind == ktp_controller.messages.MessageKind.AGENT_CONNECTION:
+        return ktp_controller.messages.AgentConnectionMessage.model_validate(
+            message_dict
+        )
     return None
 
 
@@ -111,6 +118,7 @@ async def listen(
     on_connected: typing.Callable[[], None],
     on_status_report: typing.Callable[[dict[str, typing.Any]], None],
     on_command_result: typing.Callable[[_CommandResult], None],
+    on_agent_connection: typing.Callable[[bool], None],
     on_disconnected: typing.Callable[[], None],
 ) -> typing.NoReturn:
     """Stays connected to the ui_websocket of the API, reconnecting
@@ -132,6 +140,10 @@ async def listen(
                         on_status_report(
                             message.data.status_report.model_dump(mode="json")
                         )
+                    elif isinstance(
+                        message, ktp_controller.messages.AgentConnectionMessage
+                    ):
+                        on_agent_connection(message.data.is_connected)
                     elif message is not None:
                         on_command_result(message.data)
         except (OSError, ValueError, websockets.WebSocketException) as error:
