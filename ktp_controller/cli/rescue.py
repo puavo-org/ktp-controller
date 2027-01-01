@@ -39,10 +39,10 @@ def _confirm() -> bool:
 
 This command
         • Stops the KTP Controller 🔌
-        • Removes the current and next exam packages 🔥
+        • Aborts the current exam package 🔥
         • Transfers current answers from Abitti2 to Exam-O-Matic 🚑
         • Resets Abitti2 🤯
-        • Wipes all cached exam files and exam package files 🧹
+        • Wipes all locally cached exams, exam packages and schedules 🧹
 
 This operation cannot be undone and cannot be canceled with Ctrl+C.
 
