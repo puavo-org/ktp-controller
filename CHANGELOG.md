@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       previous version. Note that installing destroys all data of the
       Abitti2 server, including exam answers.
 
+    - The TUI tells right away when the agent is not connected, and
+      disables the controls which would not work then.
+
 - API:
 
     - Keep a 30-day event log of commands, their results and background
