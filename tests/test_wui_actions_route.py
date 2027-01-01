@@ -160,7 +160,9 @@ def test_action_rejects_invalid_uuid(wui_client, override_session, mocker, actio
 
 
 @pytest.mark.parametrize("action", _ACTIONS, ids=_action_id)
-def test_action_logs_api_failure(wui_client, override_session, mocker, caplog, action):
+def test_action_tells_and_logs_api_failure(
+    wui_client, override_session, mocker, caplog, action
+):
     mocker.patch(
         "ktp_controller.api.client.async_command",
         side_effect=RuntimeError("boom"),
@@ -177,7 +179,7 @@ def test_action_logs_api_failure(wui_client, override_session, mocker, caplog, a
         action.path, data=action.form, headers=_SAME_ORIGIN_HEADERS
     )
 
-    assert response.status_code == 202
+    assert response.status_code == 503
     if action.log_message is not None:
         assert any(
             record.levelname == "ERROR"

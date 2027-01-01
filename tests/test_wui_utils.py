@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+import ktp_controller.messages
 import ktp_controller.wui.utils
 
 
@@ -94,6 +95,7 @@ async def test_raw_abitti2_stats_message_listener_notifies_on_relevant_kind(
     )
     registry = mocker.Mock()
     registry.notify_all = mocker.AsyncMock()
+    registry.set_server_reachable = mocker.AsyncMock()
 
     task = asyncio.create_task(
         ktp_controller.wui.utils.raw_abitti2_stats_message_listener(registry)
@@ -106,6 +108,65 @@ async def test_raw_abitti2_stats_message_listener_notifies_on_relevant_kind(
             await task
 
     registry.notify_all.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_registry_tells_server_state_only_when_it_changes():
+    registry = ktp_controller.wui.utils.BrowserSocketRegistry()
+    websock = _FakeBrowserSocket()
+    await registry.register(websock)
+
+    await registry.set_server_reachable(False)
+    await registry.set_server_reachable(False)
+    await registry.set_server_reachable(True)
+    await registry.set_server_reachable(True)
+
+    assert websock.sent == ["server_unreachable", "server_reachable"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("is_reachable", "expected"),
+    [(None, []), (False, ["server_unreachable"]), (True, ["server_reachable"])],
+)
+async def test_registry_tells_server_state_on_register(is_reachable, expected):
+    registry = ktp_controller.wui.utils.BrowserSocketRegistry()
+    if is_reachable is not None:
+        await registry.set_server_reachable(is_reachable)
+    websock = _FakeBrowserSocket()
+
+    await registry.register(websock)
+
+    assert websock.sent == expected
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("is_connected", [True, False])
+async def test_raw_abitti2_stats_message_listener_follows_agent_connection(
+    mocker, is_connected
+):
+    message = ktp_controller.messages.AgentConnectionMessage(
+        data=ktp_controller.messages.AgentConnectionData(is_connected=is_connected)
+    )
+    mocker.patch(
+        "ktp_controller.wui.utils.websockets.connect",
+        return_value=_FakeWebsocketConnection([message.model_dump_json()]),
+    )
+    mocker.patch(
+        "ktp_controller.wui.utils.asyncio.sleep",
+        side_effect=asyncio.CancelledError,
+    )
+    registry = mocker.Mock()
+    registry.set_server_reachable = mocker.AsyncMock()
+
+    with pytest.raises(asyncio.CancelledError):
+        await ktp_controller.wui.utils.raw_abitti2_stats_message_listener(registry)
+
+    # The connection to the API is lost after the message.
+    assert registry.set_server_reachable.await_args_list == [
+        mocker.call(is_connected),
+        mocker.call(False),
+    ]
 
 
 @pytest.mark.anyio
@@ -124,8 +185,10 @@ async def test_raw_abitti2_stats_message_listener_backs_off_exponentially(mocker
     )
     registry = mocker.Mock()
     registry.notify_all = mocker.AsyncMock()
+    registry.set_server_reachable = mocker.AsyncMock()
 
     with pytest.raises(asyncio.CancelledError):
         await ktp_controller.wui.utils.raw_abitti2_stats_message_listener(registry)
 
     assert delays == [1, 2, 4]
+    registry.set_server_reachable.assert_awaited_with(False)
