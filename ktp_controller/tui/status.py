@@ -695,15 +695,19 @@ class _ControllerCard(_Card):
         return _RowView(label, extra=self.__switch, id="auto-control")
 
     # A :focus-within selector would leave the style on after the focus
-    # has left. The switch is the only widget here which takes focus.
+    # has left, and would apply also to the other focusable widgets.
     def on_descendant_focus(self) -> None:
-        self.__mark_switch_focused(True)
+        self.__mark_switch_focused()
 
     def on_descendant_blur(self) -> None:
-        self.__mark_switch_focused(False)
+        self.__mark_switch_focused()
 
-    def __mark_switch_focused(self, focused: bool) -> None:
-        self.query_one("#auto-control-value").set_class(focused, "-switch-focused")
+    # These arrive from different depths, not always in the order of
+    # the events, so the switch itself is asked.
+    def __mark_switch_focused(self) -> None:
+        self.query_one("#auto-control-value").set_class(
+            self.__switch.has_focus, "-switch-focused"
+        )
 
     def show_controller(
         self, content: _Content, *, is_enabled: bool, is_stale: bool
