@@ -5,6 +5,9 @@ An "active day" is a calendar day that has at least one commit. Splitting by
 active days (rather than by calendar time) keeps periods comparable even
 when the author's working cadence is uneven across the history.
 
+TODO files are ignored: commits touching nothing else are not counted at all,
+and TODO edits in other commits add no lines or files.
+
 Usage example, splitting the current year into 4 periods:
 
     uv run python stats/devstats.py --since 2026-01-01 --periods 4
@@ -22,6 +25,15 @@ _RELEASE_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 DEFAULT_EXCLUDE_DIRS = ("tests/", "alembic/", "docs/")
 DEFAULT_EXCLUDE_FILES = ("uv.lock", "poetry.lock", "words.txt", "words.py")
+
+# Git pathspec for everything but TODO files. "TODO" matches both the old
+# single file and the current directory.
+NON_TODO_PATHSPEC = (
+    ".",
+    ":(exclude)TODO.md",
+    ":(exclude)TODO",
+    ":(exclude)DONE",
+)
 
 
 @dataclass
@@ -94,6 +106,10 @@ def commits_by_author(repo_root: Path, author: str) -> list[tuple[str, str]]:
         "--date=short",
         "--pretty=format:%H|%ad",
         "--reverse",
+        # Without this, history simplification could drop side branch commits.
+        "--full-history",
+        "--",
+        *NON_TODO_PATHSPEC,
     )
     pairs = (line.split("|") for line in out.splitlines())
     return [(sha, date) for sha, date in pairs]
@@ -183,7 +199,15 @@ def period_stats(
 
     for i in range(0, len(shas), batch_size):
         batch = shas[i : i + batch_size]
-        out = _git(repo_root, "show", "--numstat", "--pretty=format:COMMIT %H", *batch)
+        out = _git(
+            repo_root,
+            "show",
+            "--numstat",
+            "--pretty=format:COMMIT %H",
+            *batch,
+            "--",
+            *NON_TODO_PATHSPEC,
+        )
         cur_sha = None
         commit_touches_relevant = False
         commit_lines = 0
