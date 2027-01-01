@@ -277,8 +277,8 @@ def _current_exam_package_content(
     )
 
 
-def _upcoming_exam_package_content(
-    info: ktp_controller.wui.landing.schemas.UpcomingExamPackageInfo | None,
+def _next_exam_package_content(
+    info: ktp_controller.wui.landing.schemas.NextExamPackageInfo | None,
     now: datetime.datetime,
 ) -> _Content:
     if info is None:
@@ -731,8 +731,8 @@ class StatusCards(Container):
             ("host-info", _host_content(info.get_host_info(report), now)),
             (
                 "upcoming-exam-package",
-                _upcoming_exam_package_content(
-                    info.get_upcoming_exam_package_info(report), now
+                _next_exam_package_content(
+                    info.get_next_exam_package_info(report), now
                 ),
             ),
         ):

@@ -252,7 +252,7 @@ async def _get_invigilator(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(report)
+            ktp_controller.wui.landing.info.get_next_exam_package_info(report)
         ),
     }
 
@@ -308,7 +308,7 @@ async def _get_student_access_code(
             report
         ),
         "upcoming_exam_package_info": (
-            ktp_controller.wui.landing.info.get_upcoming_exam_package_info(report)
+            ktp_controller.wui.landing.info.get_next_exam_package_info(report)
         ),
         "wui_wifi_ssid": SETTINGS.wui_wifi_ssid,
         "wui_wifi_passphrase": SETTINGS.wui_wifi_passphrase,

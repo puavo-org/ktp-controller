@@ -17,7 +17,7 @@ __all__ = [
     "calculate_disk_space_stage",
     "HostInfo",
     "ExamPackageInfo",
-    "UpcomingExamPackageInfo",
+    "NextExamPackageInfo",
 ]
 
 _MIB = 1024**2
@@ -175,7 +175,7 @@ class ExamPackageInfo(ktp_controller.pydantic.BaseModel):
         )
 
 
-class UpcomingExamPackageInfo(ktp_controller.pydantic.BaseModel):
+class NextExamPackageInfo(ktp_controller.pydantic.BaseModel):
     start_time: ktp_controller.pydantic.DateTime
     end_time: ktp_controller.pydantic.DateTime
     locked: pydantic.StrictBool
