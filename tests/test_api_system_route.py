@@ -1,16 +1,20 @@
 # Standard library imports
 import asyncio
 import datetime
+import time
 
 import pytest
 
 import ktp_controller.messages
 import ktp_controller.redis
+from ktp_controller import SETTINGS
 
 # Third-party imports
 # import fastapi
 # Internal imports
 from ktp_controller.api import models
+from ktp_controller.api.main import APP
+from ktp_controller.api.utils import PubSubBroadcaster
 
 # Relative imports
 from .utils import assert_response
@@ -290,3 +294,90 @@ def test_save_raw_abitti2_stats_message(client, testdb, mocker):
     assert stored[0] == message
 
     broadcast_mock.assert_awaited_once_with()
+
+
+@pytest.fixture
+def websocket_client(client, mocker):
+    """A client of a started API, which websockets need."""
+    # The database of the test is used, and starting the API again
+    # would initialize it twice.
+    mocker.patch("ktp_controller.api.database.initialize")
+    # A stopped broadcaster cannot be started again.
+    mocker.patch.object(
+        APP.state,
+        "pubsub_broadcaster",
+        PubSubBroadcaster(redis_url=SETTINGS.redis_url),
+    )
+    with client:
+        yield client
+
+
+def _receive_until(websock, kind):
+    """The messages up to and including the first one of the given kind."""
+    messages = [websock.receive_json()]
+    while messages[-1]["kind"] != kind:
+        messages.append(websock.receive_json())
+    return messages
+
+
+def _receive_agent_connection(websock):
+    message = _receive_until(websock, "agent_connection")[-1]
+    return message["data"]["is_connected"]
+
+
+def _wait_for_agent_websocket_count(count):
+    deadline = time.monotonic() + 10
+    while APP.state.agent_websocket_count != count:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+
+def test_ui_websocket__told_when_agent_connects_and_disconnects(websocket_client):
+    with websocket_client.websocket_connect("/api/v1/system/ui_websocket") as ui:
+        assert _receive_agent_connection(ui) is False
+
+        with websocket_client.websocket_connect(
+            "/api/v1/system/agent_websocket"
+        ) as agent:
+            assert _receive_agent_connection(ui) is True
+
+            with websocket_client.websocket_connect(
+                "/api/v1/system/ui_websocket"
+            ) as later_ui:
+                assert _receive_agent_connection(later_ui) is True
+
+            # Leaving the block would cancel the API's handler, which
+            # a real disconnection does not do.
+            agent.close()
+            assert _receive_agent_connection(ui) is False
+
+
+def test_ui_websocket__agent_stays_connected_while_any_websocket_is_open(
+    websocket_client,
+):
+    with websocket_client.websocket_connect("/api/v1/system/ui_websocket") as ui:
+        assert _receive_agent_connection(ui) is False
+
+        with websocket_client.websocket_connect(
+            "/api/v1/system/agent_websocket"
+        ) as agent:
+            assert _receive_agent_connection(ui) is True
+
+            with websocket_client.websocket_connect(
+                "/api/v1/system/agent_websocket"
+            ) as other_agent:
+                _wait_for_agent_websocket_count(2)
+                other_agent.close()
+                _wait_for_agent_websocket_count(1)
+
+            # Something else to receive, to see what came before it.
+            response = websocket_client.post(
+                "/api/v1/system/save_raw_abitti2_stats_message",
+                json={"nonce": time.monotonic_ns()},
+            )
+            assert_response(response, expected_status_code=200)
+            kinds = [m["kind"] for m in _receive_until(ui, "abitti2_stats_changed")]
+            assert "agent_connection" not in kinds
+
+            agent.close()
+            assert _receive_agent_connection(ui) is False
