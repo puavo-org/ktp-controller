@@ -1533,21 +1533,49 @@ async def test_exam_package_button_follows_the_state(api, make_v5_status_report)
 
 
 @pytest.mark.anyio
-async def test_exam_package_button_needs_manual_control_and_a_fresh_report(
+async def test_exam_package_button_is_hidden_while_auto_control_is_on(
     api, make_v5_status_report
 ):
     app = ktp_controller.tui.main.KtpTuiApp()
     async with app.run_test() as pilot:
         await _wait_until_connected(pilot)
-        await _push_exam_package(api, make_v5_status_report, "ready", auto_control=True)
-        await _wait_until_button(pilot, "start", enabled=False)
+        old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
 
+        for auto_control, created_at in (
+            (True, None),
+            (False, None),
+            (True, old),
+        ):
+            await _push_exam_package(
+                api,
+                make_v5_status_report,
+                "ready",
+                auto_control=auto_control,
+                created_at=created_at,
+            )
+            await _wait_until(
+                pilot,
+                lambda auto_control=auto_control: (
+                    _state_row_is_shown(app)
+                    and _state_button(app).display is not auto_control
+                ),
+            )
+            value = app.screen.query_one("#exam-package-state-value", Static)
+            assert _text(value) == "Ready"
+
+
+@pytest.mark.anyio
+async def test_exam_package_button_needs_a_fresh_report(api, make_v5_status_report):
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until_connected(pilot)
         await _push_exam_package(api, make_v5_status_report, "ready")
         await _wait_until_button(pilot, "start", enabled=True)
 
         old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=36)
         await _push_exam_package(api, make_v5_status_report, "ready", created_at=old)
         await _wait_until_button(pilot, "start", enabled=False)
+        assert _state_button(app).display
 
 
 @pytest.mark.anyio
