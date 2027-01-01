@@ -23,7 +23,6 @@ _LOGGER = logging.getLogger(__name__)
 
 __all__ = [
     "router",
-    "abort_current_exam_package",
     "delete_current_and_next_exam_packages",
 ]
 
@@ -281,10 +280,8 @@ def abort_current_exam_package(
     how the "archived" transition above clears it.
 
     Unlike _set_current_exam_package_state(), this bypasses
-    _VALID_TRANSITIONS entirely: it's meant for the `rescue` CLI
-    command, which calls it directly (not over HTTP, since by the time
-    it runs the API process itself has already been stopped) from
-    whatever state the exam package happens to be in.
+    _VALID_TRANSITIONS entirely, so it works from whatever state the
+    exam package happens to be in.
 
     """
     if utcnow is None:
