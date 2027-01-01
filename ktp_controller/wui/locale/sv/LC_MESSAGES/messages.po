@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2027-01-01 23:47+0200\n"
+"POT-Creation-Date: 2027-01-02 00:02+0200\n"
 "PO-Revision-Date: 2026-09-27 20:42+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: sv\n"
@@ -553,6 +553,8 @@ msgid "Locked"
 msgstr "Låst"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:10
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:18
 msgid "No connection to the server"
 msgstr "Ingen anslutning till servern"
 
@@ -561,6 +563,7 @@ msgid "Noticed at"
 msgstr "Upptäckt"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:26
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/unreachable.html.j2:19
 msgid "The page will reload automatically once it's back."
 msgstr "Sidan laddas om automatiskt när anslutningen återställts."
 

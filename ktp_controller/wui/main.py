@@ -11,6 +11,8 @@ import urllib.parse
 import fastapi
 import fastapi.responses
 import fastapi.staticfiles
+import fastapi.templating
+import httpx2
 import uvicorn
 
 # Internal imports
@@ -19,6 +21,7 @@ import ktp_controller.os
 import ktp_controller.wui.actions.routes
 import ktp_controller.wui.auth
 import ktp_controller.wui.auth_routes
+import ktp_controller.wui.i18n
 import ktp_controller.wui.invigilator.routes
 import ktp_controller.wui.landing.routes
 import ktp_controller.wui.live_updates.routes
@@ -36,6 +39,14 @@ _LOGGER = logging.getLogger(__name__)
 
 _PUAVO_HOST_CRT_FILEPATH = "/etc/puavo/certs/hostorgcabundle.pem"
 _PUAVO_HOST_KEY_FILEPATH = "/etc/puavo/certs/host.key"
+
+_templates = fastapi.templating.Jinja2Templates(
+    directory=os.path.join(os.path.dirname(__file__), "templates"),
+    context_processors=[ktp_controller.wui.i18n.template_context_processor],
+)
+_templates.env.autoescape = True
+_templates.env.add_extension("jinja2.ext.i18n")
+_templates.env.install_null_translations(newstyle=True)  # type: ignore[attr-defined]
 
 
 @contextlib.asynccontextmanager
@@ -136,6 +147,28 @@ async def _handle_not_authenticated(
 
     return fastapi.responses.RedirectResponse(
         url=login_url, status_code=fastapi.status.HTTP_303_SEE_OTHER
+    )
+
+
+@APP.exception_handler(httpx2.TransportError)
+async def _handle_unreachable(
+    request: fastapi.Request,
+    exc: httpx2.TransportError,
+) -> fastapi.Response:
+    _LOGGER.warning("Failed to serve %s: %r", request.url.path, exc)
+
+    # Fragments are left as they are, the page covers itself.
+    if request.headers.get("HX-Request") == "true":
+        return fastapi.Response(status_code=fastapi.status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    # Sets request.state.locale for the template.
+    await ktp_controller.wui.i18n.get_locale(
+        request, await ktp_controller.wui.auth.get_optional_session(request)
+    )
+    return _templates.TemplateResponse(
+        request,
+        name="unreachable.html.j2",
+        status_code=fastapi.status.HTTP_503_SERVICE_UNAVAILABLE,
     )
 
 

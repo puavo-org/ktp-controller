@@ -1,0 +1,23 @@
+{# Shown in place of a page which could not be rendered, as the API does
+   not answer. Standalone, and reloaded without scripts, as little as
+   possible should be needed for it to work. #}
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="5">
+    <title>{{ _("No connection to the server") }}</title>
+    <link rel="stylesheet" href="{{ prefix }}/static/pico.min.css">
+    <link rel="stylesheet" href="{{ prefix }}/static/app.css">
+    <link rel="icon" type="image/x-icon" href="{{ prefix }}/static/favicon.ico">
+</head>
+<body>
+    <div class="modal-overlay is-visible">
+        <div class="modal-overlay-content">
+            <p>{{ _("No connection to the server") }}</p>
+            <p>{{ _("The page will reload automatically once it's back.") }}</p>
+        </div>
+    </div>
+</body>
+</html>
