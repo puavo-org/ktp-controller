@@ -10,6 +10,7 @@ import uuid
 import httpx2
 import pytest
 import textual.color
+import textual.events
 import textual.selection
 import websockets
 from textual.containers import VerticalScroll
@@ -752,6 +753,12 @@ def _card_lines(app, card_id):
     return lines
 
 
+def _switch_texts(app):
+    """Switches every text which can be, as clicking them would."""
+    for text in app.screen.query(ktp_controller.tui.status._SwitchText):
+        text.action_switch()
+
+
 def _local(value):
     return ktp_controller.tui.status.format_time(datetime.datetime.fromisoformat(value))
 
@@ -794,7 +801,7 @@ async def test_status_cards_show_the_status_report(api, make_report):
         next_package = report["next_exam_packages"][0]
         assert _card_lines(app, "controller-info") == [
             f"Version: {VERSION}",
-            f"Started at: {_local(report['started_at'])} (3 hours ago)",
+            f"Started at: {_local(report['started_at'])}",
             "Auto control: On",
             "Idle: No",
         ]
@@ -805,26 +812,42 @@ async def test_status_cards_show_the_status_report(api, make_report):
         ]
         host_lines = _card_lines(app, "host-info")
         assert host_lines[:2] == [
-            "Version: Indium indium.img",
+            "Version: Indium",
             "Name: [not markup]",
         ]
-        assert host_lines[2].endswith("(9 days ago)")
         assert host_lines[3] == "Free disk space: Plenty"
         assert _card_lines(app, "current-exam-package") == [
             "State: Running",
             # No lateness once started.
             f"Scheduled start time: {_local(exam_package['scheduled_start_time'])}",
-            f"Started at: {_local(exam_package['started_at'])} (55 minutes ago)",
-            f"Scheduled end time: {_local(exam_package['scheduled_end_time'])} "
-            "(in 2 hours)",
+            f"Started at: {_local(exam_package['started_at'])}",
+            f"Scheduled end time: {_local(exam_package['scheduled_end_time'])}",
         ]
         assert _card_lines(app, "next-exam-package") == [
-            f"Scheduled start time: {_local(next_package['scheduled_start_time'])} (in 3 days)",
-            f"Scheduled end time: {_local(next_package['scheduled_end_time'])} (in 3 days)",
+            f"Scheduled start time: {_local(next_package['scheduled_start_time'])}",
+            f"Scheduled end time: {_local(next_package['scheduled_end_time'])}",
             "Locked: Yes",
         ]
         for card_id in _CARD_IDS:
             assert "⚠" not in _card_title(app, card_id)
+
+        _switch_texts(app)
+        await pilot.pause()
+
+        assert _card_lines(app, "controller-info")[1] == "Started at: 3 hours ago"
+        host_lines = _card_lines(app, "host-info")
+        assert host_lines[0] == "Version: indium.img"
+        assert host_lines[2] == "Started at: 9 days ago"
+        assert _card_lines(app, "current-exam-package")[1:] == [
+            # Has no other text once started.
+            f"Scheduled start time: {_local(exam_package['scheduled_start_time'])}",
+            "Started at: 55 minutes ago",
+            "Scheduled end time: in 2 hours",
+        ]
+        assert _card_lines(app, "next-exam-package")[:2] == [
+            "Scheduled start time: in 3 days",
+            "Scheduled end time: in 3 days",
+        ]
 
 
 @pytest.mark.anyio
@@ -896,6 +919,134 @@ async def test_copied_rows_of_a_card_stay_on_their_lines(api, make_report):
         ]
 
 
+def _host_version(app):
+    return app.screen.query("#host-info .row-value").first()
+
+
+async def _wait_for_host_card(pilot):
+    await _wait_until(
+        pilot,
+        lambda: _card_lines(pilot.app, "host-info") != ["Not available yet."],
+    )
+    await pilot.pause()
+
+
+@pytest.mark.anyio
+async def test_click_switches_a_text_and_back(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        version = _host_version(app)
+
+        for expected in ("indium.img", "Indium"):
+            await pilot.click(version)
+            assert _text(version) == expected
+            # The focus and its highlight would be left behind.
+            assert app.focused is not version
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["enter", "space"])
+async def test_keys_switch_a_focused_text(api, make_report, key):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        version = _host_version(app)
+
+        async with asyncio.timeout(10):
+            while app.focused is not version:
+                await pilot.press("tab")
+
+        for expected in ("indium.img", "Indium"):
+            await pilot.press(key)
+            assert _text(version) == expected
+
+
+@pytest.mark.anyio
+async def test_only_a_text_with_another_one_is_underlined(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+
+        version, name = list(app.screen.query("#host-info .row-value"))[:2]
+        assert version.rich_style.underline
+        assert version.focusable
+        assert not name.rich_style.underline
+        assert not name.focusable
+
+
+@pytest.mark.anyio
+async def test_switched_text_stays_switched_over_reports(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        await pilot.click(_host_version(app))
+
+        report = make_report()
+        report["os"]["puavo_os_image_name"] = "newer.img"
+        await api.websocket.send_status_report(report)
+
+        await _wait_until(pilot, lambda: _text(_host_version(app)) == "newer.img")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("times", [2, 3])
+async def test_repeated_clicks_leave_a_text_as_it_was(api, make_report, times):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        version = _host_version(app)
+
+        await pilot.click(version, times=times)
+
+        assert _text(version) == "Indium"
+
+
+@pytest.mark.anyio
+async def test_dragging_over_a_text_does_not_switch_it(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        version = _host_version(app)
+
+        # Posted to the app, which makes a click of these like it does of
+        # what comes from a terminal, unlike the pilot.
+        for event_type, x in (
+            (textual.events.MouseDown, 0),
+            (textual.events.MouseMove, 3),
+            (textual.events.MouseUp, 3),
+        ):
+            app.post_message(
+                event_type(
+                    None,
+                    x=version.region.x + x,
+                    y=version.region.y,
+                    delta_x=0,
+                    delta_y=0,
+                    button=1,
+                    shift=False,
+                    meta=False,
+                    ctrl=False,
+                )
+            )
+            await pilot.pause()
+
+        assert app.screen.get_selected_text()
+        assert _text(version) == "Indium"
+
+
 @pytest.mark.anyio
 async def test_status_report_is_not_queried(api, make_report):
     api.report = make_report()
@@ -937,13 +1088,22 @@ async def test_status_cards_mark_problems(api, make_report):
 
         for card_id in _CARD_IDS:
             assert _card_title(app, card_id).endswith("⚠")
-        assert _card_lines(app, "controller-info")[1].endswith("seconds ago) ⚠")
-        assert _card_lines(app, "abitti2-info")[2].endswith("(2 days left) ⚠")
+        assert _card_lines(app, "controller-info")[1].endswith(" ⚠")
+        assert _card_lines(app, "abitti2-info")[2].endswith(" ⚠")
         assert _card_lines(app, "host-info")[3] == "Free disk space: Critical ⚠"
         package_lines = _card_lines(app, "current-exam-package")
         assert package_lines[0] == "State: Running (overtime) ⚠"
-        assert package_lines[3].endswith("(1 minute ago) ⚠")
-        assert _card_lines(app, "next-exam-package")[0].endswith("(1 hour late) ⚠")
+        assert package_lines[3].endswith(" ⚠")
+        assert _card_lines(app, "next-exam-package")[0].endswith(" ⚠")
+
+        _switch_texts(app)
+        await pilot.pause()
+
+        assert _card_lines(app, "controller-info")[1].endswith("seconds ago ⚠")
+        assert _card_lines(app, "abitti2-info")[2].endswith(": 2 days left ⚠")
+        package_lines = _card_lines(app, "current-exam-package")
+        assert package_lines[3].endswith(": 1 minute ago ⚠")
+        assert _card_lines(app, "next-exam-package")[0].endswith(": 1 hour late ⚠")
 
 
 def _are_status_cards_empty(app):
