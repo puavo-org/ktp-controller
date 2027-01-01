@@ -61,6 +61,7 @@ class KtpTuiApp(App[None]):
                 on_connected=self.__handle_connected,
                 on_status_report=self.__handle_status_report,
                 on_command_result=self.__handle_command_result,
+                on_agent_connection=self.__handle_agent_connection,
                 on_disconnected=self.__handle_disconnected,
             )
         )
@@ -71,6 +72,10 @@ class KtpTuiApp(App[None]):
 
     def __handle_status_report(self, status_report: dict[str, typing.Any]) -> None:
         self.api_state.status_report = status_report
+        self.__show_status()
+
+    def __handle_agent_connection(self, is_agent_connected: bool) -> None:
+        self.api_state.is_agent_connected = is_agent_connected
         self.__show_status()
 
     def __handle_command_result(
