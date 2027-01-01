@@ -106,7 +106,7 @@ All fields are always present.
 
 | Field                     | Type                                                | Description                                                                                   | Example                          | Notes           |
 | ------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------- | --------------- |
-| `version`                 | `string`                                            |                                                                                               |                                  | const: `0.11.0` |
+| `version`                 | `string`                                            |                                                                                               |                                  | const: `0.11.1` |
 | `started_at`              | `datetime`                                          | When the program has started.                                                                 | `"2026-05-03T16:28:51.975+0000"` |                 |
 | `is_auto_control_enabled` | `boolean`                                           |                                                                                               | `true`                           |                 |
 | `is_idle`                 | `boolean`                                           |                                                                                               | `true`, `false`                  |                 |
