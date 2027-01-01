@@ -60,6 +60,7 @@ APP = fastapi.FastAPI(lifespan=_lifespan)
 APP.state.pubsub_broadcaster = ktp_controller.api.utils.PubSubBroadcaster(
     redis_url=SETTINGS.redis_url
 )
+APP.state.agent_websocket_count = 0
 APP.include_router(ktp_controller.api.event.routes.router, prefix="/api/v1/event")
 APP.include_router(ktp_controller.api.exam.routes.router, prefix="/api/v1/exam")
 APP.include_router(

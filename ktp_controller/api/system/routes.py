@@ -1,6 +1,7 @@
 # Standard library imports
 import asyncio
 import collections.abc
+import contextlib
 import functools
 import json
 import logging
@@ -71,7 +72,10 @@ async def _handle_websocket(
     ],
     websock: fastapi.WebSocket,
     channel: str,
+    registration: contextlib.AbstractAsyncContextManager[None] | None = None,
 ) -> None:
+    """The registration context, if given, is entered for as long as the
+    websocket is registered."""
     await websock.accept()
     try:
         await websock.app.state.pubsub_broadcaster.register_websocket(websock, channel)
@@ -80,7 +84,7 @@ async def _handle_websocket(
                 command=ktp_controller.messages.Command.CREATE_STATUS_REPORT
             )
         )
-        async with asyncio.TaskGroup() as tg:
+        async with registration or contextlib.nullcontext(), asyncio.TaskGroup() as tg:
             for asyncfunc in asyncfuncs:
                 tg.create_task(asyncfunc(websock))
 
@@ -88,6 +92,46 @@ async def _handle_websocket(
         await websock.app.state.pubsub_broadcaster.unregister_websocket(
             websock, channel
         )
+
+
+def _agent_connection_message(
+    app: fastapi.FastAPI,
+) -> ktp_controller.messages.AgentConnectionMessage:
+    return ktp_controller.messages.AgentConnectionMessage(
+        data=ktp_controller.messages.AgentConnectionData(
+            is_connected=app.state.agent_websocket_count > 0
+        )
+    )
+
+
+@contextlib.asynccontextmanager
+async def _counted_as_agent(
+    app: fastapi.FastAPI,
+) -> collections.abc.AsyncIterator[None]:
+    """Counts the Agent websockets, and tells UI listeners when the first
+    one connects or the last one disconnects. A count, because the old
+    websocket of a restarted Agent might not be closed yet."""
+    app.state.agent_websocket_count += 1
+    try:
+        if app.state.agent_websocket_count == 1:
+            await ktp_controller.ui.broadcast_agent_connection(
+                _agent_connection_message(app)
+            )
+        yield
+    finally:
+        app.state.agent_websocket_count -= 1
+        if app.state.agent_websocket_count == 0:
+            await ktp_controller.ui.broadcast_agent_connection(
+                _agent_connection_message(app)
+            )
+
+
+async def _send_agent_connection(websock: fastapi.WebSocket) -> None:
+    await websock.send_json(
+        ktp_controller.pydantic.json_serializable(
+            _agent_connection_message(websock.app)
+        )
+    )
 
 
 def _record_command_sent(
@@ -208,6 +252,7 @@ async def _async_command(
 @router.websocket("/ui_websocket")
 async def _ui_websocket(websock: fastapi.WebSocket) -> None:
     await _handle_websocket(
+        _send_agent_connection,
         _keep_silent_websocket_alive,
         websock=websock,
         channel=ktp_controller.ui.PUBSUB_CHANNEL,
@@ -344,6 +389,7 @@ async def _agent_websocket(
         functools.partial(_communicate_with_agent, db=db),
         websock=websock,
         channel=ktp_controller.agent.utils.PUBSUB_CHANNEL,
+        registration=_counted_as_agent(websock.app),
     )
 
 
