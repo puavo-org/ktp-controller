@@ -685,7 +685,7 @@ class StatusCards(Container):
             id="current-exam-package",
         )
         yield _Card(
-            "UPCOMING EXAM PACKAGE",
+            "NEXT EXAM PACKAGE",
             ["Scheduled start time", "Scheduled end time", "Locked"],
             id="next-exam-package",
         )

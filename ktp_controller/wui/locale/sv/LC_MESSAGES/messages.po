@@ -545,8 +545,8 @@ msgid "Free disk space"
 msgstr "Ledigt diskutrymme"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/next_exam_package_card.html.j2:10
-msgid "Upcoming exam package"
-msgstr "Kommande provpaket"
+msgid "Next exam package"
+msgstr "Nästa provpaket"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/next_exam_package_card.html.j2:65
 msgid "Locked"

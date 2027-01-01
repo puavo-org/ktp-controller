@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TUI: `ktp-controller tui` opens a terminal user interface for super
   admins. The main screen shows the same status information as the
   front page of the Web UI: the controller, Abitti2, the host system
-  and the current and upcoming exam packages. The jobs screen creates,
+  and the current and next exam packages. The jobs screen creates,
   lists and cancels background jobs, and the event screen shows the
   event log. The keys are `m` for the main screen, `e` for events, `j`
   for background jobs and `q` to quit. The status is updated as soon as
@@ -57,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installation starts, fails and succeeds.
 
 ### Changed
+
+- Web UI: the front page card "Upcoming exam package" is now titled
+  "Next exam package".
 
 - Web UI: the front page tells in words, too, whether auto control is
   on or off.
@@ -109,7 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- KTP Controller was never idle while there was an upcoming exam
+- KTP Controller was never idle while there was a next exam
   package, even one locking more than 8 hours later. Background jobs
   waiting for idleness were not run, and `shutdown-wait
   --when-reliably-idle` did not shut down.

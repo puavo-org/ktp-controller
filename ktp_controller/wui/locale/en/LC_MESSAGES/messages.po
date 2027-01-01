@@ -543,7 +543,7 @@ msgid "Free disk space"
 msgstr ""
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/next_exam_package_card.html.j2:10
-msgid "Upcoming exam package"
+msgid "Next exam package"
 msgstr ""
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/next_exam_package_card.html.j2:65
