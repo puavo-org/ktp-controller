@@ -49,6 +49,11 @@ _SET_BROWSER_PERMISSION_COMMAND = (
             id="command_data_adapter_rejects_unknown_command",
         ),
         pytest.param(
+            ktp_controller.messages.AgentConnectionData.model_validate,
+            {},
+            id="agent_connection_data_requires_is_connected",
+        ),
+        pytest.param(
             ktp_controller.messages.SimpleCommandData.model_validate,
             {"command": ktp_controller.messages.Command.ALLOW_AUDIO_REPLAY},
             id="simple_command_data_rejects_allow_audio_replay_command",

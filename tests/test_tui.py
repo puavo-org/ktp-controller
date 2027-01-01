@@ -184,6 +184,15 @@ class _FakeUiWebsocket:
         for connection in list(self.connections):
             await connection.send(message.model_dump_json())
 
+    async def send_agent_connection(self, is_connected):
+        await self.send(
+            ktp_controller.messages.AgentConnectionMessage(
+                data=ktp_controller.messages.AgentConnectionData(
+                    is_connected=is_connected
+                )
+            )
+        )
+
     async def send_status_report(self, report_dict):
         report_dict = dict(report_dict)
         # The default domain of the reports of the tests is not one the
@@ -1327,6 +1336,63 @@ async def test_views_are_cleared_while_disconnected(api, make_report):
         api.websocket.come_back()
         await pilot.press("m")
         await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+
+
+@pytest.mark.anyio
+async def test_disconnected_agent_is_told_about(api, make_report):
+    # Without auto control the exam package has a button.
+    api.report = make_report(
+        exam_package={
+            "state": "running",
+            "scheduled_start_time": _from_now(hours=-1),
+            "scheduled_end_time": _from_now(hours=2),
+            "started_at": _from_now(hours=-1),
+        }
+    )
+    api.report["ktp_controller"]["is_auto_control_enabled"] = False
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+        api_error = app.screen.query_one(".api-error", Static)
+        switch = app.screen.query_one("#auto-control-switch")
+        button = app.screen.query_one("#current-exam-package Button", Button)
+        assert not switch.disabled
+        assert not button.disabled
+
+        await api.websocket.send_agent_connection(False)
+        await _wait_until(pilot, lambda: switch.disabled)
+        assert button.disabled
+        assert api_error.display
+        assert _text(api_error) == "Agent is not connected"
+        # What was last known stays.
+        assert not _are_status_cards_empty(app)
+        assert _age_line(app) is not None
+
+        await api.websocket.send_agent_connection(True)
+        await _wait_until(pilot, lambda: not switch.disabled)
+        assert not button.disabled
+        assert not api_error.display
+
+
+@pytest.mark.anyio
+async def test_disconnected_agent_explains_a_stale_status(api, make_report):
+    api.report = make_report()
+    api.report["created_at"] = _from_now(minutes=-5)
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test() as pilot:
+
+        def auto_control_lines():
+            return "\n".join(_card_lines(app, "controller-info"))
+
+        await _wait_until(pilot, lambda: not _are_status_cards_empty(app))
+        assert "(no recent status)" in auto_control_lines()
+
+        await api.websocket.send_agent_connection(False)
+        await _wait_until(
+            pilot, lambda: "(no recent status)" not in auto_control_lines()
+        )
 
 
 @pytest.mark.anyio
