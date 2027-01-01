@@ -155,7 +155,7 @@ msgid "Collapse all"
 msgstr "Pienennä kaikki"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:3
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:51
 msgid "Student access code"
 msgstr "Kokelaiden pääsykoodi"
 
@@ -552,42 +552,50 @@ msgstr "Seuraava koepaketti"
 msgid "Locked"
 msgstr "Lukittu"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:23
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
 msgid "No connection to the server"
 msgstr "Ei yhteyttä palvelimeen"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
 msgid "Noticed at"
 msgstr "Havaittu"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:26
 msgid "The page will reload automatically once it's back."
 msgstr "Sivu latautuu automaattisesti uudelleen, kun yhteys palautuu."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:36
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:37
 msgid "More info"
 msgstr "Lisätietoja"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:49
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
 msgid "Exams"
 msgstr "Kokeet"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:59
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:60
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:24
 msgid "Language"
 msgstr "Kieli"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:63
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:64
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:39
 msgid "Log out"
 msgstr "Kirjaudu ulos"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:75
+msgid "The command could not be sent. Try again."
+msgstr "Komentoa ei voitu lähettää. Yritä uudelleen."
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:78
+msgid "Close"
+msgstr "Sulje"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:95
 #, python-brace-format
 msgid "Page refreshed {n} second ago"
 msgstr "Sivu päivitetty {n} sekunti sitten"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:88
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:96
 #, python-brace-format
 msgid "Page refreshed {n} seconds ago"
 msgstr "Sivu päivitetty {n} sekuntia sitten"

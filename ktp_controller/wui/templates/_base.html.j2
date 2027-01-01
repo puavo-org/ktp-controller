@@ -14,6 +14,7 @@
     <script src="{{ prefix }}/static/locale_switcher.js"></script>
     <script src="{{ prefix }}/static/ktp_wui.js"></script>
     <script src="{{ prefix }}/static/sidebar_toggle.js"></script>
+    <script src="{{ prefix }}/static/action_errors.js"></script>
     {% block extra_scripts %}{% endblock %}
 </head>
 <body class="app-shell">
@@ -69,6 +70,13 @@
             </ul>
         </nav>
     </header>
+
+    <div id="command-failed-notice" class="container command-failed-notice" role="alert" hidden>
+        <span>{{ _("The command could not be sent. Try again.") }}</span>
+        <button type="button"
+                class="command-failed-close icon-toggle-button secondary"
+                aria-label="{{ _("Close") }}">&times;</button>
+    </div>
 
     <div class="app-shell-body">
         <main class="container">

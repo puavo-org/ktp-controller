@@ -155,7 +155,7 @@ msgid "Collapse all"
 msgstr "Fäll ihop alla"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:3
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:51
 msgid "Student access code"
 msgstr "Studerandes åtkomstkod"
 
@@ -552,42 +552,50 @@ msgstr "Nästa provpaket"
 msgid "Locked"
 msgstr "Låst"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:23
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
 msgid "No connection to the server"
 msgstr "Ingen anslutning till servern"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
 msgid "Noticed at"
 msgstr "Upptäckt"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:26
 msgid "The page will reload automatically once it's back."
 msgstr "Sidan laddas om automatiskt när anslutningen återställts."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:36
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:37
 msgid "More info"
 msgstr "Mer information"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:49
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
 msgid "Exams"
 msgstr "Proven"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:59
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:60
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:24
 msgid "Language"
 msgstr "Språk"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:63
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:64
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:39
 msgid "Log out"
 msgstr "Logga ut"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:75
+msgid "The command could not be sent. Try again."
+msgstr "Kommandot kunde inte skickas. Försök igen."
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:78
+msgid "Close"
+msgstr "Stäng"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:95
 #, python-brace-format
 msgid "Page refreshed {n} second ago"
 msgstr "Sidan uppdaterades för {n} sekund sedan"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:88
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:96
 #, python-brace-format
 msgid "Page refreshed {n} seconds ago"
 msgstr "Sidan uppdaterades för {n} sekunder sedan"
