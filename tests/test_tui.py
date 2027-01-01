@@ -967,6 +967,27 @@ async def test_keys_switch_a_focused_text(api, make_report, key):
 
 
 @pytest.mark.anyio
+async def test_only_the_focused_switch_marks_its_state(api, make_report):
+    api.report = make_report()
+
+    app = ktp_controller.tui.main.KtpTuiApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _wait_for_host_card(pilot)
+        state = app.screen.query_one("#auto-control-value")
+        started_at = app.screen.query("#controller-info _SwitchText")[1]
+
+        for widget, is_marked in (
+            (started_at, False),
+            (_switch(app), True),
+            (started_at, False),
+        ):
+            widget.focus()
+            await _wait_until(pilot, lambda widget=widget: app.focused is widget)
+            await pilot.pause()
+            assert state.has_class("-switch-focused") is is_marked
+
+
+@pytest.mark.anyio
 async def test_only_a_text_with_another_one_is_underlined(api, make_report):
     api.report = make_report()
 
