@@ -9,6 +9,7 @@ import typing
 # Third-party imports
 from textual import events, on
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Container, Horizontal, Vertical
 from textual.content import Content
 from textual.message import Message
@@ -64,6 +65,8 @@ class _Row(typing.NamedTuple):
     label: str
     value: str
     severity: ktp_controller.wui.schemas.Severity | None = None
+    # What the value can be switched to.
+    detail: str = ""
 
 
 class _Content(typing.NamedTuple):
@@ -377,6 +380,62 @@ class _Element(Static):
         return selected[0], self.separator
 
 
+class _SwitchText(_Element):
+    """A text which can be switched to another one, like a tooltip of
+    the Web UI. It is underlined when there is another one.
+    """
+
+    # A click would leave the focus, and its highlight, behind. The
+    # keyboard still moves the focus here.
+    FOCUS_ON_CLICK = False
+
+    BINDINGS: typing.ClassVar = [Binding("enter,space", "switch", "Switch text")]
+
+    DEFAULT_CSS = """
+    _SwitchText.-switchable {
+      text-style: underline;
+    }
+
+    _SwitchText.-switchable:focus {
+      text-style: underline reverse;
+    }
+    """
+
+    def __init__(self, *, classes: str, id: str | None = None) -> None:
+        super().__init__(classes=classes, id=id, markup=False)
+        self.__text = ""
+        self.__other_text = ""
+        self.__style = ""
+        # Kept when new texts are shown.
+        self.__is_switched = False
+
+    def show(self, text: str, other_text: str, style: str) -> None:
+        self.__text = text
+        self.__other_text = other_text
+        self.__style = style
+        self.can_focus = bool(other_text)
+        self.set_class(bool(other_text), "-switchable")
+        self.__redraw()
+
+    def __redraw(self) -> None:
+        text = self.__text
+        if self.__is_switched and self.__other_text:
+            text = self.__other_text
+        self.update(Content.assemble((text, self.__style)))
+
+    def action_switch(self) -> None:
+        if self.__other_text:
+            self.__is_switched = not self.__is_switched
+            self.__redraw()
+
+    def on_click(self, event: events.Click) -> None:
+        # The second click of a double click switches back, so that the
+        # double click selects the text which was shown before it. A
+        # click which ends a drag has selected something.
+        if event.chain == 2 or (event.chain == 1 and self.text_selection is None):
+            self.action_switch()
+
+
 class _Part(Horizontal):
     """A part of a row. It holds elements which are selected alone, so
     a double click beside them selects nothing.
@@ -427,16 +486,18 @@ class _RowView(_Part):
         self.__label = _Element(
             f"{label}:", classes="row-label", id=label_id, markup=False
         )
+        # Only the first line can be switched.
+        self.__first_value = _SwitchText(classes="row-value", id=value_id)
+        values_of_lines = [
+            self.__first_value,
+            *(
+                _Element(classes="row-value", markup=False)
+                for _ in range(_VALUE_LINES - 1)
+            ),
+        ]
         self.__lines = [
-            (
-                _Element(
-                    classes="row-value",
-                    id=value_id if number == 0 else None,
-                    markup=False,
-                ),
-                _Element(classes="row-note", markup=False),
-            )
-            for number in range(_VALUE_LINES)
+            (value, _Element(classes="row-note", markup=False))
+            for value in values_of_lines
         ]
         self.__line_parts = [_Part(value, note) for value, note in self.__lines]
         values = _Part(*self.__line_parts, classes="row-values")
@@ -460,8 +521,11 @@ class _RowView(_Part):
         severity: ktp_controller.wui.schemas.Severity | None = None,
         *,
         note: str = "",
+        detail: str = "",
     ) -> None:
-        """Shows the value. The note follows its last line."""
+        """Shows the value. The note follows its last line. A value with
+        a detail can be switched to it.
+        """
         style = "" if severity is None else _SEVERITY_STYLES[severity]
         if severity is not None:
             note = f"⚠ {note}".strip()
@@ -471,9 +535,11 @@ class _RowView(_Part):
             is_used = number < len(lines)
             line_note = note if number == len(lines) - 1 else ""
             self.__line_parts[number].display = is_used
-            value_widget.update(
-                Content.assemble((lines[number] if is_used else "", style))
-            )
+            line = lines[number] if is_used else ""
+            if value_widget is self.__first_value:
+                self.__first_value.show(line, detail, style)
+            else:
+                value_widget.update(Content.assemble((line, style)))
             note_widget.update(Content.assemble((line_note, style)))
             note_widget.display = bool(line_note)
             value_widget.separator = " " if line_note else "\n"
@@ -529,7 +595,7 @@ class _Card(Vertical):
 
         self.__show_availability(content.rows is not None)
         for row in content.rows or []:
-            self.rows[row.label].show(row.value, row.severity)
+            self.rows[row.label].show(row.value, row.severity, detail=row.detail)
 
 
 class ExamPackageCommandRequested(Message):
