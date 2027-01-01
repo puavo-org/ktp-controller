@@ -24,6 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 __all__ = [
     "router",
     "abort_current_exam_package",
+    "delete_current_and_next_exam_packages",
 ]
 
 router = fastapi.APIRouter(tags=["exam"])
@@ -293,6 +294,44 @@ def abort_current_exam_package(
     db_exam_package.current = False
 
     db.commit()
+
+
+def delete_current_and_next_exam_packages(db: sqlalchemy.orm.Session) -> list[str]:
+    """Deletes the current exam package and the next ones, locked or
+    not, and returns their external ids. Past and finished exam
+    packages are kept, as are the exams of the deleted ones.
+
+    A plain function, not a route: it's meant for the `rescue` CLI
+    command, which runs when the API process has been stopped.
+
+    """
+    utcnow = ktp_controller.utils.utcnow()
+
+    db_exam_packages = (
+        db.query(models.ScheduledExamPackage)
+        .filter(
+            sqlalchemy.or_(
+                models.ScheduledExamPackage.current.is_(True),
+                sqlalchemy.and_(
+                    models.ScheduledExamPackage.state.is_(None),
+                    models.ScheduledExamPackage.end_time >= utcnow,
+                ),
+            )
+        )
+        .order_by(
+            models.ScheduledExamPackage.start_time.asc(),
+            models.ScheduledExamPackage.dbid.asc(),
+        )
+        .all()
+    )
+    external_ids = [db_exam_package.external_id for db_exam_package in db_exam_packages]
+
+    for db_exam_package in db_exam_packages:
+        db.delete(db_exam_package)
+
+    db.commit()
+
+    return external_ids
 
 
 async def _get_current_db_exam_package(
