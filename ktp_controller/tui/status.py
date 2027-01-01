@@ -126,20 +126,24 @@ def _seconds_until(value: datetime.datetime, now: datetime.datetime) -> int:
     return round((value - now).total_seconds())
 
 
-def _format_past_time(value: datetime.datetime, now: datetime.datetime) -> str:
+def _format_past_time(
+    value: datetime.datetime, now: datetime.datetime
+) -> tuple[str, str]:
+    """The time, and how long ago it was."""
     seconds = max(0, -_seconds_until(value, now))
-    return f"{format_time(value)}\n({_duration(seconds)} ago)"
+    return format_time(value), f"{_duration(seconds)} ago"
 
 
 def _format_scheduled_time(
     value: datetime.datetime, now: datetime.datetime, *, past: str
-) -> str:
+) -> tuple[str, str]:
+    """The time, and how it relates to now."""
     seconds = _seconds_until(value, now)
     if seconds < 0:
         relative = f"{_duration(-seconds)} {past}"
     else:
         relative = f"in {_duration(seconds)}"
-    return f"{format_time(value)}\n({relative})"
+    return format_time(value), relative
 
 
 def format_report_age(report: dict[str, typing.Any], now: datetime.datetime) -> str:
@@ -168,16 +172,15 @@ def _controller_content(
     if info.started_severity is not None:
         # Shown in seconds, unlike the other times.
         seconds = max(0, -_seconds_until(info.started_at, now))
-        started_at = (
-            f"{format_time(info.started_at)}\n({_count(seconds, 'second')} ago)"
-        )
+        started_at = format_time(info.started_at)
+        started_ago = f"{_count(seconds, 'second')} ago"
     else:
-        started_at = _format_past_time(info.started_at, now)
+        started_at, started_ago = _format_past_time(info.started_at, now)
 
     return _Content(
         [
             _Row("Version", info.version),
-            _Row("Started at", started_at, info.started_severity),
+            _Row("Started at", started_at, info.started_severity, started_ago),
             _Row(_AUTO_CONTROL_LABEL, "On" if info.is_auto_control_enabled else "Off"),
             _Row("Idle", _yes_no(info.is_idle)),
         ],
@@ -193,22 +196,23 @@ def _abitti2_content(
         return _NOT_AVAILABLE
 
     expires = "???"
+    expires_in = ""
     if info.cert_expires_at is not None:
         expires = format_time(info.cert_expires_at)
         if info.cert_expiring_soon:
             seconds = _seconds_until(info.cert_expires_at, now)
             if seconds <= 0:
-                expires += "\n(expired)"
+                expires_in = "expired"
             elif seconds >= 86400:
-                expires += f"\n({_count(seconds // 86400, 'day')} left)"
+                expires_in = f"{_count(seconds // 86400, 'day')} left"
             else:
-                expires += f"\n({_count(seconds // 3600, 'hour')} left)"
+                expires_in = f"{_count(seconds // 3600, 'hour')} left"
 
     return _Content(
         [
             _Row("Version", info.version),
             _Row("Name", info.server_name),
-            _Row("Certificate expires", expires, info.severity),
+            _Row("Certificate expires", expires, info.severity, expires_in),
         ],
         info.severity,
     )
@@ -222,12 +226,10 @@ def _host_content(
         return _NOT_AVAILABLE
 
     version = info.puavo_os_image_release or "???"
-    if info.puavo_os_image_name:
-        version += f"\n{info.puavo_os_image_name}"
 
-    started_at = "???"
+    started_at, started_ago = "???", ""
     if info.started_at is not None:
-        started_at = _format_past_time(info.started_at, now)
+        started_at, started_ago = _format_past_time(info.started_at, now)
 
     free_disk_space = "???"
     if info.free_disk_space_stage is not None:
@@ -235,9 +237,9 @@ def _host_content(
 
     return _Content(
         [
-            _Row("Version", version),
+            _Row("Version", version, detail=info.puavo_os_image_name or ""),
             _Row("Name", info.hostname or "???"),
-            _Row("Started at", started_at, info.uptime_severity),
+            _Row("Started at", started_at, info.uptime_severity, started_ago),
             _Row("Free disk space", free_disk_space, info.disk_space_severity),
         ],
         info.severity,
@@ -257,24 +259,31 @@ def _current_exam_package_content(
         state += "\n(overtime)"
 
     # Once started, being late is not worth telling anymore.
-    start_time = format_time(info.scheduled_start_time)
+    start_time, start_relative = format_time(info.scheduled_start_time), ""
     if info.started_at is None:
-        start_time = _format_scheduled_time(info.scheduled_start_time, now, past="late")
+        start_time, start_relative = _format_scheduled_time(
+            info.scheduled_start_time, now, past="late"
+        )
 
-    started_at = "-"
+    started_at, started_ago = "-", ""
     if info.started_at is not None:
-        started_at = _format_past_time(info.started_at, now)
+        started_at, started_ago = _format_past_time(info.started_at, now)
+
+    end_time, end_relative = _format_scheduled_time(
+        info.scheduled_end_time, now, past="ago"
+    )
 
     return _Content(
         [
             _Row("State", state, info.end_severity),
-            _Row("Scheduled start time", start_time, info.start_severity),
-            _Row("Started at", started_at),
             _Row(
-                "Scheduled end time",
-                _format_scheduled_time(info.scheduled_end_time, now, past="ago"),
-                info.end_severity,
+                "Scheduled start time",
+                start_time,
+                info.start_severity,
+                start_relative,
             ),
+            _Row("Started at", started_at, detail=started_ago),
+            _Row("Scheduled end time", end_time, info.end_severity, end_relative),
         ],
         info.severity,
     )
@@ -287,18 +296,20 @@ def _next_exam_package_content(
     if info is None:
         return _NOT_AVAILABLE
 
+    start_time, start_relative = _format_scheduled_time(
+        info.start_time, now, past="late"
+    )
+    end_time, end_relative = _format_scheduled_time(info.end_time, now, past="ago")
+
     return _Content(
         [
             _Row(
                 "Scheduled start time",
-                _format_scheduled_time(info.start_time, now, past="late"),
+                start_time,
                 info.start_severity,
+                start_relative,
             ),
-            _Row(
-                "Scheduled end time",
-                _format_scheduled_time(info.end_time, now, past="ago"),
-                info.end_severity,
-            ),
+            _Row("Scheduled end time", end_time, info.end_severity, end_relative),
             _Row("Locked", _yes_no(info.locked)),
         ],
         info.severity,
@@ -361,8 +372,8 @@ class AutoControlSwitch(Switch):
             self.value = value
 
 
-# A value has at most this many lines, such as a time and how long ago
-# it was.
+# A value has at most this many lines, such as a state and that it is
+# overtime.
 _VALUE_LINES = 2
 
 

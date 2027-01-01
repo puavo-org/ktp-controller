@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shown status was received. The times on the screen are redrawn along
   with the clock in the footer, every five seconds.
 
+- TUI: underlined values on the main screen can be switched to their
+  other text by clicking them, or with Enter or Space after moving to
+  them with Tab: the host system version to the image name, and times to
+  how long ago or how soon they are. Click again to switch back.
+
 - TUI: a light theme is used in a terminal with a light background. The
   background is checked when the TUI starts. The `TEXTUAL_THEME`
   environment variable chooses the theme instead.
