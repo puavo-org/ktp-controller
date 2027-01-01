@@ -28,6 +28,7 @@ __all__ = [
     "CommandResultData",
     "PongData",
     "StatusReportData",
+    "AgentConnectionData",
     "Data",
     "Abitti2StatsChangedMessage",
     "CommandMessage",
@@ -35,6 +36,7 @@ __all__ = [
     "PingMessage",
     "PongMessage",
     "StatusReportMessage",
+    "AgentConnectionMessage",
     "Message",
 ]
 
@@ -83,6 +85,7 @@ class MessageKind(enum.StrEnum):
     COMMAND_RESULT = "command_result"
     STATUS_REPORT = "status_report"
     ABITTI2_STATS_CHANGED = "abitti2_stats_changed"
+    AGENT_CONNECTION = "agent_connection"
 
     def __str__(self) -> str:
         return self.value
@@ -154,7 +157,18 @@ class StatusReportData(ktp_controller.pydantic.BaseModel):
     status_report: ktp_controller.schemas.StatusReport
 
 
-Data = CommandData | CommandResultData | PongData | StatusReportData | None
+class AgentConnectionData(ktp_controller.pydantic.BaseModel):
+    is_connected: bool
+
+
+Data = (
+    CommandData
+    | CommandResultData
+    | PongData
+    | StatusReportData
+    | AgentConnectionData
+    | None
+)
 
 
 class _MessageBase(ktp_controller.pydantic.BaseModel):
@@ -195,6 +209,13 @@ class Abitti2StatsChangedMessage(_MessageBase):
     data: None = None
 
 
+class AgentConnectionMessage(_MessageBase):
+    """Tells UI listeners whether Agent is connected to the API."""
+
+    kind: typing.Literal[MessageKind.AGENT_CONNECTION] = MessageKind.AGENT_CONNECTION
+    data: AgentConnectionData
+
+
 Message = (
     CommandMessage
     | CommandResultMessage
@@ -202,4 +223,5 @@ Message = (
     | PongMessage
     | StatusReportMessage
     | Abitti2StatsChangedMessage
+    | AgentConnectionMessage
 )

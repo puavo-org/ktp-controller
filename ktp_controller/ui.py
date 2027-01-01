@@ -14,6 +14,7 @@ import ktp_controller.schemas
 __all__ = [
     "PUBSUB_CHANNEL",
     "broadcast_abitti2_stats_changed",
+    "broadcast_agent_connection",
     "broadcast_status_report",
     "forward_command_message",
     "forward_command_result_message",
@@ -55,3 +56,9 @@ async def broadcast_abitti2_stats_changed() -> None:
     await ktp_controller.redis.pubsub_send(
         abitti2_stats_changed_message, PUBSUB_CHANNEL
     )
+
+
+async def broadcast_agent_connection(
+    message: ktp_controller.messages.AgentConnectionMessage,
+) -> None:
+    await ktp_controller.redis.pubsub_send(message, PUBSUB_CHANNEL)
