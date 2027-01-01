@@ -710,18 +710,24 @@ class _ControllerCard(_Card):
         )
 
     def show_controller(
-        self, content: _Content, *, is_enabled: bool, is_stale: bool
+        self,
+        content: _Content,
+        *,
+        is_enabled: bool,
+        is_stale: bool,
+        is_agent_connected: bool,
     ) -> None:
         self.show(content)
         if content.rows is None:
             return
 
         self.__switch.show(is_enabled)
-        self.__switch.disabled = is_stale
+        self.__switch.disabled = is_stale or not is_agent_connected
         self.rows[_AUTO_CONTROL_LABEL].show(
             "On" if is_enabled else "Off",
             None if is_enabled else _Severity.WARNING,
-            note="(no recent status)" if is_stale else "",
+            # A missing Agent is told about elsewhere, and explains this.
+            note="(no recent status)" if is_stale and is_agent_connected else "",
         )
 
 
@@ -781,6 +787,7 @@ class StatusCards(Container):
         report: dict[str, typing.Any] | None,
         *,
         is_exam_package_command_pending: bool = False,
+        is_agent_connected: bool = True,
     ) -> None:
         now = datetime.datetime.now(datetime.UTC)
         info = ktp_controller.wui.landing.info
@@ -792,6 +799,7 @@ class StatusCards(Container):
                 controller_info is not None and controller_info.is_auto_control_enabled
             ),
             is_stale=is_stale,
+            is_agent_connected=is_agent_connected,
         )
         exam_package_info = info.get_exam_package_info(report)
         self.query_one(_ExamPackageCard).show_exam_package(
@@ -802,7 +810,11 @@ class StatusCards(Container):
                 controller_info is not None
                 and not controller_info.is_auto_control_enabled
             ),
-            is_changeable=not is_stale and not is_exam_package_command_pending,
+            is_changeable=(
+                is_agent_connected
+                and not is_stale
+                and not is_exam_package_command_pending
+            ),
         )
         for card_id, content in (
             (
