@@ -94,6 +94,11 @@ body.app-shell > .app-shell-body {
 .modal-overlay.is-visible {
   display: flex;
 }
+/* Above the confirmation dialogs, which come later in the document and
+   would otherwise be drawn on top of it. */
+#connection-lost-overlay {
+  z-index: 1001;
+}
 .modal-overlay-content {
   display: flex;
   flex-direction: column;

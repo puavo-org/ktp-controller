@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 22:06+0200\n"
+"POT-Creation-Date: 2027-01-01 23:47+0200\n"
 "PO-Revision-Date: 2026-09-26 19:02+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -42,55 +42,55 @@ msgstr "Has problems"
 msgid "Finished"
 msgstr "Finished"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:195
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/abitti2_info_card.html.j2:16
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/host_info_card.html.j2:25
 msgid "Name"
 msgstr "Name"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:199
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:196
 msgid "Birthday"
 msgstr "Birthday"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:200
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:197
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/current_exam_package_card.html.j2:21
 msgid "State"
 msgstr "State"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:201
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:198
 msgid "Last changed at"
 msgstr "Last changed at"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:208
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:205
 msgid "Allowed to use browsers"
 msgstr "Allowed to use browsers"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:209
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:206
 msgid "Last played audio"
 msgstr "Last played audio"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:210
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:207
 msgid "Action"
 msgstr "Action"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:216
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:213
 msgid "Disconnected"
 msgstr "Disconnected"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:217
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:214
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/landing/templates/partials/controller_info_card.html.j2:63
 msgid "Idle"
 msgstr "Idle"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:218
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:215
 msgid "Waiting for auth"
 msgstr "Waiting for auth"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:219
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:216
 msgid "Undefined exam"
 msgstr "Undefined exam"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:220
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/routes.py:217
 msgid "Unknown issue"
 msgstr "Unknown issue"
 
@@ -153,7 +153,7 @@ msgid "Collapse all"
 msgstr "Collapse all"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/invigilator/templates/student_access_code.html.j2:3
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:49
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:50
 msgid "Student access code"
 msgstr "Student access code"
 
@@ -551,37 +551,41 @@ msgid "Locked"
 msgstr ""
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:23
-msgid "Connection lost at"
-msgstr "Connection lost at"
+msgid "No connection to the server"
+msgstr "No connection to the server"
 
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:24
+msgid "Noticed at"
+msgstr "Noticed at"
+
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:25
 msgid "The page will reload automatically once it's back."
 msgstr "The page will reload automatically once it's back."
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:35
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:36
 msgid "More info"
 msgstr "More info"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:48
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:49
 msgid "Exams"
 msgstr "Exams"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:58
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:59
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:24
 msgid "Language"
 msgstr "Language"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:62
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:63
 #: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/login.html.j2:39
 msgid "Log out"
 msgstr "Log out"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:86
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:87
 #, python-brace-format
 msgid "Page refreshed {n} second ago"
 msgstr "Page refreshed {n} second ago"
 
-#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:87
+#: /home/puavo-ers/ktp-controller/ktp_controller/wui/templates/_base.html.j2:88
 #, python-brace-format
 msgid "Page refreshed {n} seconds ago"
 msgstr "Page refreshed {n} seconds ago"
