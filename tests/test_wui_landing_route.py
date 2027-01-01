@@ -1081,7 +1081,7 @@ def test_landing_view_honors_forwarded_prefix(
     assert b'action="/remote/12345/logout"' in response.content
 
 
-def _upcoming_exam_package(*, start_time=None, end_time=None, locked=False):
+def _next_exam_package(*, start_time=None, end_time=None, locked=False):
     now = ktp_controller.utils.utcnow()
     if start_time is None:
         start_time = (now + datetime.timedelta(hours=1)).isoformat()
@@ -1094,7 +1094,7 @@ def _upcoming_exam_package(*, start_time=None, end_time=None, locked=False):
     }
 
 
-def test_landing_view_shows_placeholder_without_upcoming_exam_package(
+def test_landing_view_shows_placeholder_without_next_exam_package(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
@@ -1117,9 +1117,9 @@ def test_landing_view_shows_placeholder_without_upcoming_exam_package(
     response = wui_client.get("/")
 
     assert response.status_code == 200
-    card = _tag_by_id(response.text, "article", "upcoming-exam-package-card")
+    card = _tag_by_id(response.text, "article", "next-exam-package-card")
     assert "Not available yet." in card
-    assert 'id="upcoming-exam-package-locked"' not in card
+    assert 'id="next-exam-package-locked"' not in card
 
 
 @pytest.mark.parametrize(
@@ -1129,7 +1129,7 @@ def test_landing_view_shows_placeholder_without_upcoming_exam_package(
         pytest.param(False, ">No<", id="unlocked"),
     ],
 )
-def test_landing_view_shows_upcoming_exam_package_fields(
+def test_landing_view_shows_next_exam_package_fields(
     wui_client,
     override_session,
     mocker,
@@ -1140,7 +1140,7 @@ def test_landing_view_shows_upcoming_exam_package_fields(
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(
-            next_exam_packages=[_upcoming_exam_package(locked=locked)]
+            next_exam_packages=[_next_exam_package(locked=locked)]
         ),
     )
     mocker.patch(
@@ -1159,25 +1159,25 @@ def test_landing_view_shows_upcoming_exam_package_fields(
     response = wui_client.get("/")
 
     assert response.status_code == 200
-    card = _tag_by_id(response.text, "article", "upcoming-exam-package-card")
-    assert 'id="upcoming-exam-package-scheduled-start"' in card
+    card = _tag_by_id(response.text, "article", "next-exam-package-card")
+    assert 'id="next-exam-package-scheduled-start"' in card
     assert 'data-scheduled-start="' in card
-    assert 'id="upcoming-exam-package-scheduled-end"' in card
+    assert 'id="next-exam-package-scheduled-end"' in card
     assert 'data-scheduled-end="' in card
-    locked_cell = _tag_by_id(card, "td", "upcoming-exam-package-locked")
+    locked_cell = _tag_by_id(card, "td", "next-exam-package-locked")
     assert expected_locked_text in locked_cell
     assert "value-warning" not in card
     assert "value-error" not in card
 
 
-def test_landing_view_shows_error_for_late_upcoming_exam_package_start(
+def test_landing_view_shows_error_for_late_next_exam_package_start(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(
             next_exam_packages=[
-                _upcoming_exam_package(
+                _next_exam_package(
                     start_time=(
                         ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
                     ).isoformat()
@@ -1201,28 +1201,26 @@ def test_landing_view_shows_error_for_late_upcoming_exam_package_start(
     response = wui_client.get("/")
 
     assert response.status_code == 200
-    header = _header_tag(response.text, "Upcoming exam package")
+    header = _header_tag(response.text, "Next exam package")
     assert 'class="value-error"' in header
     start_cell = _tag_by_id(
-        response.text, "td", "upcoming-exam-package-scheduled-start-cell"
+        response.text, "td", "next-exam-package-scheduled-start-cell"
     )
     assert 'class="value-error"' in start_cell
     assert "severity-icon" in start_cell
-    end_cell = _tag_by_id(
-        response.text, "td", "upcoming-exam-package-scheduled-end-cell"
-    )
+    end_cell = _tag_by_id(response.text, "td", "next-exam-package-scheduled-end-cell")
     assert "value-warning" not in end_cell
     assert "value-error" not in end_cell
 
 
-def test_landing_view_shows_warning_for_overdue_upcoming_exam_package_end(
+def test_landing_view_shows_warning_for_overdue_next_exam_package_end(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(
             next_exam_packages=[
-                _upcoming_exam_package(
+                _next_exam_package(
                     end_time=(
                         ktp_controller.utils.utcnow() - datetime.timedelta(minutes=5)
                     ).isoformat()
@@ -1246,21 +1244,19 @@ def test_landing_view_shows_warning_for_overdue_upcoming_exam_package_end(
     response = wui_client.get("/")
 
     assert response.status_code == 200
-    header = _header_tag(response.text, "Upcoming exam package")
+    header = _header_tag(response.text, "Next exam package")
     assert 'class="value-warning"' in header
     start_cell = _tag_by_id(
-        response.text, "td", "upcoming-exam-package-scheduled-start-cell"
+        response.text, "td", "next-exam-package-scheduled-start-cell"
     )
     assert "value-warning" not in start_cell
     assert "value-error" not in start_cell
-    end_cell = _tag_by_id(
-        response.text, "td", "upcoming-exam-package-scheduled-end-cell"
-    )
+    end_cell = _tag_by_id(response.text, "td", "next-exam-package-scheduled-end-cell")
     assert 'class="value-warning"' in end_cell
     assert "severity-icon" in end_cell
 
 
-def test_landing_view_upcoming_exam_package_card_self_refreshes(
+def test_landing_view_next_exam_package_card_self_refreshes(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
@@ -1283,21 +1279,21 @@ def test_landing_view_upcoming_exam_package_card_self_refreshes(
     response = wui_client.get("/")
 
     assert response.status_code == 200
-    card = _tag_by_id(response.text, "article", "upcoming-exam-package-card")
-    assert 'hx-get="/upcoming_exam_package"' in card
+    card = _tag_by_id(response.text, "article", "next-exam-package-card")
+    assert 'hx-get="/next_exam_package"' in card
     assert 'hx-trigger="live-update from:body throttle:2s"' in card
     assert 'hx-target="this"' in card
     assert 'hx-swap="outerHTML"' in card
 
 
-def test_upcoming_exam_package_route_requires_login(wui_client):
-    response = wui_client.get("/upcoming_exam_package")
+def test_next_exam_package_route_requires_login(wui_client):
+    response = wui_client.get("/next_exam_package")
 
     assert response.status_code == 303
     assert response.headers["location"].startswith("/login")
 
 
-def test_upcoming_exam_package_route_forbidden_without_permission(
+def test_next_exam_package_route_forbidden_without_permission(
     wui_client, override_session
 ):
     override_session(
@@ -1309,18 +1305,18 @@ def test_upcoming_exam_package_route_forbidden_without_permission(
         )
     )
 
-    response = wui_client.get("/upcoming_exam_package")
+    response = wui_client.get("/next_exam_package")
 
     assert response.status_code == 403
 
 
-def test_upcoming_exam_package_route_returns_partial(
+def test_next_exam_package_route_returns_partial(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(
-            next_exam_packages=[_upcoming_exam_package(locked=True)]
+            next_exam_packages=[_next_exam_package(locked=True)]
         ),
     )
     override_session(
@@ -1332,11 +1328,11 @@ def test_upcoming_exam_package_route_returns_partial(
         )
     )
 
-    response = wui_client.get("/upcoming_exam_package")
+    response = wui_client.get("/next_exam_package")
 
     assert response.status_code == 200
     assert "<html" not in response.text
-    assert 'id="upcoming-exam-package-card"' in response.text
+    assert 'id="next-exam-package-card"' in response.text
     assert ">Yes<" in response.text
 
 
@@ -1345,7 +1341,7 @@ _LIVE_CARDS = (
     "abitti2_info",
     "host_info",
     "current_exam_package",
-    "upcoming_exam_package",
+    "next_exam_package",
 )
 
 

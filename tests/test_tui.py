@@ -761,7 +761,7 @@ _CARD_IDS = (
     "abitti2-info",
     "host-info",
     "current-exam-package",
-    "upcoming-exam-package",
+    "next-exam-package",
 )
 
 
@@ -791,7 +791,7 @@ async def test_status_cards_show_the_status_report(api, make_report):
 
         report = api.report["ktp_controller"]
         exam_package = report["current_exam_package"]
-        upcoming = report["next_exam_packages"][0]
+        next_package = report["next_exam_packages"][0]
         assert _card_lines(app, "controller-info") == [
             f"Version: {VERSION}",
             f"Started at: {_local(report['started_at'])} (3 hours ago)",
@@ -818,9 +818,9 @@ async def test_status_cards_show_the_status_report(api, make_report):
             f"Scheduled end time: {_local(exam_package['scheduled_end_time'])} "
             "(in 2 hours)",
         ]
-        assert _card_lines(app, "upcoming-exam-package") == [
-            f"Scheduled start time: {_local(upcoming['scheduled_start_time'])} (in 3 days)",
-            f"Scheduled end time: {_local(upcoming['scheduled_end_time'])} (in 3 days)",
+        assert _card_lines(app, "next-exam-package") == [
+            f"Scheduled start time: {_local(next_package['scheduled_start_time'])} (in 3 days)",
+            f"Scheduled end time: {_local(next_package['scheduled_end_time'])} (in 3 days)",
             "Locked: Yes",
         ]
         for card_id in _CARD_IDS:
@@ -943,7 +943,7 @@ async def test_status_cards_mark_problems(api, make_report):
         package_lines = _card_lines(app, "current-exam-package")
         assert package_lines[0] == "State: Running (overtime) ⚠"
         assert package_lines[3].endswith("(1 minute ago) ⚠")
-        assert _card_lines(app, "upcoming-exam-package")[0].endswith("(1 hour late) ⚠")
+        assert _card_lines(app, "next-exam-package")[0].endswith("(1 hour late) ⚠")
 
 
 def _are_status_cards_empty(app):
@@ -1099,7 +1099,7 @@ async def test_status_cards_follow_the_pushed_reports(api, make_v5_status_report
         await _wait_until(pilot, lambda: idle_line() == "Idle: Yes")
         await _wait_until(
             pilot,
-            lambda: _card_lines(app, "upcoming-exam-package")[-1] == "Locked: No",
+            lambda: _card_lines(app, "next-exam-package")[-1] == "Locked: No",
         )
 
 

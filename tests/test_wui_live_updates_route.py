@@ -7,7 +7,7 @@ import ktp_controller.utils
 import ktp_controller.wui.auth
 import ktp_controller.wui.main
 from tests.html_helpers import _nav_item_tag, _tag_by_id
-from tests.test_wui_landing_route import _exam_package, _upcoming_exam_package
+from tests.test_wui_landing_route import _exam_package, _next_exam_package
 
 
 @pytest.fixture(autouse=True)
@@ -289,7 +289,7 @@ def test_footer_exam_times_allowed_with_either_view_permission(
     assert 'id="footer-exam-times"' in response.text
 
 
-def test_footer_exam_times_shows_dash_without_current_or_upcoming_package(
+def test_footer_exam_times_shows_dash_without_current_or_next_package(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(
@@ -337,17 +337,17 @@ def test_footer_exam_times_shows_current_package_end_time(
     assert 'data-scheduled-end="' in response.text
 
 
-def test_footer_exam_times_shows_upcoming_package_start_time_when_present(
+def test_footer_exam_times_shows_next_package_start_time_when_present(
     wui_client, override_session, mocker, make_status_report
 ):
-    # The current package has already started, so without the upcoming
+    # The current package has already started, so without the next
     # package present, "Next exam starts" would otherwise fall back to
     # nothing (see test_footer_exam_times_shows_dash_for_already_running_...).
-    upcoming_package = _upcoming_exam_package()
+    next_package = _next_exam_package()
     mocker.patch(
         "ktp_controller.api.client.get_last_status_report",
         return_value=make_status_report(
-            next_exam_packages=[upcoming_package], current_exam_package=_exam_package()
+            next_exam_packages=[next_package], current_exam_package=_exam_package()
         ),
     )
     override_session(
@@ -363,7 +363,7 @@ def test_footer_exam_times_shows_upcoming_package_start_time_when_present(
 
     assert response.status_code == 200
     next_starts = _tag_by_id(response.text, "span", "footer-next-exam-starts")
-    assert upcoming_package["scheduled_start_time"][:16] in next_starts
+    assert next_package["scheduled_start_time"][:16] in next_starts
 
 
 def test_footer_exam_times_falls_back_to_current_package_start_time(
@@ -397,7 +397,7 @@ def test_footer_exam_times_falls_back_to_current_package_start_time(
     assert not_yet_started_start_time[:16] in next_starts
 
 
-def test_footer_exam_times_shows_dash_for_already_running_current_package_without_upcoming(
+def test_footer_exam_times_shows_dash_for_already_running_current_package_without_next(
     wui_client, override_session, mocker, make_status_report
 ):
     mocker.patch(

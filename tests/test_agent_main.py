@@ -447,7 +447,7 @@ async def test_no_timed_exam_package_work_during_installation(
 @pytest.mark.parametrize(("hours_until_lock", "is_idle"), [(9, True), (7, False)])
 # Without a lock time the start time counts.
 @pytest.mark.parametrize("time_field", ["lock_time", "start_time"])
-async def test_is_idle_with_an_upcoming_exam_package(
+async def test_is_idle_with_a_next_exam_package(
     agent, mocker, time_field, hours_until_lock, is_idle
 ):
     utcnow = datetime.datetime.now(datetime.UTC)
