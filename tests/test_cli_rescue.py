@@ -13,6 +13,7 @@ class _Recorder:
         self.return_values: dict[str, object] = {
             "confirm": True,
             "get_current": None,
+            "delete_packages": [],
             "delete_exam_files": 0,
             "delete_exam_package_files": 0,
         }
@@ -47,7 +48,9 @@ def patched_rescue(mocker, recorder):
         side_effect=recorder("get_current"),
     )
     mocker.patch.object(
-        rescue, "_abort_current_exam_package", side_effect=recorder("abort")
+        rescue,
+        "_delete_current_and_next_exam_packages",
+        side_effect=recorder("delete_packages"),
     )
     mocker.patch(
         "ktp_controller.agent.answers.download_answers_file",
@@ -83,7 +86,7 @@ async def test_run_declining_confirmation_does_nothing(patched_rescue):
 
 
 @pytest.mark.anyio
-async def test_run_skips_abort_download_and_upload_when_no_current_exam_package(
+async def test_run_skips_download_and_upload_when_no_current_exam_package(
     patched_rescue,
 ):
     patched_rescue.return_values["get_current"] = None
@@ -95,6 +98,8 @@ async def test_run_skips_abort_download_and_upload_when_no_current_exam_package(
         "stop_managers",
         "create_session_maker",
         "get_current",
+        "create_session_maker",
+        "delete_packages",
         "reset",
         "delete_exam_files",
         "delete_exam_package_files",
@@ -116,7 +121,8 @@ async def test_run_skips_download_and_upload_for_non_downloadable_states(
         "stop_managers",
         "create_session_maker",
         "get_current",
-        "abort",
+        "create_session_maker",
+        "delete_packages",
         "reset",
         "delete_exam_files",
         "delete_exam_package_files",
@@ -126,7 +132,7 @@ async def test_run_skips_download_and_upload_for_non_downloadable_states(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("state", ["running", "stopping", "stopped"])
-async def test_run_downloads_aborts_and_uploads_in_order_for_downloadable_states(
+async def test_run_downloads_uploads_and_deletes_in_order_for_downloadable_states(
     patched_rescue, state
 ):
     patched_rescue.return_values["get_current"] = ("exam-package-1", state)
@@ -140,13 +146,28 @@ async def test_run_downloads_aborts_and_uploads_in_order_for_downloadable_states
         "create_session_maker",
         "get_current",
         "download",
-        "abort",
         "upload",
+        "create_session_maker",
+        "delete_packages",
         "reset",
         "delete_exam_files",
         "delete_exam_package_files",
         "shutdown_supervisord",
     ]
+
+
+@pytest.mark.anyio
+async def test_run_deletes_exam_packages_even_if_download_fails(patched_rescue, mocker):
+    patched_rescue.return_values["get_current"] = ("exam-package-1", "running")
+    mocker.patch(
+        "ktp_controller.agent.answers.download_answers_file",
+        side_effect=RuntimeError("download failed"),
+    )
+
+    await rescue.run()
+
+    assert "upload" not in patched_rescue.calls
+    assert "delete_packages" in patched_rescue.calls
 
 
 def test_stop_manager_processes_requires_supervisor_conf_env_var(monkeypatch):

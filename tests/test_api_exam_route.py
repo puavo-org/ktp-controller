@@ -1129,3 +1129,52 @@ def test_abort_current_exam_package__sets_state_aborted_at_and_clears_current(
     )
     assert_response(get_current_exam_package_response, expected_status_code=200)
     assert get_current_exam_package_response.json() is None
+
+
+def test_delete_current_and_next_exam_packages__keeps_past_ones_and_exams(
+    client, testdb, utcnow
+):
+    def _save(start_time):
+        api_exam_info = ktp_controller.api.client.eom_exam_info_to_api_exam_info(
+            get_synthetic_exam_info(start_time=start_time, utcnow=utcnow)
+        )
+        response = client.post("/api/v1/exam/save_exam_info", json=api_exam_info)
+        assert_response(response, expected_status_code=200)
+        return api_exam_info["scheduled_exam_packages"][0]["external_id"]
+
+    past_id = _save(utcnow - datetime.timedelta(days=2))
+    archived_id = _save(utcnow - datetime.timedelta(minutes=1))
+    current_id = _save(utcnow + datetime.timedelta(minutes=5))
+    locked_next_id = _save(utcnow + datetime.timedelta(minutes=10))
+    unlocked_next_id = _save(utcnow + datetime.timedelta(days=1))
+
+    db_packages = {
+        p.external_id: p for p in testdb.query(models.ScheduledExamPackage).all()
+    }
+    db_packages[archived_id].state = "archived"
+    db_packages[current_id].state = "running"
+    db_packages[current_id].current = True
+    testdb.commit()
+    assert db_packages[locked_next_id].locked is True
+    assert db_packages[unlocked_next_id].locked is False
+    exam_count = testdb.query(models.ScheduledExam).count()
+
+    deleted_exam_ids = {
+        exam.external_id
+        for external_id in (current_id, locked_next_id, unlocked_next_id)
+        for exam in db_packages[external_id].scheduled_exams
+    }
+    assert deleted_exam_ids
+
+    deleted = ktp_controller.api.exam.routes.delete_current_and_next_exam_packages(
+        testdb
+    )
+
+    assert deleted == [current_id, locked_next_id, unlocked_next_id]
+    remaining = testdb.query(models.ScheduledExamPackage).all()
+    assert {p.external_id for p in remaining} == {past_id, archived_id}
+    assert testdb.query(models.ScheduledExam).count() == exam_count
+    detached = testdb.query(models.ScheduledExam).filter_by(
+        scheduled_exam_package_dbid=None
+    )
+    assert {e.external_id for e in detached} == deleted_exam_ids
