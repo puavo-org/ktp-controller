@@ -568,6 +568,7 @@ class _ExamPackageCard(_Card):
         content: _Content,
         *,
         state: ktp_controller.api.exam.schemas.ScheduledExamPackageState | None,
+        is_button_shown: bool,
         is_changeable: bool,
     ) -> None:
         self.show(content)
@@ -578,6 +579,7 @@ class _ExamPackageCard(_Card):
         spec = _STATE_BUTTONS[state]
         self.__command = spec.command
         self.__button.label = spec.caption
+        self.__button.display = is_button_shown
         self.__button.disabled = not is_changeable or spec.command is None
 
     @on(Button.Pressed)
@@ -714,12 +716,12 @@ class StatusCards(Container):
         self.query_one(_ExamPackageCard).show_exam_package(
             _current_exam_package_content(exam_package_info, now),
             state=None if exam_package_info is None else exam_package_info.state,
-            is_changeable=(
+            # Auto control changes the state by itself.
+            is_button_shown=(
                 controller_info is not None
                 and not controller_info.is_auto_control_enabled
-                and not is_stale
-                and not is_exam_package_command_pending
             ),
+            is_changeable=not is_stale and not is_exam_package_command_pending,
         )
         for card_id, content in (
             (
