@@ -1,4 +1,4 @@
-{% set next_start_time = upcoming_exam_package_info.start_time if upcoming_exam_package_info else (current_exam_package_info.scheduled_start_time if current_exam_package_info and not current_exam_package_info.started_at else None) %}
+{% set next_start_time = next_exam_package_info.start_time if next_exam_package_info else (current_exam_package_info.scheduled_start_time if current_exam_package_info and not current_exam_package_info.started_at else None) %}
 {# Self-refreshing: carries its own hx-* attributes so they're re-emitted
    on every swap and the live-update trigger stays wired. #}
 <span id="footer-exam-times"

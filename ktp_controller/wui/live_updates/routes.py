@@ -103,7 +103,7 @@ async def _get_footer_exam_times(
         "current_exam_package_info": ktp_controller.wui.landing.info.get_exam_package_info(
             report
         ),
-        "upcoming_exam_package_info": (
+        "next_exam_package_info": (
             ktp_controller.wui.landing.info.get_next_exam_package_info(report)
         ),
         "locale": session.locale,

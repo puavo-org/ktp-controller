@@ -687,7 +687,7 @@ class StatusCards(Container):
         yield _Card(
             "UPCOMING EXAM PACKAGE",
             ["Scheduled start time", "Scheduled end time", "Locked"],
-            id="upcoming-exam-package",
+            id="next-exam-package",
         )
 
     def on_resize(self, event: events.Resize) -> None:
@@ -730,7 +730,7 @@ class StatusCards(Container):
             ),
             ("host-info", _host_content(info.get_host_info(report), now)),
             (
-                "upcoming-exam-package",
+                "next-exam-package",
                 _next_exam_package_content(
                     info.get_next_exam_package_info(report), now
                 ),

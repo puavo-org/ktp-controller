@@ -3,7 +3,7 @@
 
   // Returns true if the scheduled start time is in the past.
   function updateScheduledStart() {
-    const el = document.getElementById("upcoming-exam-package-scheduled-start");
+    const el = document.getElementById("next-exam-package-scheduled-start");
     if (el === null) {
       return false;
     }
@@ -33,13 +33,13 @@
     el.textContent = text;
 
     const cell = document.getElementById(
-      "upcoming-exam-package-scheduled-start-cell",
+      "next-exam-package-scheduled-start-cell",
     );
     if (cell !== null) {
       cell.classList.toggle("value-error", late);
     }
     const icon = document.getElementById(
-      "upcoming-exam-package-scheduled-start-icon",
+      "next-exam-package-scheduled-start-icon",
     );
     if (icon !== null) {
       KtpWui.setHidden(icon, !late);
@@ -49,7 +49,7 @@
 
   // Returns true if the scheduled end time is in the past.
   function updateScheduledEnd() {
-    const el = document.getElementById("upcoming-exam-package-scheduled-end");
+    const el = document.getElementById("next-exam-package-scheduled-end");
     if (el === null) {
       return false;
     }
@@ -79,13 +79,13 @@
     el.textContent = text;
 
     const cell = document.getElementById(
-      "upcoming-exam-package-scheduled-end-cell",
+      "next-exam-package-scheduled-end-cell",
     );
     if (cell !== null) {
       cell.classList.toggle("value-warning", overdue);
     }
     const icon = document.getElementById(
-      "upcoming-exam-package-scheduled-end-icon",
+      "next-exam-package-scheduled-end-icon",
     );
     if (icon !== null) {
       KtpWui.setHidden(icon, !overdue);
@@ -97,13 +97,13 @@
     const late = updateScheduledStart();
     const overdue = updateScheduledEnd();
 
-    const header = document.getElementById("upcoming-exam-package-header");
+    const header = document.getElementById("next-exam-package-header");
     if (header !== null) {
       header.classList.toggle("value-error", late);
       header.classList.toggle("value-warning", !late && overdue);
     }
     const headerIcon = document.getElementById(
-      "upcoming-exam-package-header-icon",
+      "next-exam-package-header-icon",
     );
     if (headerIcon !== null) {
       KtpWui.setHidden(headerIcon, !(late || overdue));

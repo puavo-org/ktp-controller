@@ -1,7 +1,7 @@
 (function () {
   const TICK_MS = 5000;
 
-  // "Current exam ends": reads as "in X" while still upcoming, "X ago"
+  // "Current exam ends": reads as "in X" while still in the future, "X ago"
   // once overdue.
   function updateCurrentEnds() {
     const el = document.getElementById("footer-current-exam-ends");
@@ -34,7 +34,7 @@
     el.textContent = text;
   }
 
-  // "Next exam starts": reads as "in X" while still upcoming, "X late"
+  // "Next exam starts": reads as "in X" while still in the future, "X late"
   // once overdue.
   function updateNextStarts() {
     const el = document.getElementById("footer-next-exam-starts");

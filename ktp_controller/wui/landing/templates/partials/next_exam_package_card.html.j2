@@ -1,27 +1,27 @@
 {% import "partials/_severity.html.j2" as severity_macros %}
-{% set severity = upcoming_exam_package_info.severity if upcoming_exam_package_info else None %}
-<article id="upcoming-exam-package-card"
-         hx-get="{{ prefix }}/upcoming_exam_package"
+{% set severity = next_exam_package_info.severity if next_exam_package_info else None %}
+<article id="next-exam-package-card"
+         hx-get="{{ prefix }}/next_exam_package"
          hx-trigger="live-update from:body throttle:2s"
          hx-target="this"
          hx-swap="outerHTML">
-    <header id="upcoming-exam-package-header"{% if severity %} class="value-{{ severity }}"{% endif %}>
+    <header id="next-exam-package-header"{% if severity %} class="value-{{ severity }}"{% endif %}>
         <span class="value-with-icon">
             {{ _("Upcoming exam package") }}
-            {{ severity_macros.icon(id="upcoming-exam-package-header-icon", hidden=not severity) }}
+            {{ severity_macros.icon(id="next-exam-package-header-icon", hidden=not severity) }}
         </span>
     </header>
-    {% if upcoming_exam_package_info %}
-    {% set start_severity = upcoming_exam_package_info.start_severity %}
-    {% set end_severity = upcoming_exam_package_info.end_severity %}
+    {% if next_exam_package_info %}
+    {% set start_severity = next_exam_package_info.start_severity %}
+    {% set end_severity = next_exam_package_info.end_severity %}
     <table class="landing-card-table">
         <tr>
             <td>{{ _("Scheduled start time") }}</td>
-            <td id="upcoming-exam-package-scheduled-start-cell"{% if start_severity %} class="value-{{ start_severity }}"{% endif %}>
+            <td id="next-exam-package-scheduled-start-cell"{% if start_severity %} class="value-{{ start_severity }}"{% endif %}>
                 <span class="value-with-icon">
-                    <span id="upcoming-exam-package-scheduled-start"
-                          data-tooltip="{{ upcoming_exam_package_info.start_time|localize_datetime(locale) }}"
-                          data-scheduled-start="{{ upcoming_exam_package_info.start_time.isoformat() }}"
+                    <span id="next-exam-package-scheduled-start"
+                          data-tooltip="{{ next_exam_package_info.start_time|localize_datetime(locale) }}"
+                          data-scheduled-start="{{ next_exam_package_info.start_time.isoformat() }}"
                           data-in-minutes-one="{{ _('in {n} minute') }}"
                           data-in-minutes-other="{{ _('in {n} minutes') }}"
                           data-in-hours-one="{{ _('in {n} hour') }}"
@@ -34,17 +34,17 @@
                           data-late-hours-other="{{ _('{n} hours late') }}"
                           data-late-days-one="{{ _('{n} day late') }}"
                           data-late-days-other="{{ _('{n} days late') }}"></span>
-                    {{ severity_macros.icon(id="upcoming-exam-package-scheduled-start-icon", hidden=not start_severity) }}
+                    {{ severity_macros.icon(id="next-exam-package-scheduled-start-icon", hidden=not start_severity) }}
                 </span>
             </td>
         </tr>
         <tr>
             <td>{{ _("Scheduled end time") }}</td>
-            <td id="upcoming-exam-package-scheduled-end-cell"{% if end_severity %} class="value-{{ end_severity }}"{% endif %}>
+            <td id="next-exam-package-scheduled-end-cell"{% if end_severity %} class="value-{{ end_severity }}"{% endif %}>
                 <span class="value-with-icon">
-                    <span id="upcoming-exam-package-scheduled-end"
-                          data-tooltip="{{ upcoming_exam_package_info.end_time|localize_datetime(locale) }}"
-                          data-scheduled-end="{{ upcoming_exam_package_info.end_time.isoformat() }}"
+                    <span id="next-exam-package-scheduled-end"
+                          data-tooltip="{{ next_exam_package_info.end_time|localize_datetime(locale) }}"
+                          data-scheduled-end="{{ next_exam_package_info.end_time.isoformat() }}"
                           data-in-minutes-one="{{ _('in {n} minute') }}"
                           data-in-minutes-other="{{ _('in {n} minutes') }}"
                           data-in-hours-one="{{ _('in {n} hour') }}"
@@ -57,13 +57,13 @@
                           data-hours-other="{{ _('{n} hours ago') }}"
                           data-days-one="{{ _('{n} day ago') }}"
                           data-days-other="{{ _('{n} days ago') }}"></span>
-                    {{ severity_macros.icon(id="upcoming-exam-package-scheduled-end-icon", hidden=not end_severity) }}
+                    {{ severity_macros.icon(id="next-exam-package-scheduled-end-icon", hidden=not end_severity) }}
                 </span>
             </td>
         </tr>
         <tr>
             <td>{{ _("Locked") }}</td>
-            <td id="upcoming-exam-package-locked">{{ _("Yes") if upcoming_exam_package_info.locked else _("No") }}</td>
+            <td id="next-exam-package-locked">{{ _("Yes") if next_exam_package_info.locked else _("No") }}</td>
         </tr>
     </table>
     {% else %}

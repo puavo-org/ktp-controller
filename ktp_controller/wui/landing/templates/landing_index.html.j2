@@ -10,7 +10,7 @@
     <script src="{{ prefix }}/static/abitti2_cert_expires_at.js"></script>
     <script src="{{ prefix }}/static/host_uptime.js"></script>
     <script src="{{ prefix }}/static/current_exam_package.js"></script>
-    <script src="{{ prefix }}/static/upcoming_exam_package.js"></script>
+    <script src="{{ prefix }}/static/next_exam_package.js"></script>
 {% endblock %}
 
 {% block nav_live_status %}
@@ -37,8 +37,8 @@
         {% include "partials/current_exam_package_card.html.j2" %}
         {% endif %}
 
-        {% if "upcoming_exam_package_info" in visible_card_keys %}
-        {% include "partials/upcoming_exam_package_card.html.j2" %}
+        {% if "next_exam_package_info" in visible_card_keys %}
+        {% include "partials/next_exam_package_card.html.j2" %}
         {% endif %}
 
     </div>
