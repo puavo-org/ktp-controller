@@ -55,11 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CLI:
 
-    - `rescue` now removes the current and next exam packages from KTP
-      Controller, instead of only aborting the current one. Those which
-      Exam-O-Matic still schedules come back when exams are next
-      refreshed.
-
     - The testing command `crash_agent` is no longer listed or accepted
       in production mode. This only tidies up the CLI: the command has
       never worked in production, as the agent refuses it outside
@@ -121,10 +116,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `shutdown-wait --wait-timeout` accepts decimals, such as `0.5`,
       also in locales which use a decimal comma.
 
-- KTP Controller was never idle while there was a next exam package,
-  even one locking more than 8 hours later. Background jobs waiting for
-  idleness were not run, and `shutdown-wait --when-reliably-idle` did
-  not shut down.
+## [0.11.1] - 2027-01-01
+
+### Fixed
+
+- CLI: `rescue` now removes the current and next exam packages from
+  KTP Controller, instead of only aborting the current one. Those
+  which Exam-O-Matic still schedules come back when exams are next
+  refreshed.
+
+- KTP Controller was never idle while there was an upcoming exam
+  package, even one locking more than 8 hours later, so
+  `shutdown-wait --when-reliably-idle` did not shut down.
 
 ## [0.11.0] - 2026-12-17
 
