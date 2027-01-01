@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
+### Changed
+
+- CLI: `rescue` now removes the current and next exam packages from
+  KTP Controller, instead of only aborting the current one. Those
+  which Exam-O-Matic still schedules come back when exams are next
+  refreshed.
+
 ### Fixed
 
 - KTP Controller was never idle while there was an upcoming exam

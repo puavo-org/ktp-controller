@@ -39,7 +39,7 @@ def _confirm() -> bool:
 
 This command
         • Stops the KTP Controller 🔌
-        • Aborts the current exam package 🔥
+        • Removes the current and next exam packages 🔥
         • Transfers current answers from Abitti2 to Exam-O-Matic 🚑
         • Resets Abitti2 🤯
         • Wipes all cached exam files and exam package files 🧹
@@ -101,17 +101,11 @@ def _get_current_exam_package_external_id_and_state(
         return db_exam_package.external_id, db_exam_package.state
 
 
-def _abort_current_exam_package(
+def _delete_current_and_next_exam_packages(
     session_maker: sqlalchemy.orm.sessionmaker[sqlalchemy.orm.Session],
-    external_id: str,
-) -> None:
+) -> list[str]:
     with session_maker() as db:
-        db_exam_package = (
-            db.query(ktp_controller.api.models.ScheduledExamPackage)
-            .filter_by(external_id=external_id)
-            .one()
-        )
-        ktp_controller.api.exam.routes.abort_current_exam_package(db, db_exam_package)
+        return ktp_controller.api.exam.routes.delete_current_and_next_exam_packages(db)
 
 
 def _shutdown_supervisord() -> None:
@@ -154,18 +148,16 @@ async def _save_answers() -> None:
                 is_final=ktp_controller.examomatic.client.IsFinal.TRUE,
             )
 
-        _LOGGER.warning("Aborting exam package %r...", external_id)
-        _abort_current_exam_package(session_maker, external_id)
-
     if answers_file_path is not None:
         _LOGGER.warning("Uploading answers file %r...", answers_file_path)
         await ktp_controller.agent.answers.upload_answers_file(answers_file_path)
 
 
 async def run() -> None:
-    """Break-glass emergency command: stops KTP Controller, saves and
-    aborts the current exam package, resets Abitti2, wipes all cached
-    exam data and shuts down the KTP Controller.
+    """Break-glass emergency command: stops KTP Controller, saves the
+    answers of the current exam package, removes the current and next
+    exam packages, resets Abitti2, wipes all cached exam data and
+    shuts down the KTP Controller.
 
     The API process (and with it, every normal code path for talking
     to the database, Abitti2 or Exam-O-Matic) is stopped partway
@@ -221,6 +213,23 @@ async def run() -> None:
         _LOGGER.critical("Failed to save answers: %s", save_error)
     else:
         _LOGGER.warning("Saved answers.")
+
+    _LOGGER.warning("Removing current and next exam packages...")
+    try:
+        deleted_external_ids = _delete_current_and_next_exam_packages(
+            _create_session_maker()
+        )
+    except Exception as delete_error:
+        had_critical_errors = True
+        _LOGGER.critical(
+            "Failed to remove current and next exam packages: %s", delete_error
+        )
+    else:
+        _LOGGER.warning(
+            "Removed %d exam packages: %r",
+            len(deleted_external_ids),
+            deleted_external_ids,
+        )
 
     _LOGGER.warning("Resetting Abitti2...")
     try:
